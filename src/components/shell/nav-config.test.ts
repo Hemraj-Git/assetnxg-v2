@@ -97,6 +97,7 @@ describe("findNavLeaf and navSectionParams", () => {
     expect(paths).not.toContain("templates");
     expect(paths).not.toContain("documents");
     expect(paths).not.toContain("spares");
+    expect(paths).not.toContain("qr-codes");
     expect(new Set(paths).size).toBe(paths.length);
   });
 

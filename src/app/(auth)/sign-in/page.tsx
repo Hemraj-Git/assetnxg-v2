@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Alert } from "@/components/ui/alert";
 import { getBrand, isConsoleRequest } from "@/lib/auth";
+import { lookupQrTarget, qrKeyFromPath } from "@/lib/qr-target";
 import { safeNextPath } from "@/lib/safe-next-path";
 import { SignInForm } from "./sign-in-form";
 
@@ -45,6 +46,10 @@ async function SignIn({ searchParams }: Props) {
   }
 
   const next = safeNextPath(params.next, consoleRequest ? "/console" : "/admin");
+  // Arriving from a scanned label: name what was scanned (02 "Login").
+  const qrKey = consoleRequest ? null : qrKeyFromPath(next);
+  const brand = qrKey ? await getBrand() : null;
+  const scanned = qrKey && brand ? await lookupQrTarget(brand.slug, qrKey) : null;
 
   return (
     <>
@@ -54,6 +59,11 @@ async function SignIn({ searchParams }: Props) {
           {consoleRequest ? "For the AssetNXG team." : "Use your institute email."}
         </p>
       </div>
+      {scanned && (
+        <Alert tone="info" title={`You scanned ${scanned.name} (${scanned.code}).`}>
+          Sign in to continue to this {scanned.kind}.
+        </Alert>
+      )}
       {params.reset === "done" && (
         <Alert tone="success" title="Password changed.">
           Sign in with your new password.

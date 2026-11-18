@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { ChevronRight, MapPin } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, Download, MapPin, Printer } from "lucide-react";
+import { QrSvg } from "@/components/qr/labels";
 import { PageBody } from "@/components/shell/page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/field";
 import { ASSET_STATUS_LABEL, assetAge, specDisplay } from "@/lib/assets";
 import { requireAdmin } from "@/lib/auth";
 import { PRIORITY_LABEL } from "@/lib/categories";
 import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { currencySymbol, formatAmount } from "@/lib/money";
+import { qrUrl } from "@/lib/qr";
+import { requestOrigin } from "@/lib/request-origin";
 import { AssetStatusChip } from "../asset-status";
 import { loadAsset, loadAssetActivity, loadAssetRefs, type ActivityEntry } from "../data";
 import { placeOf, refMaps } from "../rows";
@@ -39,6 +44,7 @@ const FIELD_NAMES: Record<string, string> = {
   notes: "note",
   retired_on: "retirement",
   retire_reason: "retirement reason",
+  last_printed_at: "QR label print date",
 };
 
 // Canvas 1b · Asset page. Params are read at request time, inside the admin
@@ -52,11 +58,14 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
     loadAssetActivity(supabase, ctx.brand.id, asset.id),
     loadContractRefs(supabase, ctx.brand.id),
   ]);
-  const [contracts, contractOptions, library] = await Promise.all([
+  const [contracts, contractOptions, library, qr, origin] = await Promise.all([
     loadContracts(supabase, ctx.brand.id, ctx.timeZone, contractRefs, { assetId: asset.id }),
     loadContractOptions(supabase, ctx.brand.id, contractRefs.vendors),
     loadDocumentOptions(supabase, ctx.brand.id),
+    supabase.from("assets").select("qr_key, last_printed_at").eq("id", asset.id).eq("organization_id", ctx.brand.id).maybeSingle(),
+    requestOrigin(),
   ]);
+  const labelQs = new URLSearchParams({ kind: "asset", codes: asset.code }).toString();
   const documents = await loadDocuments(
     supabase,
     ctx.brand.id,
@@ -159,9 +168,31 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
             <p className="text-small text-text-2">Schedules start here once checklist templates are set up.</p>
           </Panel>
           <Panel title="QR code">
-            <p className="text-small text-text-2">
-              The asset&apos;s QR label is ready to print once QR printing is built. Its code is fixed and never changes.
-            </p>
+            {qr.data ? (
+              <div className="flex items-start gap-4">
+                <div className="flex-none rounded-sm border border-border bg-white p-1">
+                  <QrSvg text={qrUrl(origin, qr.data.qr_key)} sizeMm={26} title={`QR code for ${asset.code}`} />
+                </div>
+                <div className="flex min-w-0 flex-col gap-2">
+                  <p className="text-small text-text-2">
+                    {qr.data.last_printed_at
+                      ? `Label last printed ${formatDate(qr.data.last_printed_at, ctx.timeZone)}.`
+                      : "Label never printed."}{" "}
+                    The code never changes, so old labels keep working.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Link href={`/print/qr?${labelQs}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                      <Printer aria-hidden /> Print label
+                    </Link>
+                    <a href={`/print/qr/pdf?${labelQs}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                      <Download aria-hidden /> PDF
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-small text-text-3">The QR code couldn&apos;t be loaded. Refresh the page.</p>
+            )}
           </Panel>
         </div>
       </div>
@@ -218,6 +249,8 @@ function ActivityList({
         const what =
           e.action === "insert"
             ? "Added the asset"
+            : e.changed.length === 1 && e.changed[0] === "last_printed_at"
+              ? "Printed the QR label"
             : e.changed.includes("status") && e.status
               ? `Changed the status to ${ASSET_STATUS_LABEL[e.status]}${e.changed.length > 2 ? " and other details" : ""}`
               : e.changed.length

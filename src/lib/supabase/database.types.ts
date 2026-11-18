@@ -90,6 +90,7 @@ export type Database = {
           created_by: string | null
           id: string
           installation_date: string | null
+          last_printed_at: string | null
           last_serviced_on: string | null
           manufacturer: string | null
           model: string | null
@@ -117,6 +118,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           installation_date?: string | null
+          last_printed_at?: string | null
           last_serviced_on?: string | null
           manufacturer?: string | null
           model?: string | null
@@ -144,6 +146,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           installation_date?: string | null
+          last_printed_at?: string | null
           last_serviced_on?: string | null
           manufacturer?: string | null
           model?: string | null
@@ -1391,6 +1394,10 @@ export type Database = {
         }
         Returns: number
       }
+      mark_qr_printed: {
+        Args: { p_ids: string[]; p_kind: string; p_org: string }
+        Returns: number
+      }
       org_add_member: {
         Args: {
           p_department?: string
@@ -1500,6 +1507,14 @@ export type Database = {
           p_time_zone: string
         }
         Returns: undefined
+      }
+      qr_target: {
+        Args: { p_key: string; p_slug: string }
+        Returns: {
+          code: string
+          kind: string
+          name: string
+        }[]
       }
     }
     Enums: {

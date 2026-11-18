@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CircleCheck, DoorOpen, Eye, Pencil, Plus, Trash2, Wrench } from "lucide-react";
+import { CircleCheck, DoorOpen, Eye, Pencil, Plus, QrCode, Trash2, Wrench } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -201,6 +202,11 @@ export function RoomsView({
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setEditing({ room: r })}>
               <Pencil aria-hidden /> Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={`/print/qr?kind=room&codes=${r.code}`}>
+                <QrCode aria-hidden /> Print QR placard
+              </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => setDeleteId(r.id)}>
