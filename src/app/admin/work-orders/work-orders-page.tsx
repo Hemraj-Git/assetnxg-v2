@@ -1,0 +1,59 @@
+import { notFound } from "next/navigation";
+import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { requireAdmin } from "@/lib/auth";
+import { todayIso } from "@/lib/dates";
+import { applyTableParams, formatCount, parseTableParams } from "@/lib/table-params";
+import { WORK_KIND_LABEL, kindsFor, type WorkKind } from "@/lib/work-orders";
+import { loadAssignees, loadWorkOrders, loadWorkRefs } from "./data";
+import { WORK_ORDERS_TABLE, applyWorkFilters, parseWorkFilters, viewCounts, workSearchText, workSortValue } from "./work-orders-table";
+import { WorkOrdersView } from "./work-orders-view";
+
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
+// Work orders hub (kind = null) and the Preventive / Corrective /
+// Housekeeping views of the same table (02 "Work orders"). Only kinds whose
+// module is on are shown; the database hides the rest anyway.
+export async function WorkOrdersPage({ kind, searchParams }: { kind: WorkKind | null; searchParams: Search }) {
+  const { ctx, supabase } = await requireAdmin();
+  const kinds = kindsFor(ctx.modules);
+  if (kinds.length === 0 || (kind && !kinds.includes(kind))) notFound();
+
+  const [refs, people] = await Promise.all([loadWorkRefs(supabase, ctx.brand.id), loadAssignees(supabase, ctx.brand.id)]);
+  const all = await loadWorkOrders(supabase, ctx.brand.id, refs, people, kind ? { kind } : {});
+  const today = todayIso(ctx.timeZone);
+
+  const query = await searchParams;
+  const filters = parseWorkFilters(query, new Set(people.map((p) => p.id)));
+  const params = parseTableParams(query, WORK_ORDERS_TABLE);
+  const result = applyTableParams(applyWorkFilters(all, filters, today), params, { searchText: workSearchText, sortValue: workSortValue });
+  const counts = viewCounts(all, today);
+
+  const title = kind ? `${WORK_KIND_LABEL[kind]} work` : "Work orders";
+  return (
+    <PageBody>
+      <PageHeader
+        title={title}
+        description={
+          counts.all === 0
+            ? kind === "housekeeping"
+              ? "Cleaning jobs for rooms, with the fixed room checklist."
+              : "Jobs for your technicians: breakdowns, planned maintenance and cleaning."
+            : `${formatCount(counts.open)} open${counts.overdue ? `, ${formatCount(counts.overdue)} overdue` : ""}${counts.unassigned ? `, ${formatCount(counts.unassigned)} pending assignment` : ""}`
+        }
+      />
+      <WorkOrdersView
+        kind={kind}
+        kinds={kinds}
+        rows={result.rows}
+        total={result.total}
+        params={{ ...params, page: result.page }}
+        filters={filters}
+        counts={counts}
+        refs={refs}
+        people={people}
+        today={today}
+        timeZone={ctx.timeZone}
+      />
+    </PageBody>
+  );
+}

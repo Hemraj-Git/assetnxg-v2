@@ -1368,6 +1368,191 @@ export type Database = {
           },
         ]
       }
+      work_orders: {
+        Row: {
+          asset_id: string | null
+          assigned_at: string | null
+          assigned_to: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          checklist: Json
+          checklist_responses: Json
+          code: string | null
+          completed_at: string | null
+          completion_photo: string | null
+          created_at: string
+          created_by: string | null
+          diagnosis: string | null
+          done_by: Database["public"]["Enums"]["done_by"]
+          due_on: string
+          id: string
+          instructions: string | null
+          issue_logged: string | null
+          kind: Database["public"]["Enums"]["work_kind"]
+          organization_id: string
+          parts_used: Json
+          priority: Database["public"]["Enums"]["sla_priority"]
+          repeats: Database["public"]["Enums"]["repeat_interval"] | null
+          room_id: string | null
+          solution: string | null
+          source: Database["public"]["Enums"]["work_source"]
+          source_id: string | null
+          start_photo: string | null
+          started_at: string | null
+          status: Database["public"]["Enums"]["work_status"]
+          technician_remarks: string | null
+          template_id: string | null
+          template_version: number | null
+          title: string
+          updated_at: string
+          vendor_cost: number | null
+          vendor_id: string | null
+          vendor_remarks: string | null
+          vendor_service_on: string | null
+          vendor_tech_name: string | null
+          vendor_tech_phone: string | null
+          vendor_ticket_no: string | null
+        }
+        Insert: {
+          asset_id?: string | null
+          assigned_at?: string | null
+          assigned_to?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          checklist?: Json
+          checklist_responses?: Json
+          code?: string | null
+          completed_at?: string | null
+          completion_photo?: string | null
+          created_at?: string
+          created_by?: string | null
+          diagnosis?: string | null
+          done_by?: Database["public"]["Enums"]["done_by"]
+          due_on: string
+          id?: string
+          instructions?: string | null
+          issue_logged?: string | null
+          kind: Database["public"]["Enums"]["work_kind"]
+          organization_id: string
+          parts_used?: Json
+          priority?: Database["public"]["Enums"]["sla_priority"]
+          repeats?: Database["public"]["Enums"]["repeat_interval"] | null
+          room_id?: string | null
+          solution?: string | null
+          source?: Database["public"]["Enums"]["work_source"]
+          source_id?: string | null
+          start_photo?: string | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["work_status"]
+          technician_remarks?: string | null
+          template_id?: string | null
+          template_version?: number | null
+          title: string
+          updated_at?: string
+          vendor_cost?: number | null
+          vendor_id?: string | null
+          vendor_remarks?: string | null
+          vendor_service_on?: string | null
+          vendor_tech_name?: string | null
+          vendor_tech_phone?: string | null
+          vendor_ticket_no?: string | null
+        }
+        Update: {
+          asset_id?: string | null
+          assigned_at?: string | null
+          assigned_to?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          checklist?: Json
+          checklist_responses?: Json
+          code?: string | null
+          completed_at?: string | null
+          completion_photo?: string | null
+          created_at?: string
+          created_by?: string | null
+          diagnosis?: string | null
+          done_by?: Database["public"]["Enums"]["done_by"]
+          due_on?: string
+          id?: string
+          instructions?: string | null
+          issue_logged?: string | null
+          kind?: Database["public"]["Enums"]["work_kind"]
+          organization_id?: string
+          parts_used?: Json
+          priority?: Database["public"]["Enums"]["sla_priority"]
+          repeats?: Database["public"]["Enums"]["repeat_interval"] | null
+          room_id?: string | null
+          solution?: string | null
+          source?: Database["public"]["Enums"]["work_source"]
+          source_id?: string | null
+          start_photo?: string | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["work_status"]
+          technician_remarks?: string | null
+          template_id?: string | null
+          template_version?: number | null
+          title?: string
+          updated_at?: string
+          vendor_cost?: number | null
+          vendor_id?: string | null
+          vendor_remarks?: string | null
+          vendor_service_on?: string | null
+          vendor_tech_name?: string | null
+          vendor_tech_phone?: string | null
+          vendor_ticket_no?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "work_orders_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_orders_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_orders_organization_id_asset_id_fkey"
+            columns: ["organization_id", "asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "work_orders_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_orders_organization_id_room_id_fkey"
+            columns: ["organization_id", "room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "work_orders_organization_id_template_id_fkey"
+            columns: ["organization_id", "template_id"]
+            isOneToOne: false
+            referencedRelation: "checklist_templates"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "work_orders_organization_id_vendor_id_fkey"
+            columns: ["organization_id", "vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1552,6 +1737,7 @@ export type Database = {
         | "user_guide"
         | "amc_contract"
         | "other"
+      done_by: "in_house" | "vendor"
       notification_type:
         | "wo_assigned"
         | "inspection_assigned"
@@ -1567,6 +1753,9 @@ export type Database = {
       room_status: "available" | "under_maintenance"
       sla_priority: "critical" | "high" | "medium" | "low"
       stock_reason: "opening" | "received" | "issued" | "adjusted" | "deployed"
+      work_kind: "preventive" | "corrective" | "housekeeping"
+      work_source: "scheduled" | "service_request" | "failed_inspection" | "routine"
+      work_status: "scheduled" | "in_progress" | "completed" | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1731,6 +1920,7 @@ export const Constants = {
         "amc_contract",
         "other",
       ],
+      done_by: ["in_house", "vendor"],
       notification_type: [
         "wo_assigned",
         "inspection_assigned",
@@ -1747,6 +1937,9 @@ export const Constants = {
       room_status: ["available", "under_maintenance"],
       sla_priority: ["critical", "high", "medium", "low"],
       stock_reason: ["opening", "received", "issued", "adjusted", "deployed"],
+      work_kind: ["preventive", "corrective", "housekeeping"],
+      work_source: ["scheduled", "service_request", "failed_inspection", "routine"],
+      work_status: ["scheduled", "in_progress", "completed", "cancelled"],
     },
   },
 } as const

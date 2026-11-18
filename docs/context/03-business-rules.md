@@ -86,8 +86,8 @@ A work order is overdue when its due date is past and it is not Completed or Can
   - **In Progress**: a work order made from it gets its technician/number. The request is stamped with the job number, and shows "Pending Assignment" before that.
   - **Resolved**: that work order is completed (v1 cascade in `updateWorkOrderStatus`; the assignee may update the request, 0024).
   - **Closed**: dismissed by an Admin with a reason ("closed without a job").
-  - **Escalated**: "raised to a supervisor for urgent attention". The status exists, but v1 has no automatic escalation. **Decide in v2** (e.g. SLA breach → Escalated).
-- **Requester is told** (in-app and push, 0051): resolved, escalated, closed (with the reason).
+  - **Escalated**: v1 has the status but never escalates. **Owner decision (18-11-2026): v2 has no Escalated status at all.** Requests are Open, In Progress, Resolved or Closed; a missed SLA deadline shows as overdue, nothing more. v1 requests marked Escalated are migrated as Open (see 08).
+- **Requester is told** (in-app and push, 0051): resolved, closed (with the reason). No escalation notice (no Escalated status in v2).
 - **Requester identity** is stamped from the real session, never from the form. The role is kept on the request (`set_requester_role`).
 - **Rate limit** (0054): at most 5 requests an hour as a guest, 30 an hour as staff; Admins unlimited. `created_at` is set by the DB.
 - **Equipment:** only the chosen room's assets; required when the room has any.

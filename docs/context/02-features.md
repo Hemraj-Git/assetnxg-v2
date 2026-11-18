@@ -174,7 +174,7 @@ Asset master · Location-wise summary · Room-wise assets · Room access & activ
 - **Cleaning** (Housekeeping): routine 5-step checklist, or a clean-up from a request with before/after photos; start and complete.
 - **Inspections:** start photo; checkpoints Pass/Fail with "What is wrong" and photo where required; remarks; end photo; submit.
 - **Requests:**
-  - my requests (a guest's earlier visits are matched by email); progress (Raised → Handed to team → Being worked on → Resolved / Escalated / Closed);
+  - my requests (a guest's earlier visits are matched by email); progress (Raised → Handed to team → Being worked on → Resolved / Closed; v2 has no Escalated, owner 18-11-2026);
   - deadline line ("Due in 2 h 32 m", "Overdue by 6 h");
   - **New request** (as the desk form; priority locked from the asset) → success screen.
 - **Scan:**

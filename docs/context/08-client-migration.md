@@ -10,7 +10,8 @@
    - add `organization_id`; convert text dates to `date` / `timestamptz` (both YYYY-MM-DD and DD-MM-YYYY occur); map v1 roles to v2 memberships;
    - **keep every existing number** (AST-, SR-, WO-, INSP-, RSV-, OSR-, AL-), and set the v2 counters past the highest number per kind and year;
    - turn `warranty_till` and AMC columns into contracts;
-   - keep placeholders `PENDING-<id>` for unassigned jobs.
+   - unassigned jobs (v1 `PENDING-<id>`) get no number in v2 (`code` null, shown "Pending Assignment"); they are numbered when first assigned;
+   - requests v1 marked **Escalated** become **Open** (v2 has no Escalated status, owner 18-11-2026).
 4. **Users:** recreate auth users in v2 with the same emails. People set a new password through a reset email; never move password hashes by hand. Guests' anonymous accounts are not moved; their requests keep the name, email and phone.
 5. **Files:** copy storage objects and rewrite URLs.
 6. **Rehearse on a copy**, compare counts and spot-check records, then freeze v1 (read-only), migrate, switch the subdomain (`soms.assetnxg.app`) to v2, and keep v1 read-only for a while.
