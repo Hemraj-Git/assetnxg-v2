@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition } from "react";
 import { CalendarPlus, CircleStop } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,7 +46,7 @@ export function AssetSchedulesPanel({
         <p className="text-small text-text-3">
           {retired
             ? "Retired assets run no schedules."
-            : "No PM checklist for this kind of asset yet. Add one in Checklist templates and tick it on the sub-category."}
+            : "No PM or inspection checklist for this kind of asset yet. Add one in Checklist templates and tick it on the sub-category."}
         </p>
       )}
       {running.length > 0 && (
@@ -56,7 +55,11 @@ export function AssetSchedulesPanel({
             <li key={s.id} className="flex items-start gap-3 border-b border-border py-2 last:border-b-0">
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-cell font-medium">
-                  {s.templateTitle} <span className="font-normal text-text-3">· {s.repeats ? REPEAT_LABEL[s.repeats] : ""}</span>
+                  {s.templateTitle}{" "}
+                  <span className="font-normal text-text-3">
+                    · {s.kind === "inspection" ? "Inspection" : "PM"}
+                    {s.repeats ? ` · ${REPEAT_LABEL[s.repeats]}` : ""}
+                  </span>
                 </span>
                 <span className="text-small text-text-3">
                   {s.nextJob
@@ -79,7 +82,7 @@ export function AssetSchedulesPanel({
           {notScheduled.map((g) => (
             <div key={g.templateId} className="flex items-center gap-3 rounded-sm border border-dashed border-border-strong px-3 py-2">
               <span className="min-w-0 flex-1 truncate text-cell">
-                {g.title} <span className="text-text-3">· {REPEAT_LABEL[g.repeats]}</span>
+                {g.title} <span className="text-text-3">· {g.kind === "inspection" ? "Inspection" : "PM"} · {REPEAT_LABEL[g.repeats]}</span>
               </span>
               <Button size="sm" variant="secondary" onClick={() => setStarting(g.templateId)}>
                 <CalendarPlus aria-hidden /> Start
@@ -100,9 +103,6 @@ export function AssetSchedulesPanel({
           </ul>
         </details>
       )}
-      <Link href="/admin/work-orders/preventive" className="text-small">
-        All preventive work
-      </Link>
 
       {starting && (
         <StartScheduleDialog groups={notScheduled} initialTemplateId={starting} today={today} onClose={() => setStarting(null)} />

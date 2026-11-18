@@ -51,7 +51,7 @@ All are human-readable, unique and unchangeable once given. In v2 they are **per
   - None of these change an asset that is **Retired** or **In Storage**.
 - **Retiring an asset (0053):**
   - its preventive jobs not yet started are cancelled;
-  - its inspections not yet started are removed;
+  - its inspections not yet started are removed (v2: cancelled with "Asset retired", so the record and its number stay);
   - work already under way finishes, but schedules nothing after it.
 - **Templates in use:** a checklist template can't be deleted while a job or schedule uses it (0053).
 - **Checklist snapshot:** a job copies its template's items when created, so later template edits don't change open jobs. Inspections keep `template_version`.

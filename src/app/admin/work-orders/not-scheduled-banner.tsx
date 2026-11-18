@@ -24,7 +24,7 @@ export function NotScheduledBanner({ groups, today }: { groups: NotScheduled[]; 
             {formatCount(assets)} {assets === 1 ? "asset isn't" : "assets aren't"} scheduled
           </span>{" "}
           <span className="text-text-2">
-            for {groups.length === 1 ? `the “${groups[0].title}” checklist` : `${groups.length} PM checklists`} their sub-category uses.
+            for {groups.length === 1 ? `the “${groups[0].title}” checklist` : `${groups.length} checklists`} their sub-category uses.
           </span>
         </p>
         <Button variant="ghost" onClick={() => setLater(true)}>

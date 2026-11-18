@@ -467,7 +467,9 @@ function available(job: WorkOrderRow) {
     resolve: open && job.kind === "corrective" && Boolean(job.assignedTo),
     startCleaning: job.kind === "housekeeping" && job.status === "scheduled" && Boolean(job.assignedTo),
     markCleaned: job.kind === "housekeeping" && open && Boolean(job.assignedTo),
-    cancel: open,
+    // A scheduled job is ended with Stop schedule (asset page), so the
+    // schedule never sits with nothing open.
+    cancel: open && job.source !== "scheduled",
   };
 }
 

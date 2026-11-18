@@ -16,7 +16,8 @@ export type StartResult = ActionState & { lines: { code: string; result: string 
 export async function startSchedules(templateId: string, assetIds: string[], firstDue: string): Promise<StartResult> {
   const { ctx, supabase } = await requireAdmin();
   const none = { lines: [] };
-  if (!ctx.modules.includes("maintenance")) return { ...fail(TRY_AGAIN), ...none };
+  // The database checks the checklist's own module (PM: Maintenance; inspection: Inspections).
+  if (!ctx.modules.includes("maintenance") && !ctx.modules.includes("inspections")) return { ...fail(TRY_AGAIN), ...none };
   if (!isId(templateId)) return { ...fail("Choose a checklist."), ...none };
   if (!Array.isArray(assetIds) || assetIds.length === 0) return { ...fail("Tick at least one asset."), ...none };
   if (assetIds.length > 500 || !assetIds.every(isId)) return { ...fail("Start up to 500 assets at a time."), ...none };
@@ -35,7 +36,7 @@ export async function startSchedules(templateId: string, assetIds: string[], fir
   const skipped = lines.length - started;
   refresh();
   return {
-    ...ok(`${started} scheduled${skipped ? `, ${skipped} skipped` : ""}. ${started ? "Their first jobs are waiting to be assigned." : ""}`.trim()),
+    ...ok(`${started} scheduled${skipped ? `, ${skipped} skipped` : ""}. ${started ? "The first ones are waiting to be assigned." : ""}`.trim()),
     lines,
   };
 }

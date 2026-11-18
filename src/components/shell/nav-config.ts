@@ -73,7 +73,7 @@ export const NAV: NavGroup[] = [
           { label: "Housekeeping", href: "/admin/work-orders/housekeeping", phase: 3, module: "housekeeping", built: true },
         ],
       },
-      { label: "Inspections", href: "/admin/inspections", icon: ClipboardCheck, phase: 3, module: "inspections" },
+      { label: "Inspections", href: "/admin/inspections", icon: ClipboardCheck, phase: 3, module: "inspections", built: true },
       { label: "Outside repairs", href: "/admin/outside-repairs", icon: Truck, phase: 3, module: "outside_repairs" },
       { label: "Reservations", href: "/admin/reservations", icon: CalendarDays, phase: 3, module: "reservations" },
     ],

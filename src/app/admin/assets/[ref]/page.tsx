@@ -70,10 +70,18 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
   ]);
   const labelQs = new URLSearchParams({ kind: "asset", codes: asset.code }).toString();
   const maintenance = ctx.modules.includes("maintenance");
-  const [schedules, notScheduled, jobs] = maintenance
+  const inspecting = ctx.modules.includes("inspections");
+  const scheduling = maintenance || inspecting;
+  const [schedules, notScheduledPm, notScheduledInsp] = scheduling
     ? await Promise.all([
         loadSchedules(supabase, ctx.brand.id, { assetId: asset.id }),
-        loadNotScheduled(supabase, ctx.brand.id, todayIso(ctx.timeZone), { assetId: asset.id }),
+        maintenance ? loadNotScheduled(supabase, ctx.brand.id, todayIso(ctx.timeZone), { assetId: asset.id, kind: "pm" }) : [],
+        inspecting ? loadNotScheduled(supabase, ctx.brand.id, todayIso(ctx.timeZone), { assetId: asset.id, kind: "inspection" }) : [],
+      ])
+    : [[], [], []];
+  const notScheduled = [...notScheduledPm, ...notScheduledInsp];
+  const [jobs] = maintenance
+    ? await Promise.all([
         supabase
           .from("work_orders")
           .select("id, code, kind, title, status, due_on")
@@ -82,7 +90,7 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
           .order("created_at", { ascending: false })
           .limit(15),
       ])
-    : [[], [], { data: [] }];
+    : [{ data: [] }];
   const documents = await loadDocuments(
     supabase,
     ctx.brand.id,
@@ -181,8 +189,8 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
               library={library}
             />
           </Panel>
-          {maintenance && (
-            <Panel title="PM schedules">
+          {scheduling && (
+            <Panel title="PM and inspection schedules">
               <AssetSchedulesPanel schedules={schedules} notScheduled={notScheduled} today={today} retired={asset.status === "retired"} />
             </Panel>
           )}

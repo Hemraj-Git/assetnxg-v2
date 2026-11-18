@@ -682,6 +682,155 @@ export type Database = {
           },
         ]
       }
+      inspections: {
+        Row: {
+          asset_id: string | null
+          assigned_at: string | null
+          assigned_to: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          checklist: Json
+          code: string
+          completed_at: string | null
+          corrective_job_id: string | null
+          created_at: string
+          created_by: string | null
+          due_on: string
+          end_photo: string | null
+          id: string
+          instructions: string | null
+          organization_id: string
+          remarks: string | null
+          repeats: Database["public"]["Enums"]["repeat_interval"] | null
+          responses: Json
+          result: Database["public"]["Enums"]["inspection_result"] | null
+          room_id: string | null
+          source: Database["public"]["Enums"]["work_source"]
+          source_id: string | null
+          start_photo: string | null
+          started_at: string | null
+          status: Database["public"]["Enums"]["inspection_status"]
+          template_id: string | null
+          template_version: number | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          asset_id?: string | null
+          assigned_at?: string | null
+          assigned_to?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          checklist?: Json
+          code?: string
+          completed_at?: string | null
+          corrective_job_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_on: string
+          end_photo?: string | null
+          id?: string
+          instructions?: string | null
+          organization_id: string
+          remarks?: string | null
+          repeats?: Database["public"]["Enums"]["repeat_interval"] | null
+          responses?: Json
+          result?: Database["public"]["Enums"]["inspection_result"] | null
+          room_id?: string | null
+          source?: Database["public"]["Enums"]["work_source"]
+          source_id?: string | null
+          start_photo?: string | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["inspection_status"]
+          template_id?: string | null
+          template_version?: number | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          asset_id?: string | null
+          assigned_at?: string | null
+          assigned_to?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          checklist?: Json
+          code?: string
+          completed_at?: string | null
+          corrective_job_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_on?: string
+          end_photo?: string | null
+          id?: string
+          instructions?: string | null
+          organization_id?: string
+          remarks?: string | null
+          repeats?: Database["public"]["Enums"]["repeat_interval"] | null
+          responses?: Json
+          result?: Database["public"]["Enums"]["inspection_result"] | null
+          room_id?: string | null
+          source?: Database["public"]["Enums"]["work_source"]
+          source_id?: string | null
+          start_photo?: string | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["inspection_status"]
+          template_id?: string | null
+          template_version?: number | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inspections_assigned_to_fkey"
+            columns: ["assigned_to"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inspections_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inspections_organization_id_asset_id_fkey"
+            columns: ["organization_id", "asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "inspections_organization_id_corrective_job_id_fkey"
+            columns: ["organization_id", "corrective_job_id"]
+            isOneToOne: false
+            referencedRelation: "work_orders"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "inspections_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inspections_organization_id_room_id_fkey"
+            columns: ["organization_id", "room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "inspections_organization_id_template_id_fkey"
+            columns: ["organization_id", "template_id"]
+            isOneToOne: false
+            referencedRelation: "checklist_templates"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
       memberships: {
         Row: {
           created_at: string
@@ -1979,6 +2128,8 @@ export type Database = {
         | "amc_contract"
         | "other"
       done_by: "in_house" | "vendor"
+      inspection_result: "pass" | "fail" | "not_applicable"
+      inspection_status: "scheduled" | "in_progress" | "completed" | "cancelled"
       notification_type:
         | "wo_assigned"
         | "inspection_assigned"
@@ -2165,6 +2316,8 @@ export const Constants = {
         "other",
       ],
       done_by: ["in_house", "vendor"],
+      inspection_result: ["pass", "fail", "not_applicable"],
+      inspection_status: ["scheduled", "in_progress", "completed", "cancelled"],
       notification_type: [
         "wo_assigned",
         "inspection_assigned",
