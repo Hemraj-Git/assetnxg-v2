@@ -38,6 +38,24 @@ export function yearInZone(timeZone: string = DEFAULT_TIME_ZONE, now: Date = new
   return Number(partsInZone(now, timeZone).year);
 }
 
+/** The hour (0–23) in the zone: which reservation slot is under way. */
+export function hourInZone(timeZone: string = DEFAULT_TIME_ZONE, now: Date = new Date()): number {
+  const h = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(now);
+  return Number(h) % 24;
+}
+
+/** The UTC instants where a calendar day in the zone starts and ends; for
+ *  "on this day" queries on timestamps. */
+export function dayBoundsUtc(isoDate: string, timeZone: string = DEFAULT_TIME_ZONE): { from: string; to: string } {
+  // The zone's offset that day, read from a midday instant.
+  const probe = new Date(`${isoDate}T12:00:00Z`);
+  const local = new Date(probe.toLocaleString("en-US", { timeZone }));
+  const utc = new Date(probe.toLocaleString("en-US", { timeZone: "UTC" }));
+  const offsetMs = local.getTime() - utc.getTime();
+  const start = new Date(Date.parse(`${isoDate}T00:00:00Z`) - offsetMs);
+  return { from: start.toISOString(), to: new Date(start.getTime() + 86_400_000).toISOString() };
+}
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**

@@ -16,6 +16,7 @@ const base: RoomRow = {
   areaSqft: 650,
   isReservable: true,
   status: "available",
+  occupants: [],
   createdAt: "2026-11-18T05:00:00Z",
 };
 

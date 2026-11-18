@@ -6,8 +6,10 @@ import { initials } from "@/lib/initials";
 import { loadBell } from "@/lib/notifications-server";
 import { roleSummary } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
+import { formatTime } from "@/lib/dates";
 import { AccountMenu } from "./account-menu";
 import { Avatar } from "./avatar";
+import { CheckedInBar } from "./checked-in-bar";
 import { CommandPalette } from "./command-palette";
 import { CreateMenu } from "./create-menu";
 import { ADMIN_HOME } from "./nav-config";
@@ -199,8 +201,28 @@ export async function AdminGate({ children }: { children: ReactNode }) {
           </GateNotice>
         );
       }
-      return <>{children}</>;
+      return (
+        <>
+          <MyCheckIn orgId={ctx.brand.id} userId={ctx.user.id} timeZone={ctx.timeZone} />
+          {children}
+        </>
+      );
   }
+}
+
+/** The bar shown while I am checked in to a room. */
+async function MyCheckIn({ orgId, userId, timeZone }: { orgId: string; userId: string; timeZone: string }) {
+  const supabase = await createClient({ orgId });
+  const { data } = await supabase
+    .from("room_access_logs")
+    .select("checked_in_at, room_id")
+    .eq("organization_id", orgId)
+    .eq("user_id", userId)
+    .is("checked_out_at", null)
+    .maybeSingle();
+  if (!data) return null;
+  const room = await supabase.from("rooms").select("name").eq("id", data.room_id).maybeSingle();
+  return <CheckedInBar room={room.data?.name ?? "a room"} since={formatTime(data.checked_in_at, timeZone)} />;
 }
 
 function GateNotice({ title, children }: { title: string; children: ReactNode }) {

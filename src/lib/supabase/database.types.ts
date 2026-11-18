@@ -1249,6 +1249,172 @@ export type Database = {
         }
         Relationships: []
       }
+      reservations: {
+        Row: {
+          booked_by: string | null
+          booked_for: string | null
+          booked_on: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          code: string
+          created_at: string
+          department_id: string | null
+          group_id: string
+          id: string
+          organization_id: string
+          purpose: string
+          room_id: string
+          slot_hour: number
+          status: Database["public"]["Enums"]["reservation_status"]
+          updated_at: string
+        }
+        Insert: {
+          booked_by?: string | null
+          booked_for?: string | null
+          booked_on: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          code?: string
+          created_at?: string
+          department_id?: string | null
+          group_id?: string
+          id?: string
+          organization_id: string
+          purpose: string
+          room_id: string
+          slot_hour: number
+          status?: Database["public"]["Enums"]["reservation_status"]
+          updated_at?: string
+        }
+        Update: {
+          booked_by?: string | null
+          booked_for?: string | null
+          booked_on?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          code?: string
+          created_at?: string
+          department_id?: string | null
+          group_id?: string
+          id?: string
+          organization_id?: string
+          purpose?: string
+          room_id?: string
+          slot_hour?: number
+          status?: Database["public"]["Enums"]["reservation_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservations_organization_id_department_id_fkey"
+            columns: ["organization_id", "department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "reservations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_organization_id_room_id_fkey"
+            columns: ["organization_id", "room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "reservations_booked_by_fkey"
+            columns: ["booked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_access_logs: {
+        Row: {
+          checked_in_at: string
+          checked_out_at: string | null
+          code: string
+          forced: boolean
+          guest_email: string | null
+          id: string
+          note: string | null
+          organization_id: string
+          purpose: string
+          room_id: string
+          user_id: string | null
+          user_name: string
+          user_role: Database["public"]["Enums"]["app_role"] | null
+        }
+        Insert: {
+          checked_in_at?: string
+          checked_out_at?: string | null
+          code: string
+          forced?: boolean
+          guest_email?: string | null
+          id?: string
+          note?: string | null
+          organization_id: string
+          purpose: string
+          room_id: string
+          user_id?: string | null
+          user_name: string
+          user_role?: Database["public"]["Enums"]["app_role"] | null
+        }
+        Update: {
+          checked_in_at?: string
+          checked_out_at?: string | null
+          code?: string
+          forced?: boolean
+          guest_email?: string | null
+          id?: string
+          note?: string | null
+          organization_id?: string
+          purpose?: string
+          room_id?: string
+          user_id?: string | null
+          user_name?: string
+          user_role?: Database["public"]["Enums"]["app_role"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_access_logs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_access_logs_organization_id_room_id_fkey"
+            columns: ["organization_id", "room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "room_access_logs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       room_types: {
         Row: {
           created_at: string
@@ -2201,6 +2367,14 @@ export type Database = {
         }
         Returns: string
       }
+      room_check_in: {
+        Args: { p_org: string; p_purpose: string; p_room: string }
+        Returns: string
+      }
+      room_check_out: {
+        Args: { p_org: string; p_room?: string }
+        Returns: number
+      }
       set_sla_hours: {
         Args: {
           p_critical: number
@@ -2282,6 +2456,7 @@ export type Database = {
       repeat_interval: "weekly" | "monthly" | "quarterly" | "half_yearly" | "annually"
       request_kind: "maintenance" | "housekeeping" | "cleaning" | "it_support" | "general"
       request_status: "open" | "in_progress" | "resolved" | "closed"
+      reservation_status: "confirmed" | "completed" | "cancelled"
       room_status: "available" | "under_maintenance"
       sla_priority: "critical" | "high" | "medium" | "low"
       stock_reason: "opening" | "received" | "issued" | "adjusted" | "deployed"
@@ -2475,6 +2650,7 @@ export const Constants = {
       repeat_interval: ["weekly", "monthly", "quarterly", "half_yearly", "annually"],
       request_kind: ["maintenance", "housekeeping", "cleaning", "it_support", "general"],
       request_status: ["open", "in_progress", "resolved", "closed"],
+      reservation_status: ["confirmed", "completed", "cancelled"],
       room_status: ["available", "under_maintenance"],
       sla_priority: ["critical", "high", "medium", "low"],
       stock_reason: ["opening", "received", "issued", "adjusted", "deployed"],

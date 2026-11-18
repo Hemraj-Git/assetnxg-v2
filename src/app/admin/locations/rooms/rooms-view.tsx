@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CircleCheck, DoorOpen, Eye, Pencil, Plus, QrCode, Trash2, Wrench } from "lucide-react";
+import { CircleCheck, DoorOpen, Eye, Pencil, Plus, QrCode, Trash2, Users, Wrench } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,13 @@ import { ROOMS_TABLE, ROOM_STATUS_LABEL } from "./rooms-table";
 type Option = { value: string; label: string };
 
 function Status({ room }: { room: RoomRow }) {
+  if (room.status === "available" && room.occupants.length > 0) {
+    return (
+      <StatusChip tone="info" icon={Users}>
+        Occupied
+      </StatusChip>
+    );
+  }
   return room.status === "available" ? (
     <StatusChip tone="success" icon={CircleCheck}>
       {ROOM_STATUS_LABEL.available}
@@ -260,9 +267,10 @@ export function RoomsView({
                   ]}
                 />
               </DrawerSection>
-              <DrawerSection title="Coming with later modules">
+              <DrawerSection title="In the room">
                 <p className="text-small text-text-2">
-                  The room&apos;s assets, QR label, bookings and check-in log appear here as those modules are built.
+                  {open.occupants.length ? `Checked in now: ${open.occupants.join(", ")}.` : "Nobody is checked in."}{" "}
+                  <Link href={`/admin/locations/rooms/${open.code}`}>Open the room page</Link> for its assets, bookings, QR placard and access log.
                 </p>
               </DrawerSection>
             </DrawerBody>

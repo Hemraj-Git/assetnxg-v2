@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, daysBetween, formatDate, formatTime, parseDisplayDate, previousIsoDate, todayIso, yearInZone } from "./dates";
+import { addDays, dayBoundsUtc, daysBetween, formatDate, formatTime, hourInZone, parseDisplayDate, previousIsoDate, todayIso, yearInZone } from "./dates";
 
 // 18:30 UTC is midnight IST (UTC+05:30).
 const UTC_DEC_31_18_29 = new Date("2026-12-31T18:29:59Z"); // 23:59:59 IST, 31 Dec
@@ -108,5 +108,15 @@ describe("addDays", () => {
     expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
     expect(addDays("2027-04-01", 364)).toBe("2028-03-30");
     expect(addDays("2026-01-01", -1)).toBe("2025-12-31");
+  });
+});
+
+describe("hourInZone and dayBoundsUtc", () => {
+  it("reads the IST hour, not the UTC one", () => {
+    expect(hourInZone("Asia/Kolkata", new Date("2026-11-19T04:00:00Z"))).toBe(9);
+    expect(hourInZone("Asia/Kolkata", new Date("2026-11-18T18:45:00Z"))).toBe(0);
+  });
+  it("gives the UTC instants of an IST day", () => {
+    expect(dayBoundsUtc("2026-11-19", "Asia/Kolkata")).toEqual({ from: "2026-11-18T18:30:00.000Z", to: "2026-11-19T18:30:00.000Z" });
   });
 });

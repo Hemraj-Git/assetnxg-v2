@@ -23,6 +23,8 @@ export type RoomRow = {
   areaSqft: number | null;
   isReservable: boolean;
   status: RoomStatus;
+  /** Names of the people checked in now (from the access log). */
+  occupants: string[];
   createdAt: string;
 };
 
@@ -36,7 +38,7 @@ export type Locations = {
 /** All of this client's locations, read as the signed-in Admin (RLS limits
  *  them to this client). Fine at campus scale (hundreds of rooms). */
 export async function loadLocations(supabase: Supabase, orgId: string): Promise<Locations> {
-  const [c, b, t, r] = await Promise.all([
+  const [c, b, t, r, inside] = await Promise.all([
     supabase.from("campuses").select("id, code, name, address").eq("organization_id", orgId),
     supabase.from("buildings").select("id, code, name, campus_id, total_floors").eq("organization_id", orgId),
     supabase.from("room_types").select("id, name").eq("organization_id", orgId),
@@ -44,8 +46,11 @@ export async function loadLocations(supabase: Supabase, orgId: string): Promise<
       .from("rooms")
       .select("id, code, name, building_id, room_type_id, floor, area_sqft, is_reservable, status, created_at")
       .eq("organization_id", orgId),
+    supabase.from("room_access_logs").select("room_id, user_name").eq("organization_id", orgId).is("checked_out_at", null),
   ]);
   const failed = c.error ?? b.error ?? t.error ?? r.error;
+  const occupants = new Map<string, string[]>();
+  for (const o of inside.data ?? []) occupants.set(o.room_id, [...(occupants.get(o.room_id) ?? []), o.user_name]);
   if (failed) throw new Error(`Could not load locations: ${failed.message}`);
   if (!c.data || !b.data || !t.data || !r.data) throw new Error("Could not load locations.");
 
@@ -78,6 +83,7 @@ export async function loadLocations(supabase: Supabase, orgId: string): Promise<
       areaSqft: x.area_sqft,
       isReservable: x.is_reservable,
       status: x.status,
+      occupants: occupants.get(x.id) ?? [],
       createdAt: x.created_at,
     };
   });
