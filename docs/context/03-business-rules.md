@@ -37,6 +37,7 @@ All are human-readable, unique and unchangeable once given. In v2 they are **per
   - An Admin adds a schedule to one or many assets (max 500 per call), with the date of the first job.
   - **The first date can't be changed afterwards.** It defaults to the installation date if still ahead, else today, and must be at most 2 years ahead (`firstSchedule.ts`).
   - "Not scheduled" = the asset's sub-category has a PM or inspection template the asset isn't running.
+  - **v2: Stop schedule** (owner, 18-11-2026; not in v1): an Admin stops a schedule with a reason; it ends, its job not yet started is cancelled, work under way finishes without a next job, and the checklist can be started again later.
 - **Follow-ups are made by the database on save, whoever saves (0050):**
   - A completed **preventive** job creates the next one: due = **date actually done + template interval**, so a late job doesn't push every later cycle back. It carries the same template, frequency, asset and priority, status Scheduled, number PENDING.
   - A completed **inspection** creates the next inspection the same way.

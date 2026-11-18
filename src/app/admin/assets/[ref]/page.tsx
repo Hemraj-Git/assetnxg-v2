@@ -20,6 +20,9 @@ import { placeOf, refMaps } from "../rows";
 import { loadContractRefs, loadContracts } from "../../contracts/data";
 import { loadContractOptions, loadDocumentOptions, loadDocuments } from "../../documents/data";
 import { LinkedDocuments } from "../../documents/linked-documents";
+import { AssetSchedulesPanel } from "../../work-orders/asset-schedules-panel";
+import { loadNotScheduled, loadSchedules } from "../../work-orders/schedule-data";
+import { PENDING_ASSIGNMENT, WORK_KIND_LABEL, WORK_STATUS_LABEL } from "@/lib/work-orders";
 import { AssetCoverPanel } from "./asset-cover-panel";
 import { AssetPageActions } from "./asset-page-actions";
 
@@ -66,6 +69,20 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
     requestOrigin(),
   ]);
   const labelQs = new URLSearchParams({ kind: "asset", codes: asset.code }).toString();
+  const maintenance = ctx.modules.includes("maintenance");
+  const [schedules, notScheduled, jobs] = maintenance
+    ? await Promise.all([
+        loadSchedules(supabase, ctx.brand.id, { assetId: asset.id }),
+        loadNotScheduled(supabase, ctx.brand.id, todayIso(ctx.timeZone), { assetId: asset.id }),
+        supabase
+          .from("work_orders")
+          .select("id, code, kind, title, status, due_on")
+          .eq("organization_id", ctx.brand.id)
+          .eq("asset_id", asset.id)
+          .order("created_at", { ascending: false })
+          .limit(15),
+      ])
+    : [[], [], { data: [] }];
   const documents = await loadDocuments(
     supabase,
     ctx.brand.id,
@@ -164,9 +181,29 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
               library={library}
             />
           </Panel>
-          <Panel title="PM and inspection schedules">
-            <p className="text-small text-text-2">Schedules start here once checklist templates are set up.</p>
-          </Panel>
+          {maintenance && (
+            <Panel title="PM schedules">
+              <AssetSchedulesPanel schedules={schedules} notScheduled={notScheduled} today={today} retired={asset.status === "retired"} />
+            </Panel>
+          )}
+          {maintenance && (
+            <Panel title="Recent jobs">
+              {(jobs.data ?? []).length === 0 ? (
+                <p className="text-small text-text-3">No jobs yet.</p>
+              ) : (
+                <ul className="flex flex-col">
+                  {(jobs.data ?? []).map((j) => (
+                    <li key={j.id} className="flex flex-col border-b border-border py-2 last:border-b-0">
+                      <span className="truncate text-cell font-medium">{j.title}</span>
+                      <span className="text-small text-text-3">
+                        {j.code ?? PENDING_ASSIGNMENT} · {WORK_KIND_LABEL[j.kind]} · {WORK_STATUS_LABEL[j.status]} · due {formatDate(j.due_on)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
           <Panel title="QR code">
             {qr.data ? (
               <div className="flex items-start gap-4">

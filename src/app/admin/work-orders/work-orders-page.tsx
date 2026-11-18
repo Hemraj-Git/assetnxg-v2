@@ -5,6 +5,8 @@ import { todayIso } from "@/lib/dates";
 import { applyTableParams, formatCount, parseTableParams } from "@/lib/table-params";
 import { WORK_KIND_LABEL, kindsFor, type WorkKind } from "@/lib/work-orders";
 import { loadAssignees, loadWorkOrders, loadWorkRefs } from "./data";
+import { NotScheduledBanner } from "./not-scheduled-banner";
+import { loadNotScheduled } from "./schedule-data";
 import { WORK_ORDERS_TABLE, applyWorkFilters, parseWorkFilters, viewCounts, workSearchText, workSortValue } from "./work-orders-table";
 import { WorkOrdersView } from "./work-orders-view";
 
@@ -27,6 +29,8 @@ export async function WorkOrdersPage({ kind, searchParams }: { kind: WorkKind | 
   const params = parseTableParams(query, WORK_ORDERS_TABLE);
   const result = applyTableParams(applyWorkFilters(all, filters, today), params, { searchText: workSearchText, sortValue: workSortValue });
   const counts = viewCounts(all, today);
+  // "Not scheduled" (03 §2) belongs on the Preventive page.
+  const notScheduled = kind === "preventive" ? await loadNotScheduled(supabase, ctx.brand.id, today) : [];
 
   const title = kind ? `${WORK_KIND_LABEL[kind]} work` : "Work orders";
   return (
@@ -41,6 +45,7 @@ export async function WorkOrdersPage({ kind, searchParams }: { kind: WorkKind | 
             : `${formatCount(counts.open)} open${counts.overdue ? `, ${formatCount(counts.overdue)} overdue` : ""}${counts.unassigned ? `, ${formatCount(counts.unassigned)} pending assignment` : ""}`
         }
       />
+      {notScheduled.length > 0 && <NotScheduledBanner groups={notScheduled} today={today} />}
       <WorkOrdersView
         kind={kind}
         kinds={kinds}

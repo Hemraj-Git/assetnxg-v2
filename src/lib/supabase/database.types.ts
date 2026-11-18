@@ -1076,6 +1076,77 @@ export type Database = {
           },
         ]
       }
+      schedules: {
+        Row: {
+          asset_id: string
+          created_at: string
+          created_by: string | null
+          end_reason: string | null
+          ended_at: string | null
+          first_due_on: string
+          id: string
+          kind: Database["public"]["Enums"]["checklist_kind"]
+          organization_id: string
+          priority: Database["public"]["Enums"]["sla_priority"]
+          template_id: string | null
+        }
+        Insert: {
+          asset_id: string
+          created_at?: string
+          created_by?: string | null
+          end_reason?: string | null
+          ended_at?: string | null
+          first_due_on: string
+          id?: string
+          kind?: Database["public"]["Enums"]["checklist_kind"]
+          organization_id: string
+          priority?: Database["public"]["Enums"]["sla_priority"]
+          template_id?: string | null
+        }
+        Update: {
+          asset_id?: string
+          created_at?: string
+          created_by?: string | null
+          end_reason?: string | null
+          ended_at?: string | null
+          first_due_on?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["checklist_kind"]
+          organization_id?: string
+          priority?: Database["public"]["Enums"]["sla_priority"]
+          template_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "schedules_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedules_organization_id_asset_id_fkey"
+            columns: ["organization_id", "asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "schedules_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedules_organization_id_template_id_fkey"
+            columns: ["organization_id", "template_id"]
+            isOneToOne: false
+            referencedRelation: "checklist_templates"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
       spares: {
         Row: {
           code: string
@@ -1700,6 +1771,19 @@ export type Database = {
           kind: string
           name: string
         }[]
+      }
+      start_schedules: {
+        Args: { p_asset_ids: string[]; p_first_due: string; p_org: string; p_template: string }
+        Returns: {
+          asset_code: string
+          asset_id: string
+          job_id: string
+          result: string
+        }[]
+      }
+      stop_schedule: {
+        Args: { p_org: string; p_reason: string; p_schedule: string }
+        Returns: number
       }
     }
     Enums: {
