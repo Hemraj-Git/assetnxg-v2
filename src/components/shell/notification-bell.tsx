@@ -9,6 +9,7 @@ import {
   CircleCheck,
   ClipboardCheck,
   Clock,
+  Inbox,
   LogOut,
   OctagonAlert,
   Truck,
@@ -61,6 +62,7 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   request_escalated: { icon: OctagonAlert, tone: "text-danger" },
   request_closed: { icon: CircleCheck, tone: "text-text-2" },
   due_today: { icon: Clock, tone: "text-warning" },
+  request_raised: { icon: Inbox, tone: "text-primary" },
 };
 
 const FILTERS: { value: NotificationFilter; label: string }[] = [

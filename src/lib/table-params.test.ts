@@ -3,6 +3,7 @@ import {
   applyTableParams,
   formatCount,
   nextSort,
+  pageContaining,
   pageWindow,
   parseTableParams,
   rangeLabel,
@@ -141,5 +142,16 @@ describe("applyTableParams", () => {
     const out = applyTableParams(rows, { ...params, page: 9 }, opts);
     expect(out.page).toBe(1);
     expect(out.rows).toHaveLength(3);
+  });
+});
+
+describe("pageContaining", () => {
+  const rows = Array.from({ length: 60 }, (_, i) => ({ id: `r${i + 1}`, n: i + 1 }));
+  const options = { searchText: (r: { id: string }) => r.id, sortValue: (r: { n: number }) => r.n };
+  it("finds the page that holds a row, with the sort applied", () => {
+    const params = { q: "", sort: "n", dir: "asc" as const, page: 1, size: 25 as const };
+    expect(pageContaining(rows, params, options, (r) => r.id === "r26")).toBe(2);
+    expect(pageContaining(rows, { ...params, dir: "desc" }, options, (r) => r.id === "r60")).toBe(1);
+    expect(pageContaining(rows, params, options, (r) => r.id === "nope")).toBeNull();
   });
 });

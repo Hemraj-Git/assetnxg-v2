@@ -59,7 +59,7 @@ export const NAV: NavGroup[] = [
     label: "Operations",
     items: [
       // Requests feed maintenance and housekeeping jobs.
-      { label: "Service requests", href: "/admin/service-requests", icon: Inbox, phase: 3, module: ["maintenance", "housekeeping"] },
+      { label: "Service requests", href: "/admin/service-requests", icon: Inbox, phase: 3, module: ["maintenance", "housekeeping"], built: true },
       {
         label: "Work orders",
         href: "/admin/work-orders",

@@ -67,6 +67,7 @@ export function WorkOrdersView({
   people,
   today,
   timeZone,
+  openId: initialOpen = null,
 }: {
   /** null = the hub (all kinds the modules allow). */
   kind: WorkKind | null;
@@ -80,9 +81,11 @@ export function WorkOrdersView({
   people: Assignee[];
   today: string;
   timeZone: string;
+  /** ?open= from a notification or a request. */
+  openId?: string | null;
 }) {
   const router = useRouter();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpen);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [notice, setNotice] = useState<ActionState>(initialActionState);
   const [busy, startTransition] = useTransition();

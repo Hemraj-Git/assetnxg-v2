@@ -851,6 +851,7 @@ export type Database = {
           name: string
           settings: Json
           short_name: string
+          sla_hours: Json
           slug: string
           status: string
           time_zone: string
@@ -867,6 +868,7 @@ export type Database = {
           name: string
           settings?: Json
           short_name: string
+          sla_hours?: Json
           slug: string
           status?: string
           time_zone?: string
@@ -883,6 +885,7 @@ export type Database = {
           name?: string
           settings?: Json
           short_name?: string
+          sla_hours?: Json
           slug?: string
           status?: string
           time_zone?: string
@@ -1144,6 +1147,136 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "checklist_templates"
             referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      service_requests: {
+        Row: {
+          asset_id: string | null
+          close_reason: string | null
+          closed_at: string | null
+          closed_by: string | null
+          code: string
+          created_at: string
+          description: string
+          due_at: string
+          id: string
+          kind: Database["public"]["Enums"]["request_kind"]
+          organization_id: string
+          photo_paths: string[]
+          priority: Database["public"]["Enums"]["sla_priority"]
+          priority_locked: boolean
+          requested_by: string | null
+          requester_email: string | null
+          requester_name: string
+          requester_phone: string | null
+          requester_role: Database["public"]["Enums"]["app_role"] | null
+          resolved_at: string | null
+          room_id: string
+          sla_hours: number
+          status: Database["public"]["Enums"]["request_status"]
+          title: string
+          updated_at: string
+          work_order_id: string | null
+        }
+        Insert: {
+          asset_id?: string | null
+          close_reason?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          code?: string
+          created_at?: string
+          description: string
+          due_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["request_kind"]
+          organization_id: string
+          photo_paths?: string[]
+          priority?: Database["public"]["Enums"]["sla_priority"]
+          priority_locked?: boolean
+          requested_by?: string | null
+          requester_email?: string | null
+          requester_name?: string
+          requester_phone?: string | null
+          requester_role?: Database["public"]["Enums"]["app_role"] | null
+          resolved_at?: string | null
+          room_id: string
+          sla_hours?: number
+          status?: Database["public"]["Enums"]["request_status"]
+          title?: string
+          updated_at?: string
+          work_order_id?: string | null
+        }
+        Update: {
+          asset_id?: string | null
+          close_reason?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          code?: string
+          created_at?: string
+          description?: string
+          due_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["request_kind"]
+          organization_id?: string
+          photo_paths?: string[]
+          priority?: Database["public"]["Enums"]["sla_priority"]
+          priority_locked?: boolean
+          requested_by?: string | null
+          requester_email?: string | null
+          requester_name?: string
+          requester_phone?: string | null
+          requester_role?: Database["public"]["Enums"]["app_role"] | null
+          resolved_at?: string | null
+          room_id?: string
+          sla_hours?: number
+          status?: Database["public"]["Enums"]["request_status"]
+          title?: string
+          updated_at?: string
+          work_order_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_requests_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_requests_organization_id_asset_id_fkey"
+            columns: ["organization_id", "asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "service_requests_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_requests_organization_id_room_id_fkey"
+            columns: ["organization_id", "room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "service_requests_organization_id_work_order_id_fkey"
+            columns: ["organization_id", "work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_orders"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "service_requests_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1640,6 +1773,10 @@ export type Database = {
         }
         Returns: string
       }
+      dismiss_request: {
+        Args: { p_org: string; p_reason: string; p_request: string }
+        Returns: undefined
+      }
       link_documents: {
         Args: {
           p_document_ids: string[]
@@ -1772,6 +1909,26 @@ export type Database = {
           name: string
         }[]
       }
+      request_to_job: {
+        Args: {
+          p_assignee?: string
+          p_due?: string
+          p_instructions?: string
+          p_org: string
+          p_request: string
+        }
+        Returns: string
+      }
+      set_sla_hours: {
+        Args: {
+          p_critical: number
+          p_high: number
+          p_low: number
+          p_medium: number
+          p_org: string
+        }
+        Returns: undefined
+      }
       start_schedules: {
         Args: { p_asset_ids: string[]; p_first_due: string; p_org: string; p_template: string }
         Returns: {
@@ -1833,7 +1990,10 @@ export type Database = {
         | "request_escalated"
         | "request_closed"
         | "due_today"
+        | "request_raised"
       repeat_interval: "weekly" | "monthly" | "quarterly" | "half_yearly" | "annually"
+      request_kind: "maintenance" | "housekeeping" | "cleaning" | "it_support" | "general"
+      request_status: "open" | "in_progress" | "resolved" | "closed"
       room_status: "available" | "under_maintenance"
       sla_priority: "critical" | "high" | "medium" | "low"
       stock_reason: "opening" | "received" | "issued" | "adjusted" | "deployed"
@@ -2016,8 +2176,11 @@ export const Constants = {
         "request_escalated",
         "request_closed",
         "due_today",
+        "request_raised",
       ],
       repeat_interval: ["weekly", "monthly", "quarterly", "half_yearly", "annually"],
+      request_kind: ["maintenance", "housekeeping", "cleaning", "it_support", "general"],
+      request_status: ["open", "in_progress", "resolved", "closed"],
       room_status: ["available", "under_maintenance"],
       sla_priority: ["critical", "high", "medium", "low"],
       stock_reason: ["opening", "received", "issued", "adjusted", "deployed"],

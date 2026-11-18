@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireAdmin } from "@/lib/auth";
 import { todayIso } from "@/lib/dates";
-import { applyTableParams, formatCount, parseTableParams } from "@/lib/table-params";
+import { applyTableParams, formatCount, pageContaining, parseTableParams } from "@/lib/table-params";
 import { WORK_KIND_LABEL, kindsFor, type WorkKind } from "@/lib/work-orders";
 import { loadAssignees, loadWorkOrders, loadWorkRefs } from "./data";
 import { NotScheduledBanner } from "./not-scheduled-banner";
@@ -26,9 +26,16 @@ export async function WorkOrdersPage({ kind, searchParams }: { kind: WorkKind | 
 
   const query = await searchParams;
   const filters = parseWorkFilters(query, new Set(people.map((p) => p.id)));
-  const params = parseTableParams(query, WORK_ORDERS_TABLE);
-  const result = applyTableParams(applyWorkFilters(all, filters, today), params, { searchText: workSearchText, sortValue: workSortValue });
+  let params = parseTableParams(query, WORK_ORDERS_TABLE);
+  const filtered = applyWorkFilters(all, filters, today);
+  const fns = { searchText: workSearchText, sortValue: workSortValue };
+  // ?open=<id> (a notification or a request) lands on the page that holds it.
+  const wanted = typeof query.open === "string" ? query.open : null;
+  const page = wanted ? pageContaining(filtered, params, fns, (w) => w.id === wanted) : null;
+  if (page) params = { ...params, page };
+  const result = applyTableParams(filtered, params, fns);
   const counts = viewCounts(all, today);
+  const openId = wanted && result.rows.some((w) => w.id === wanted) ? wanted : null;
   // "Not scheduled" (03 §2) belongs on the Preventive page.
   const notScheduled = kind === "preventive" ? await loadNotScheduled(supabase, ctx.brand.id, today) : [];
 
@@ -58,6 +65,7 @@ export async function WorkOrdersPage({ kind, searchParams }: { kind: WorkKind | 
         people={people}
         today={today}
         timeZone={ctx.timeZone}
+        openId={openId}
       />
     </PageBody>
   );

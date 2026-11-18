@@ -176,3 +176,16 @@ export function applyTableParams<T>(
   const start = (page - 1) * params.size;
   return { rows: list.slice(start, start + params.size), total, page };
 }
+
+/** The page (with this search and sort) that holds the row `match` finds,
+ *  so a link like ?open=<id> lands on it. Null when it isn't in the list. */
+export function pageContaining<T>(
+  rows: readonly T[],
+  params: TableParams,
+  options: Parameters<typeof applyTableParams<T>>[2],
+  match: (row: T) => boolean,
+): number | null {
+  const all = applyTableParams(rows, { ...params, page: 1, size: Math.max(rows.length, 1) as PageSize }, options).rows;
+  const index = all.findIndex(match);
+  return index < 0 ? null : Math.floor(index / params.size) + 1;
+}
