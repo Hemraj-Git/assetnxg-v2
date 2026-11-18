@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireAdmin } from "@/lib/auth";
 import { todayIso } from "@/lib/dates";
+import { moduleEnabled } from "@/lib/modules";
 import { applyTableParams, formatCount, pageContaining, parseTableParams } from "@/lib/table-params";
 import { WORK_KIND_LABEL, kindsFor, type WorkKind } from "@/lib/work-orders";
+import { loadRepairs, loadVendors, type RepairRow } from "../outside-repairs/data";
 import { loadAssignees, loadWorkOrders, loadWorkRefs } from "./data";
 import { NotScheduledBanner } from "./not-scheduled-banner";
 import { loadNotScheduled } from "./schedule-data";
@@ -38,6 +40,15 @@ export async function WorkOrdersPage({ kind, searchParams }: { kind: WorkKind | 
   const openId = wanted && result.rows.some((w) => w.id === wanted) ? wanted : null;
   // "Not scheduled" (03 §2) belongs on the Preventive page.
   const notScheduled = kind === "preventive" ? await loadNotScheduled(supabase, ctx.brand.id, today) : [];
+  // Outside repairs module: what each job on this page has sent out.
+  let repairs: { byJob: Record<string, RepairRow[]>; vendors: { id: string; code: string; name: string }[] } | null = null;
+  if (kind !== "housekeeping" && moduleEnabled("outside_repairs", ctx.modules)) {
+    const [list, vendors] = await Promise.all([loadRepairs(supabase, ctx.brand.id), loadVendors(supabase, ctx.brand.id)]);
+    const onPage = new Set(result.rows.map((w) => w.id));
+    const byJob: Record<string, RepairRow[]> = {};
+    for (const r of list) if (onPage.has(r.jobId)) (byJob[r.jobId] ??= []).push(r);
+    repairs = { byJob, vendors };
+  }
 
   const title = kind ? `${WORK_KIND_LABEL[kind]} work` : "Work orders";
   return (
@@ -66,6 +77,7 @@ export async function WorkOrdersPage({ kind, searchParams }: { kind: WorkKind | 
         today={today}
         timeZone={ctx.timeZone}
         openId={openId}
+        repairs={repairs}
       />
     </PageBody>
   );

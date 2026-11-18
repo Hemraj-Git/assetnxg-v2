@@ -74,7 +74,7 @@ export const NAV: NavGroup[] = [
         ],
       },
       { label: "Inspections", href: "/admin/inspections", icon: ClipboardCheck, phase: 3, module: "inspections", built: true },
-      { label: "Outside repairs", href: "/admin/outside-repairs", icon: Truck, phase: 3, module: "outside_repairs" },
+      { label: "Outside repairs", href: "/admin/outside-repairs", icon: Truck, phase: 3, module: "outside_repairs", built: true },
       { label: "Reservations", href: "/admin/reservations", icon: CalendarDays, phase: 3, module: "reservations" },
     ],
   },

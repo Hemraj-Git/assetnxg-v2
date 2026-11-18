@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Ban, CheckCheck, Eye, Pencil, Play, Plus, UserPlus, Wrench } from "lucide-react";
+import { Ban, CheckCheck, Eye, PackageCheck, Pencil, Play, Plus, Send, UserPlus, Wrench } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { PRIORITY_LABEL } from "@/lib/categories";
 import { formatDate, formatTime } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { currencySymbol, formatAmount } from "@/lib/money";
+import { canSendFromJob, repairTimeText, repairWhat } from "@/lib/outside-repairs";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { REPEAT_LABEL } from "@/lib/templates";
 import {
@@ -38,6 +39,9 @@ import {
   type WorkKind,
 } from "@/lib/work-orders";
 import { cn } from "cn";
+import type { RepairRow, Vendor } from "../outside-repairs/data";
+import { ReturnDialog, SendRepairDialog } from "../outside-repairs/repair-dialogs";
+import { RepairStateChip } from "../outside-repairs/repairs-view";
 import { setCleaningStatus } from "./actions";
 import type { Assignee, WorkOrderRow, WorkRefs } from "./data";
 import { PriorityChip, WorkStatusChip } from "./work-chips";
@@ -46,7 +50,8 @@ import { WORK_ORDERS_TABLE, WORK_VIEWS, WORK_VIEW_LABEL, type WorkFilters, type 
 
 type Dialog =
   | { mode: "create" }
-  | { mode: "assign" | "edit" | "resolve" | "cancel"; job: WorkOrderRow };
+  | { mode: "assign" | "edit" | "resolve" | "cancel" | "send"; job: WorkOrderRow }
+  | { mode: "return"; repair: RepairRow };
 
 const KIND_HREF: Record<WorkKind | "all", string> = {
   all: "/admin/work-orders",
@@ -68,6 +73,7 @@ export function WorkOrdersView({
   today,
   timeZone,
   openId: initialOpen = null,
+  repairs = null,
 }: {
   /** null = the hub (all kinds the modules allow). */
   kind: WorkKind | null;
@@ -83,6 +89,8 @@ export function WorkOrdersView({
   timeZone: string;
   /** ?open= from a notification or a request. */
   openId?: string | null;
+  /** Outside repairs module on: what the jobs on this page sent out. */
+  repairs?: { byJob: Record<string, RepairRow[]>; vendors: Vendor[] } | null;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
@@ -292,7 +300,7 @@ export function WorkOrdersView({
             </Button>
           </>
         }
-        rowMenu={(r) => <RowActions job={r} onOpen={() => setOpenId(r.id)} setDialog={setDialog} run={run} busy={busy} />}
+        rowMenu={(r) => <RowActions job={r} onOpen={() => setOpenId(r.id)} setDialog={setDialog} run={run} busy={busy} repairsOn={Boolean(repairs)} />}
         renderCard={(r) => (
           <span className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1">
             <span className={cn("text-small", r.code ? "id text-text-3" : "text-text-3")}>{displayCode(r.code)}</span>
@@ -317,7 +325,7 @@ export function WorkOrdersView({
                   <PriorityChip priority={open.priority} />
                 </>
               }
-              actions={<DrawerActions job={open} setDialog={setDialog} run={run} busy={busy} />}
+              actions={<DrawerActions job={open} setDialog={setDialog} run={run} busy={busy} repairsOn={Boolean(repairs)} />}
             />
             <DrawerBody>
               <DrawerSection title="Job">
@@ -352,6 +360,39 @@ export function WorkOrdersView({
                   ]}
                 />
               </DrawerSection>
+
+              {repairs && (repairs.byJob[open.id]?.length || canSendFromJob(open)) ? (
+                <DrawerSection title="Sent outside for repair">
+                  {repairs.byJob[open.id]?.length ? (
+                    <ul className="flex flex-col">
+                      {repairs.byJob[open.id].map((r) => (
+                        <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 text-cell last:border-b-0">
+                          <Link href={`/admin/outside-repairs?open=${r.id}&view=all`} className="id">
+                            {r.code}
+                          </Link>
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="truncate">
+                              {repairWhat(r)} · {r.vendorName}
+                            </span>
+                            <span className="text-small text-text-3">{repairTimeText(r, today)}</span>
+                          </span>
+                          <RepairStateChip repair={r} today={today} />
+                          {r.status === "out" && (
+                            <Button size="sm" variant="secondary" onClick={() => setDialog({ mode: "return", repair: r })}>
+                              <PackageCheck aria-hidden /> Record return
+                            </Button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-cell text-text-3">Nothing sent out from this job.</p>
+                  )}
+                  {repairs.byJob[open.id]?.some((r) => r.status === "out") && (
+                    <p className="text-small text-text-3">The job can&apos;t be completed until everything is back.</p>
+                  )}
+                </DrawerSection>
+              ) : null}
 
               <DrawerSection title="From the office">
                 <Notes items={[
@@ -434,6 +475,17 @@ export function WorkOrdersView({
       {dialog?.mode === "edit" && <EditWorkDialog key={dialog.job.id} job={dialog.job} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.mode === "resolve" && <ResolveDialog key={dialog.job.id} job={dialog.job} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.mode === "cancel" && <CancelWorkDialog key={dialog.job.id} job={dialog.job} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.mode === "send" && repairs && (
+        <SendRepairDialog
+          key={dialog.job.id}
+          job={{ id: dialog.job.id, code: dialog.job.code, title: dialog.job.title, kind: dialog.job.kind, assetCode: dialog.job.assetCode, assetName: dialog.job.assetName }}
+          vendors={repairs.vendors}
+          today={today}
+          onClose={() => setDialog(null)}
+          onDone={done}
+        />
+      )}
+      {dialog?.mode === "return" && <ReturnDialog key={dialog.repair.id} repair={dialog.repair} today={today} onClose={() => setDialog(null)} onDone={done} />}
     </>
   );
 }
@@ -456,10 +508,12 @@ type Actions = {
   setDialog: (d: Dialog) => void;
   run: (task: () => Promise<ActionState>) => void;
   busy: boolean;
+  /** Outside repairs module on. */
+  repairsOn: boolean;
 };
 
 /** The actions a job offers from the desk, by kind and status. */
-function available(job: WorkOrderRow) {
+function available(job: WorkOrderRow, repairsOn = false) {
   const open = isOpen(job.status);
   return {
     assign: open,
@@ -470,11 +524,12 @@ function available(job: WorkOrderRow) {
     // A scheduled job is ended with Stop schedule (asset page), so the
     // schedule never sits with nothing open.
     cancel: open && job.source !== "scheduled",
+    sendOut: repairsOn && canSendFromJob(job),
   };
 }
 
-function DrawerActions({ job, setDialog, run, busy }: Actions) {
-  const can = available(job);
+function DrawerActions({ job, setDialog, run, busy, repairsOn }: Actions) {
+  const can = available(job, repairsOn);
   const buttons: ReactNode[] = [];
   if (can.resolve)
     buttons.push(
@@ -500,6 +555,12 @@ function DrawerActions({ job, setDialog, run, busy }: Actions) {
         <UserPlus aria-hidden /> {job.assignedTo ? "Reassign" : "Assign"}
       </Button>,
     );
+  if (can.sendOut)
+    buttons.push(
+      <Button key="send" variant="secondary" onClick={() => setDialog({ mode: "send", job })}>
+        <Send aria-hidden /> Send for repair
+      </Button>,
+    );
   if (can.edit)
     buttons.push(
       <Button key="edit" variant="ghost" onClick={() => setDialog({ mode: "edit", job })}>
@@ -515,8 +576,8 @@ function DrawerActions({ job, setDialog, run, busy }: Actions) {
   return <>{buttons}</>;
 }
 
-function RowActions({ job, onOpen, setDialog, run, busy }: Actions & { onOpen: () => void }) {
-  const can = available(job);
+function RowActions({ job, onOpen, setDialog, run, busy, repairsOn }: Actions & { onOpen: () => void }) {
+  const can = available(job, repairsOn);
   return (
     <>
       <DropdownMenuItem onSelect={onOpen}>
@@ -540,6 +601,11 @@ function RowActions({ job, onOpen, setDialog, run, busy }: Actions & { onOpen: (
       {can.markCleaned && (
         <DropdownMenuItem disabled={busy} onSelect={() => run(() => setCleaningStatus(job.id, "completed"))}>
           <CheckCheck aria-hidden /> Mark done
+        </DropdownMenuItem>
+      )}
+      {can.sendOut && (
+        <DropdownMenuItem onSelect={() => setDialog({ mode: "send", job })}>
+          <Send aria-hidden /> Send for repair
         </DropdownMenuItem>
       )}
       {can.edit && (

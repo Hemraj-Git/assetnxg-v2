@@ -1050,6 +1050,139 @@ export type Database = {
           },
         ]
       }
+      outside_repairs: {
+        Row: {
+          actual_cost: number | null
+          asset_id: string | null
+          code: string
+          component_name: string | null
+          created_at: string
+          dispatch_photo: string | null
+          dispatch_ref: string | null
+          estimated_cost: number | null
+          expected_back_on: string
+          fault: string | null
+          id: string
+          organization_id: string
+          outcome: Database["public"]["Enums"]["repair_outcome"] | null
+          overdue_notified_at: string | null
+          recorded_by: string | null
+          return_photo: string | null
+          return_remarks: string | null
+          returned_by: string | null
+          returned_on: string | null
+          scope: Database["public"]["Enums"]["repair_scope"]
+          sent_by: Database["public"]["Enums"]["repair_sent_by"]
+          sent_on: string
+          status: Database["public"]["Enums"]["repair_status"]
+          updated_at: string
+          vendor_id: string
+          vendor_ref: string | null
+          work_order_id: string
+        }
+        Insert: {
+          actual_cost?: number | null
+          asset_id?: string | null
+          code?: string
+          component_name?: string | null
+          created_at?: string
+          dispatch_photo?: string | null
+          dispatch_ref?: string | null
+          estimated_cost?: number | null
+          expected_back_on: string
+          fault?: string | null
+          id?: string
+          organization_id: string
+          outcome?: Database["public"]["Enums"]["repair_outcome"] | null
+          overdue_notified_at?: string | null
+          recorded_by?: string | null
+          return_photo?: string | null
+          return_remarks?: string | null
+          returned_by?: string | null
+          returned_on?: string | null
+          scope?: Database["public"]["Enums"]["repair_scope"]
+          sent_by?: Database["public"]["Enums"]["repair_sent_by"]
+          sent_on: string
+          status?: Database["public"]["Enums"]["repair_status"]
+          updated_at?: string
+          vendor_id: string
+          vendor_ref?: string | null
+          work_order_id: string
+        }
+        Update: {
+          actual_cost?: number | null
+          asset_id?: string | null
+          code?: string
+          component_name?: string | null
+          created_at?: string
+          dispatch_photo?: string | null
+          dispatch_ref?: string | null
+          estimated_cost?: number | null
+          expected_back_on?: string
+          fault?: string | null
+          id?: string
+          organization_id?: string
+          outcome?: Database["public"]["Enums"]["repair_outcome"] | null
+          overdue_notified_at?: string | null
+          recorded_by?: string | null
+          return_photo?: string | null
+          return_remarks?: string | null
+          returned_by?: string | null
+          returned_on?: string | null
+          scope?: Database["public"]["Enums"]["repair_scope"]
+          sent_by?: Database["public"]["Enums"]["repair_sent_by"]
+          sent_on?: string
+          status?: Database["public"]["Enums"]["repair_status"]
+          updated_at?: string
+          vendor_id?: string
+          vendor_ref?: string | null
+          work_order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outside_repairs_organization_id_asset_id_fkey"
+            columns: ["organization_id", "asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "outside_repairs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outside_repairs_organization_id_vendor_id_fkey"
+            columns: ["organization_id", "vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "outside_repairs_organization_id_work_order_id_fkey"
+            columns: ["organization_id", "work_order_id"]
+            isOneToOne: false
+            referencedRelation: "work_orders"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "outside_repairs_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outside_repairs_returned_by_fkey"
+            columns: ["returned_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_admins: {
         Row: {
           created_at: string
@@ -2142,6 +2275,10 @@ export type Database = {
         | "request_closed"
         | "due_today"
         | "request_raised"
+      repair_outcome: "repaired" | "replaced" | "not_repairable"
+      repair_scope: "component" | "complete_asset"
+      repair_sent_by: "technician" | "vendor"
+      repair_status: "out" | "returned"
       repeat_interval: "weekly" | "monthly" | "quarterly" | "half_yearly" | "annually"
       request_kind: "maintenance" | "housekeeping" | "cleaning" | "it_support" | "general"
       request_status: "open" | "in_progress" | "resolved" | "closed"
@@ -2331,6 +2468,10 @@ export const Constants = {
         "due_today",
         "request_raised",
       ],
+      repair_outcome: ["repaired", "replaced", "not_repairable"],
+      repair_scope: ["component", "complete_asset"],
+      repair_sent_by: ["technician", "vendor"],
+      repair_status: ["out", "returned"],
       repeat_interval: ["weekly", "monthly", "quarterly", "half_yearly", "annually"],
       request_kind: ["maintenance", "housekeeping", "cleaning", "it_support", "general"],
       request_status: ["open", "in_progress", "resolved", "closed"],
