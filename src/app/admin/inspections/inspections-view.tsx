@@ -26,6 +26,8 @@ import { formatCount, type TableParams } from "@/lib/table-params";
 import { REPEAT_LABEL } from "@/lib/templates";
 import { canStartFrom, dueText } from "@/lib/work-orders";
 import { cn } from "cn";
+import { PhotoStrip } from "@/components/ui/photo-strip";
+import { evidenceSrc } from "@/lib/evidence";
 import type { Assignee } from "../work-orders/data";
 import type { InspectionRefs, InspectionRow } from "./data";
 import { AssignInspectionDialog, CancelInspectionDialog, ConductDialog, CreateInspectionDialog } from "./inspection-dialogs";
@@ -354,7 +356,6 @@ export function InspectionsView({
                   {[
                     ["Instructions", open.instructions],
                     ["Remarks", open.remarks],
-                    ["Photos", [open.hasStartPhoto && "at start", open.hasEndPhoto && "at end"].filter(Boolean).join(", ") || null],
                   ].map(([k, v]) => (
                     <div key={k as string} className="flex flex-col gap-0.5">
                       <dt className="text-xs text-text-3">{k}</dt>
@@ -362,6 +363,7 @@ export function InspectionsView({
                     </div>
                   ))}
                 </dl>
+                <PhotoStrip photos={[["Start", open.photos.start], ["End", open.photos.end]]} />
                 <ol className="mt-2 flex flex-col">
                   {open.checklist.map((c, i) => {
                     const a = open.answers[c.key] ?? {};
@@ -380,7 +382,14 @@ export function InspectionsView({
                           )}
                         >
                           {value ? CHECKPOINT_LABEL[value].toUpperCase() : "Not answered"}
-                          {a.photo ? " · photo" : ""}
+                          {a.photo ? (
+                            <>
+                              {" · "}
+                              <a href={evidenceSrc(a.photo)} target="_blank" rel="noreferrer">
+                                photo
+                              </a>
+                            </>
+                          ) : null}
                         </span>
                       </li>
                     );

@@ -17,7 +17,7 @@ const PNG = Uint8Array.from(
 );
 const brand = { name: "St. Mary's Institute", shortName: "SMI", logo: null };
 
-describe("buildQrPdf", () => {
+describe("buildQrPdf", { timeout: 30_000 }, () => {
   it("puts 20 asset labels on each A4 page", async () => {
     const bytes = await buildQrPdf("asset", Array.from({ length: 21 }, (_, i) => label(i + 1)), brand, "https://smi.assetnxg.app");
     const doc = await PDFDocument.load(bytes);

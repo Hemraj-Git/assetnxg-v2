@@ -2304,6 +2304,10 @@ export type Database = {
         Args: { p_contact?: string; p_name: string; p_org: string; p_phone: string }
         Returns: string
       }
+      field_save_inspection: {
+        Args: { p_complete?: boolean; p_inspection: string; p_org: string; p_patch: Json }
+        Returns: string
+      }
       field_save_job: {
         Args: { p_complete?: boolean; p_job: string; p_org: string; p_patch: Json }
         Returns: string

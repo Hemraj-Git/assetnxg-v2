@@ -31,6 +31,7 @@ export type InspectionRow = {
   answers: Answers;
   hasStartPhoto: boolean;
   hasEndPhoto: boolean;
+  photos: { start: string | null; end: string | null };
   startedAt: string | null;
   completedAt: string | null;
   cancelReason: string | null;
@@ -124,6 +125,7 @@ export async function loadInspections(supabase: Supabase, orgId: string, people:
       answers: readAnswers(i.responses),
       hasStartPhoto: Boolean(i.start_photo),
       hasEndPhoto: Boolean(i.end_photo),
+      photos: { start: i.start_photo, end: i.end_photo },
       startedAt: i.started_at,
       completedAt: i.completed_at,
       cancelReason: i.cancel_reason,

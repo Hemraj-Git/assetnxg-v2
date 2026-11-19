@@ -26,6 +26,7 @@ const row = (over: Partial<InspectionRow>): InspectionRow => ({
   answers: {},
   hasStartPhoto: false,
   hasEndPhoto: false,
+  photos: { start: null, end: null },
   startedAt: null,
   completedAt: null,
   cancelReason: null,
