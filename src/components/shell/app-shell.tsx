@@ -46,7 +46,7 @@ export function AppShell({ brandWide, brandMark, nav, me, actions, account, chil
 
   return (
     <ShellNavContext value={{ closeNav: () => setNavOpen(false) }}>
-    <div className="relative flex h-dvh min-h-[560px] overflow-hidden bg-bg">
+    <div className="relative flex h-dvh min-h-[560px] overflow-hidden bg-bg print:block print:h-auto print:min-h-0 print:overflow-visible print:bg-white">
       <a
         href="#main"
         className="absolute top-2 left-2 z-100 -translate-y-[200%] rounded-sm bg-primary px-3 py-2 text-on-primary no-underline focus:translate-y-0"
@@ -58,7 +58,7 @@ export function AppShell({ brandWide, brandMark, nav, me, actions, account, chil
         data-sidebar="desktop"
         data-collapsed={collapsed}
         aria-label="Main navigation"
-        className="z-(--z-sidebar) hidden w-(--sidebar-w) flex-none flex-col border-r border-border bg-surface transition-[width] duration-(--dur-3) ease-standard lg:flex rail:w-(--rail-w)"
+        className="z-(--z-sidebar) hidden print:hidden! w-(--sidebar-w) flex-none flex-col border-r border-border bg-surface transition-[width] duration-(--dur-3) ease-standard lg:flex rail:w-(--rail-w)"
       >
         <div className="flex h-[72px] flex-none items-center border-b border-border px-4 rail:justify-center rail:px-0">
           <div className="min-w-0 rail:hidden">{brandWide}</div>
@@ -84,7 +84,7 @@ export function AppShell({ brandWide, brandMark, nav, me, actions, account, chil
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="z-(--z-header) flex h-14 flex-none items-center gap-2 border-b border-border bg-surface pr-(--gutter) pl-4 max-md:h-13 max-md:gap-1 max-md:px-2">
+        <header className="z-(--z-header) flex print:hidden! h-14 flex-none items-center gap-2 border-b border-border bg-surface pr-(--gutter) pl-4 max-md:h-13 max-md:gap-1 max-md:px-2">
           <Button
             variant="ghost"
             size="icon"
@@ -114,7 +114,7 @@ export function AppShell({ brandWide, brandMark, nav, me, actions, account, chil
           {account}
         </header>
 
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-auto outline-none">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-auto outline-none print:overflow-visible">
           {children}
         </main>
       </div>

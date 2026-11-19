@@ -1,0 +1,308 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { ArrowDown, ArrowUp, Download, Printer, RefreshCw, Star } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { inputClass } from "@/components/ui/field";
+import { formatDate, formatTime, parseDisplayDate } from "@/lib/dates";
+import { currencySymbol, formatAmount } from "@/lib/money";
+import type { FilterKind, ReportColumn, ReportDef, ReportResult, ReportValue } from "@/lib/reports";
+import { formatCount } from "@/lib/table-params";
+import { cn } from "cn";
+
+// ───────────── Library with favourites (this browser) ─────────────
+
+const FAV_KEY = "assetnxg:reports:favourites";
+function readFavs(): string {
+  try {
+    return window.localStorage.getItem(FAV_KEY) ?? "[]";
+  } catch {
+    return "[]";
+  }
+}
+function onStorage(cb: () => void) {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
+}
+
+export function ReportLibrary({ reports }: { reports: Pick<ReportDef, "key" | "title" | "description" | "group">[] }) {
+  const raw = useSyncExternalStore(onStorage, readFavs, () => "[]");
+  const [local, setLocal] = useState<string[] | null>(null);
+  const favs = useMemo<string[]>(() => {
+    if (local) return local;
+    try {
+      const v = JSON.parse(raw);
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  }, [raw, local]);
+  function toggle(key: string) {
+    const next = favs.includes(key) ? favs.filter((k) => k !== key) : [...favs, key];
+    setLocal(next);
+    try {
+      window.localStorage.setItem(FAV_KEY, JSON.stringify(next));
+    } catch {
+      // Private window: kept for this visit only.
+    }
+  }
+  const groups = [
+    ...(favs.length ? [{ name: "Favourites", items: reports.filter((r) => favs.includes(r.key)) }] : []),
+    ...[...new Set(reports.map((r) => r.group))].map((g) => ({ name: g, items: reports.filter((r) => r.group === g) })),
+  ].filter((g) => g.items.length > 0);
+
+  return (
+    <div className="flex flex-col gap-6">
+      {groups.map((g) => (
+        <section key={g.name} className="flex flex-col gap-2">
+          <h2 className="text-card">{g.name}</h2>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {g.items.map((r) => {
+              const fav = favs.includes(r.key);
+              return (
+                <li key={r.key} className="flex items-start gap-2 rounded-md border border-border bg-surface p-4 hover:border-border-strong">
+                  <Link href={`/admin/reports/${r.key}`} className="flex min-w-0 flex-1 flex-col gap-1 no-underline">
+                    <span className="text-[14px] font-semibold text-text">{r.title}</span>
+                    <span className="text-small text-text-2">{r.description}</span>
+                  </Link>
+                  <Button variant="ghost" size="icon" aria-pressed={fav} aria-label={fav ? `Remove ${r.title} from favourites` : `Add ${r.title} to favourites`} onClick={() => toggle(r.key)}>
+                    <Star aria-hidden className={cn("size-4", fav ? "fill-warning text-warning" : "text-text-3")} />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+// ───────────── Filters ─────────────
+
+export type PlaceOption = { value: string; label: string; depth: 0 | 1 | 2 };
+
+export function ReportFilters({
+  filters,
+  values,
+  dateLabel,
+  places,
+  people,
+}: {
+  filters: FilterKind[];
+  values: { from: string; to: string; place: string; asset: string; person: string };
+  dateLabel?: string;
+  places: PlaceOption[];
+  people: { id: string; name: string }[];
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [from, setFrom] = useState(formatDate(values.from));
+  const [to, setTo] = useState(formatDate(values.to));
+  const [place, setPlace] = useState(values.place);
+  const [asset, setAsset] = useState(values.asset);
+  const [person, setPerson] = useState(values.person);
+  const [error, setError] = useState<string | null>(null);
+
+  function apply(e: React.FormEvent) {
+    e.preventDefault();
+    const q = new URLSearchParams();
+    if (filters.includes("dates")) {
+      const f = parseDisplayDate(from);
+      const t = parseDisplayDate(to);
+      if (!f || !t) return setError("Enter the dates as DD-MM-YYYY.");
+      q.set("from", f);
+      q.set("to", t);
+    }
+    if (filters.includes("place") && place) q.set("place", place);
+    if (filters.includes("asset") && asset.trim()) q.set("asset", asset.trim());
+    if (filters.includes("person") && person) q.set("person", person);
+    setError(null);
+    start(() => router.push(`${window.location.pathname}?${q.toString()}`));
+  }
+
+  if (filters.length === 0) return null;
+  return (
+    <form onSubmit={apply} className="flex flex-wrap items-end gap-3 rounded-md border border-border bg-surface p-4 print:hidden">
+      {filters.includes("dates") && (
+        <>
+          <Field label={`${dateLabel ?? "Date"} from`} id="r-from">
+            <input id="r-from" value={from} onChange={(e) => setFrom(e.target.value)} inputMode="numeric" placeholder="DD-MM-YYYY" className={cn(inputClass, "h-9 w-32")} />
+          </Field>
+          <Field label="to" id="r-to">
+            <input id="r-to" value={to} onChange={(e) => setTo(e.target.value)} inputMode="numeric" placeholder="DD-MM-YYYY" className={cn(inputClass, "h-9 w-32")} />
+          </Field>
+        </>
+      )}
+      {filters.includes("place") && (
+        <Field label="Location" id="r-place">
+          <select id="r-place" value={place} onChange={(e) => setPlace(e.target.value)} className={cn(inputClass, "h-9 w-56 cursor-pointer pr-8")}>
+            <option value="">Everywhere</option>
+            {places.map((p) => (
+              <option key={p.value} value={p.value}>
+                {"  ".repeat(p.depth)}
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      {filters.includes("asset") && (
+        <Field label="Asset" id="r-asset">
+          <input id="r-asset" value={asset} onChange={(e) => setAsset(e.target.value)} placeholder="Asset ID or name" className={cn(inputClass, "h-9 w-48")} />
+        </Field>
+      )}
+      {filters.includes("person") && (
+        <Field label="Person" id="r-person">
+          <select id="r-person" value={person} onChange={(e) => setPerson(e.target.value)} className={cn(inputClass, "h-9 w-48 cursor-pointer pr-8")}>
+            <option value="">Everyone</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <Button type="submit" loading={pending}>
+        Show
+      </Button>
+      {error && <span className="text-small font-medium text-danger-ink">{error}</span>}
+    </form>
+  );
+}
+
+function Field({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-xs font-medium text-text-2">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+// ───────────── Table ─────────────
+
+function show(v: ReportValue, kind: ReportColumn["kind"], timeZone: string): string {
+  if (v === null || v === undefined || v === "") return "—";
+  switch (kind) {
+    case "date":
+      return typeof v === "string" ? formatDate(v) : String(v);
+    case "datetime":
+      return typeof v === "string" ? `${formatDate(v, timeZone)} ${formatTime(v, timeZone)}` : String(v);
+    case "number":
+      return typeof v === "number" ? formatCount(v) : String(v);
+    case "money":
+      return typeof v === "number" ? formatAmount(v) : String(v);
+    case "percent":
+      return typeof v === "number" ? `${v}%` : String(v);
+    default:
+      return String(v);
+  }
+}
+const numeric = (k: ReportColumn["kind"]) => k === "number" || k === "money" || k === "percent";
+
+export function ReportTable({ result, timeZone, csvHref }: { result: ReportResult; timeZone: string; csvHref: string }) {
+  const router = useRouter();
+  const [refreshing, start] = useTransition();
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
+  const rows = useMemo(() => {
+    if (!sort) return result.rows;
+    return [...result.rows].sort((a, b) => {
+      const x = a[sort.key];
+      const y = b[sort.key];
+      if (x === null || x === undefined) return 1;
+      if (y === null || y === undefined) return -1;
+      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true })) * sort.dir;
+    });
+  }, [result.rows, sort]);
+
+  return (
+    <section className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <span className="text-small text-text-2">
+          {formatCount(result.rows.length)} {result.rows.length === 1 ? "row" : "rows"}
+          {result.columns.some((c) => c.kind === "money") ? ` · amounts in ${currencySymbol()}` : ""}
+        </span>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" size="sm" loading={refreshing} onClick={() => start(() => router.refresh())}>
+            <RefreshCw aria-hidden /> Refresh
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => window.print()}>
+            <Printer aria-hidden /> Print / PDF
+          </Button>
+          <a href={csvHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <Download aria-hidden /> Export CSV
+          </a>
+        </div>
+      </div>
+      {result.note && <p className="text-small text-text-2">{result.note}</p>}
+      {rows.length === 0 ? (
+        <p className="rounded-md border border-border bg-surface p-6 text-center text-small text-text-3">Nothing matches these filters.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-md border border-border bg-surface print:overflow-visible print:border-0">
+          <table className="w-full border-separate border-spacing-0 text-cell print:text-[10px]">
+            <thead>
+              <tr>
+                {result.columns.map((c) => {
+                  const active = sort?.key === c.key;
+                  return (
+                    <th
+                      key={c.key}
+                      scope="col"
+                      aria-sort={active ? (sort!.dir === 1 ? "ascending" : "descending") : "none"}
+                      className={cn("sticky top-0 border-b border-border bg-surface px-3 py-2 text-[12.5px] font-medium whitespace-nowrap text-text-2", numeric(c.kind) ? "text-right" : "text-left")}
+                    >
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 hover:text-text print:pointer-events-none"
+                        onClick={() => setSort((s) => (s?.key === c.key ? (s.dir === 1 ? { key: c.key, dir: -1 } : null) : { key: c.key, dir: 1 }))}
+                      >
+                        {c.label}
+                        {active && (sort!.dir === 1 ? <ArrowUp aria-hidden className="size-3" /> : <ArrowDown aria-hidden className="size-3" />)}
+                      </button>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} className="hover:bg-sunken/60">
+                  {result.columns.map((c) => (
+                    <td
+                      key={c.key}
+                      className={cn(
+                        "border-b border-border px-3 py-1.5 align-top",
+                        numeric(c.kind) && "text-right tabular-nums",
+                        c.kind === "id" && "id whitespace-nowrap",
+                        (c.kind === "date" || c.kind === "datetime") && "whitespace-nowrap tabular-nums",
+                      )}
+                    >
+                      {show(r[c.key] ?? null, c.kind, timeZone)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+            {result.totals && (
+              <tfoot>
+                <tr className="font-semibold">
+                  {result.columns.map((c) => (
+                    <td key={c.key} className={cn("px-3 py-2", numeric(c.kind) && "text-right tabular-nums")}>
+                      {result.totals![c.key] !== undefined ? show(result.totals![c.key], c.kind, timeZone) : ""}
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

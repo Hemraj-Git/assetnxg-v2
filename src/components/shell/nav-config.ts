@@ -52,7 +52,7 @@ export const NAV: NavGroup[] = [
     label: "Overview",
     items: [
       { label: "Dashboard", href: ADMIN_HOME, icon: LayoutDashboard, phase: 3, built: true },
-      { label: "Reports", href: "/admin/reports", icon: ChartColumn, phase: 3 },
+      { label: "Reports", href: "/admin/reports", icon: ChartColumn, phase: 3, built: true },
     ],
   },
   {

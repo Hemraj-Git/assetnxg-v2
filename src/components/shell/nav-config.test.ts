@@ -86,7 +86,8 @@ describe("findNavLeaf and navSectionParams", () => {
   it("lists every nav page except the dashboard, with unique paths", () => {
     const params = navSectionParams();
     const paths = params.map((p) => p.section.join("/"));
-    expect(paths).toContain("reports");
+    // Every page of phases 1–3 has its own route; the placeholder route is gone.
+    expect(paths).toEqual([]);
     expect(paths).not.toContain("reservations");
     expect(paths).not.toContain("outside-repairs");
     expect(paths).not.toContain("inspections");
