@@ -5,6 +5,7 @@ import { loadBell } from "@/lib/notifications-server";
 import { requireField } from "../field-context";
 import { FieldSkeleton } from "../field-skeleton";
 import { CheckedInBanner } from "./checked-in-banner";
+import { DoneToast } from "./done-toast";
 import { OnlineBanner } from "./online-banner";
 
 // The frame of the tab screens (v1 field app): top bar with the role and the
@@ -39,6 +40,7 @@ async function Chrome({ children }: { children: React.ReactNode }) {
       {open.data && <CheckedInBanner room={room?.data?.name ?? "a room"} since={formatTime(open.data.checked_in_at, ctx.timeZone)} />}
       <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       <BottomNav role={role} badges={counts} />
+      <DoneToast />
     </>
   );
 }

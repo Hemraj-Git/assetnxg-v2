@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
-import { Wrench } from "lucide-react";
+import { todayIso } from "@/lib/dates";
 import { requireField } from "../../field-context";
-import { ComingNext } from "../../coming-next";
+import { loadMyJobs } from "../../jobs/data";
+import { TasksView } from "./tasks-view";
 
 export const metadata: Metadata = { title: "Tasks" };
 
-export default async function Page() {
-  await requireField({ tab: "Tasks", next: "/mobile/tasks" });
-  return (
-    <ComingNext icon={Wrench} title="Tasks">
-      Your preventive and breakdown jobs appear here.
-    </ComingNext>
-  );
+// Tasks, the technician's home (v1 field app, canvas "Tasks · Technician home").
+export default async function TasksPage() {
+  const { ctx, supabase } = await requireField({ tab: "Tasks", next: "/mobile/tasks" });
+  const jobs = await loadMyJobs(supabase, ctx.brand.id, ctx.user.id, "tasks", ctx.timeZone);
+  return <TasksView jobs={jobs} today={todayIso(ctx.timeZone)} timeZone={ctx.timeZone} />;
 }

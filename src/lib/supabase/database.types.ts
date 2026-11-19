@@ -2131,6 +2131,7 @@ export type Database = {
           updated_at: string
           vendor_cost: number | null
           vendor_id: string | null
+          vendor_job_sheet: string | null
           vendor_remarks: string | null
           vendor_service_on: string | null
           vendor_tech_name: string | null
@@ -2175,6 +2176,7 @@ export type Database = {
           updated_at?: string
           vendor_cost?: number | null
           vendor_id?: string | null
+          vendor_job_sheet?: string | null
           vendor_remarks?: string | null
           vendor_service_on?: string | null
           vendor_tech_name?: string | null
@@ -2219,6 +2221,7 @@ export type Database = {
           updated_at?: string
           vendor_cost?: number | null
           vendor_id?: string | null
+          vendor_job_sheet?: string | null
           vendor_remarks?: string | null
           vendor_service_on?: string | null
           vendor_tech_name?: string | null
@@ -2296,6 +2299,14 @@ export type Database = {
       dismiss_request: {
         Args: { p_org: string; p_reason: string; p_request: string }
         Returns: undefined
+      }
+      field_add_vendor: {
+        Args: { p_contact?: string; p_name: string; p_org: string; p_phone: string }
+        Returns: string
+      }
+      field_save_job: {
+        Args: { p_complete?: boolean; p_job: string; p_org: string; p_patch: Json }
+        Returns: string
       }
       link_documents: {
         Args: {

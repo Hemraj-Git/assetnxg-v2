@@ -69,6 +69,8 @@ export type WorkOrderRow = {
   };
   hasStartPhoto: boolean;
   hasCompletionPhoto: boolean;
+  /** Evidence paths (shown through /evidence). */
+  photos: { start: string | null; completion: string | null; jobSheet: string | null };
   startedAt: string | null;
   completedAt: string | null;
   cancelReason: string | null;
@@ -76,7 +78,7 @@ export type WorkOrderRow = {
 };
 
 const COLUMNS =
-  "id, code, kind, title, asset_id, room_id, priority, source, repeats, template_id, due_on, assigned_to, status, issue_logged, instructions, checklist, checklist_responses, diagnosis, solution, technician_remarks, parts_used, done_by, vendor_id, vendor_ticket_no, vendor_tech_name, vendor_tech_phone, vendor_service_on, vendor_remarks, vendor_cost, start_photo, completion_photo, started_at, completed_at, cancel_reason, created_at";
+  "id, code, kind, title, asset_id, room_id, priority, source, repeats, template_id, due_on, assigned_to, status, issue_logged, instructions, checklist, checklist_responses, diagnosis, solution, technician_remarks, parts_used, done_by, vendor_id, vendor_ticket_no, vendor_tech_name, vendor_tech_phone, vendor_service_on, vendor_remarks, vendor_cost, start_photo, completion_photo, vendor_job_sheet, started_at, completed_at, cancel_reason, created_at";
 
 export type WorkRefs = {
   assets: { id: string; code: string; name: string; roomId: string; retired: boolean }[];
@@ -107,6 +109,8 @@ export async function loadWorkRefs(supabase: Supabase, orgId: string): Promise<W
     templates: (t.data ?? []).map((x) => ({ id: x.id, title: x.title, repeats: x.repeats })).sort((x, y) => x.title.localeCompare(y.title)),
   };
 }
+
+const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 
 type Raw = Record<string, unknown> & {
   id: string;
@@ -200,6 +204,7 @@ export async function loadWorkOrders(
       },
       hasStartPhoto: Boolean(w.start_photo),
       hasCompletionPhoto: Boolean(w.completion_photo),
+      photos: { start: str(w.start_photo), completion: str(w.completion_photo), jobSheet: str(w.vendor_job_sheet) },
       startedAt: (w.started_at as string | null) ?? null,
       completedAt: (w.completed_at as string | null) ?? null,
       cancelReason: (w.cancel_reason as string | null) ?? null,

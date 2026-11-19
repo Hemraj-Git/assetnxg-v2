@@ -39,6 +39,7 @@ import {
   type WorkKind,
 } from "@/lib/work-orders";
 import { cn } from "cn";
+import { evidenceSrc } from "@/lib/evidence";
 import type { RepairRow, Vendor } from "../outside-repairs/data";
 import { ReturnDialog, SendRepairDialog } from "../outside-repairs/repair-dialogs";
 import { RepairStateChip } from "../outside-repairs/repairs-view";
@@ -406,12 +407,17 @@ export function WorkOrdersView({
 
               <DrawerSection title={`Recorded so far${open.assigneeName ? ` by ${open.assigneeName}` : ""}`}>
                 <Notes items={[
-                  ["Photos", [open.hasStartPhoto && "start photo", open.hasCompletionPhoto && "completion photo"].filter(Boolean).join(", ") || null],
                   ["Problem found", open.diagnosis],
                   ["What was done", open.solution],
                   ["Parts used", partsText(open.partsUsed) || null],
                   ["Notes", open.technicianRemarks],
                 ]} />
+                <PhotoStrip
+                  photos={[
+                    [open.kind === "housekeeping" ? "Before" : "On site", open.photos.start],
+                    [open.kind === "housekeeping" ? "After" : "Completion", open.photos.completion],
+                  ]}
+                />
                 {open.checklist.length > 0 && (
                   <ol className="mt-2 flex flex-col">
                     {open.checklist.map((item, i) => {
@@ -430,7 +436,16 @@ export function WorkOrdersView({
                           </span>
                           <span className={cn("flex-none text-small", shown === "Not done" ? "text-text-3" : "font-medium")}>
                             {shown}
-                            {r?.photo ? " · photo" : ""}
+                            {r?.photo ? (
+                              <>
+                                {" · "}
+                                <a href={evidenceSrc(r.photo)} target="_blank" rel="noreferrer">
+                                  photo
+                                </a>
+                              </>
+                            ) : (
+                              ""
+                            )}
                           </span>
                         </li>
                       );
@@ -451,6 +466,7 @@ export function WorkOrdersView({
                       { label: "Vendor remarks", value: open.vendor.remarks ?? "—" },
                     ]}
                   />
+                  <PhotoStrip photos={[["Job sheet", open.photos.jobSheet]]} />
                 </DrawerSection>
               )}
             </DrawerBody>
@@ -490,6 +506,27 @@ export function WorkOrdersView({
       )}
       {dialog?.mode === "return" && <ReturnDialog key={dialog.repair.id} repair={dialog.repair} today={today} onClose={() => setDialog(null)} onDone={done} />}
     </>
+  );
+}
+
+/** Photos taken in the field, opened full size through a signed link. */
+function PhotoStrip({ photos }: { photos: [string, string | null][] }) {
+  return (
+    <div className="flex flex-wrap gap-3">
+      {photos.map(([label, path]) => (
+        <div key={label} className="flex flex-col gap-1">
+          <span className="text-xs text-text-3">{label} photo</span>
+          {path ? (
+            <a href={evidenceSrc(path)} target="_blank" rel="noreferrer" aria-label={`Open the ${label.toLowerCase()} photo`}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded photo behind a signed link */}
+              <img src={evidenceSrc(path)} alt="" className="size-20 rounded-sm border border-border object-cover" />
+            </a>
+          ) : (
+            <span className="flex size-20 items-center justify-center rounded-sm border border-dashed border-border text-small text-text-3">None</span>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }
 

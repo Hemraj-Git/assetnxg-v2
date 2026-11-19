@@ -33,6 +33,7 @@ const row = (over: Partial<WorkOrderRow>): WorkOrderRow => ({
   vendor: { name: null, ticketNo: null, techName: null, techPhone: null, serviceOn: null, remarks: null, cost: null },
   hasStartPhoto: false,
   hasCompletionPhoto: false,
+  photos: { start: null, completion: null, jobSheet: null },
   startedAt: null,
   completedAt: null,
   cancelReason: null,
