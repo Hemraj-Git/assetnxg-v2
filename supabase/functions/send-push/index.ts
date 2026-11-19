@@ -40,6 +40,18 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 
 type Config = { keys: VapidKeys; subject: string };
 
+// Where an alert opens in the field app (as src/lib/field.ts fieldNotificationHref).
+function fieldHref(n: { type: string; ref_table: string | null; ref_id: string | null }, roles: string[]): string {
+  if (n.ref_id && n.ref_table === "work_orders") return `/mobile/jobs/${n.ref_id}`;
+  if (n.ref_id && n.ref_table === "inspections") return `/mobile/inspections/${n.ref_id}`;
+  if (n.ref_id && n.ref_table === "service_requests") return `/mobile/requests/${n.ref_id}`;
+  const role = roles.includes("technician") ? "tech" : roles.includes("housekeeping") ? "hk" : roles.some((r) => r !== "guest") ? "staff" : "guest";
+  if (n.type === "auto_checkout") return "/mobile/scan";
+  if (role === "guest") return "/mobile/scan";
+  if (n.type === "inspection_assigned" || (n.type === "due_today" && role !== "tech")) return "/mobile/inspections";
+  return role === "tech" ? "/mobile/tasks" : role === "hk" ? "/mobile/cleaning" : "/mobile/inspections";
+}
+
 async function loadConfig(): Promise<Config> {
   const functionsUrl = `${SUPABASE_URL}/functions/v1`;
   let { data, error } = await db.from("push_config").select("*").maybeSingle();
@@ -81,8 +93,8 @@ async function sendNotification(config: Config, id: string) {
   ]);
   const admin = (membership?.roles ?? []).includes("admin");
   const base = n.ref_table ? ROUTES[n.ref_table] : undefined;
-  // Desk links for Admins; everyone else lands on the home page (the field app comes later).
-  const url = admin ? (base ? (n.ref_id ? `${base}?open=${n.ref_id}` : base) : "/admin") : "/";
+  // Desk links for Admins; the field app's screens for everyone else.
+  const url = admin ? (base ? (n.ref_id ? `${base}?open=${n.ref_id}` : base) : "/admin") : fieldHref(n, membership?.roles ?? []);
   const message = { title: n.title, body: n.body ?? "", url, tag: n.type };
 
   let sent = 0;

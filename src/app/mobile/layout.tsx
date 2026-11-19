@@ -2,7 +2,12 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { FieldSkeleton } from "./field-skeleton";
 
-export const metadata: Metadata = { title: { template: "%s · AssetNXG", default: "Field Operations" } };
+export const metadata: Metadata = {
+  title: { template: "%s · AssetNXG", default: "Field Operations" },
+  // iPhones don't read the manifest's icons or full-screen mode.
+  appleWebApp: { capable: true, title: "Field", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+};
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#1D4ED8" };
 
 // The field app (01 "Two apps in one"): a phone-width column, centred on a

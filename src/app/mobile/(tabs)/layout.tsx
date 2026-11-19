@@ -4,6 +4,7 @@ import { formatTime } from "@/lib/dates";
 import { loadBell } from "@/lib/notifications-server";
 import { requireField } from "../field-context";
 import { FieldSkeleton } from "../field-skeleton";
+import { LiveRefresh } from "../live-refresh";
 import { CheckedInBanner } from "./checked-in-banner";
 import { DoneToast } from "./done-toast";
 import { OnlineBanner } from "./online-banner";
@@ -41,6 +42,7 @@ async function Chrome({ children }: { children: React.ReactNode }) {
       <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       <BottomNav role={role} badges={counts} />
       <DoneToast />
+      <LiveRefresh userId={ctx.user.id} orgId={ctx.brand.id} />
     </>
   );
 }
