@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { contractGroup, contractState, coverDaysText, coverState, currentCover, needsVendor } from "./contracts";
+import {
+  DEFAULT_REMINDER_DAYS,
+  contractGroup,
+  contractState,
+  coverDaysText,
+  coverState,
+  currentCover,
+  expiringSoon,
+  needsVendor,
+  parseReminderDays,
+  reminderDays,
+  reminderDaysText,
+  reminderSentLabel,
+} from "./contracts";
 
 const today = "2026-11-18";
 const period = (startsOn: string | null, endsOn: string | null) => ({ startsOn, endsOn });
@@ -74,5 +87,76 @@ describe("coverDaysText", () => {
     expect(coverDaysText("ends_soon", 0)).toBe("Ends today");
     expect(coverDaysText("active", 133)).toBe("Ends in 133 days");
     expect(coverDaysText("ended", -3)).toBe("Ended 3 days ago");
+  });
+});
+
+describe("reminder days", () => {
+  it("defaults to 90, 60, 30, 7 and 0 when unset or broken", () => {
+    expect(reminderDays({})).toEqual(DEFAULT_REMINDER_DAYS);
+    expect(reminderDays(null)).toEqual(DEFAULT_REMINDER_DAYS);
+    expect(reminderDays({ contract_reminder_days: "30" })).toEqual(DEFAULT_REMINDER_DAYS);
+    expect(reminderDays({ contract_reminder_days: [-1, 400, "x"] })).toEqual(DEFAULT_REMINDER_DAYS);
+  });
+
+  it("reads the saved days, largest first, without repeats", () => {
+    expect(reminderDays({ contract_reminder_days: [7, 30, "15", 30, 0] })).toEqual([30, 15, 7, 0]);
+  });
+
+  it("checks what an Admin types", () => {
+    expect(parseReminderDays("7, 30 30;0")).toEqual({ days: [30, 7, 0] });
+    expect(parseReminderDays("  ")).toEqual({ error: "Enter at least one day, for example 30." });
+    expect(parseReminderDays("30, two")).toEqual({ error: "Use whole numbers of days, separated by commas." });
+    expect(parseReminderDays("-5")).toEqual({ error: "Use whole numbers of days, separated by commas." });
+    expect(parseReminderDays("400")).toEqual({ error: "Each reminder is 0 to 365 days before the end." });
+    expect(parseReminderDays("1 2 3 4 5 6 7 8 9")).toEqual({ error: "Choose at most 8 reminder days." });
+  });
+
+  it("says the days in plain words", () => {
+    expect(reminderDaysText([90, 60, 30, 7, 0])).toBe("90, 60, 30 and 7 days before, and on the day it ends");
+    expect(reminderDaysText([30])).toBe("30 days before");
+    expect(reminderDaysText([1])).toBe("1 day before");
+    expect(reminderDaysText([0])).toBe("On the day it ends");
+    expect(reminderDaysText([7, 30])).toBe("30 and 7 days before");
+    expect(reminderSentLabel(30)).toBe("30 days before the end");
+    expect(reminderSentLabel(1)).toBe("1 day before the end");
+    expect(reminderSentLabel(0)).toBe("On the end date");
+  });
+});
+
+describe("expiringSoon", () => {
+  const c = (code: string, endsOn: string, extra: { notRenewing?: boolean; renewed?: boolean } = {}) => ({
+    code,
+    endsOn,
+    notRenewing: extra.notRenewing ?? false,
+    renewed: extra.renewed ?? false,
+  });
+
+  it("lists contracts ending within the window or ended in the last 30 days, soonest first", () => {
+    const list = expiringSoon(
+      [
+        c("far", "2027-06-01"),
+        c("in-20", "2026-12-08"),
+        c("today", "2026-11-18"),
+        c("ended-3", "2026-11-15"),
+        c("ended-31", "2026-10-18"),
+        c("edge-90", "2027-02-16"),
+      ],
+      today,
+      90,
+    );
+    expect(list.map((x) => [x.code, x.daysLeft])).toEqual([
+      ["ended-3", -3],
+      ["today", 0],
+      ["in-20", 20],
+      ["edge-90", 90],
+    ]);
+  });
+
+  it("leaves out renewed and not-renewing contracts", () => {
+    expect(expiringSoon([c("r", "2026-11-20", { renewed: true }), c("n", "2026-11-20", { notRenewing: true })], today, 90)).toEqual([]);
+  });
+
+  it("follows the furthest reminder day", () => {
+    expect(expiringSoon([c("in-20", "2026-12-08")], today, 7)).toEqual([]);
   });
 });

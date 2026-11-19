@@ -43,6 +43,7 @@ const ROUTES: Record<string, string> = {
   reservations: "/admin/reservations",
   assets: "/admin/assets",
   rooms: "/admin/locations",
+  contracts: "/admin/contracts",
 };
 
 /** The page a notification opens, or null when it points nowhere we know. */

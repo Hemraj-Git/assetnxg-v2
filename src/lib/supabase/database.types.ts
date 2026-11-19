@@ -437,6 +437,54 @@ export type Database = {
           },
         ]
       }
+      contract_reminders: {
+        Row: {
+          contract_id: string
+          days_before: number
+          days_left: number
+          ends_on: string
+          id: string
+          organization_id: string
+          recipients: number
+          sent_at: string
+        }
+        Insert: {
+          contract_id: string
+          days_before: number
+          days_left: number
+          ends_on: string
+          id?: string
+          organization_id: string
+          recipients?: number
+          sent_at?: string
+        }
+        Update: {
+          contract_id?: string
+          days_before?: number
+          days_left?: number
+          ends_on?: string
+          id?: string
+          organization_id?: string
+          recipients?: number
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contract_reminders_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "contracts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contract_reminders_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contracts: {
         Row: {
           asset_ids: string[]
@@ -2486,6 +2534,10 @@ export type Database = {
         Args: { p_org: string; p_room?: string }
         Returns: number
       }
+      set_contract_reminder_days: {
+        Args: { p_days: number[]; p_org: string }
+        Returns: number[]
+      }
       set_sla_hours: {
         Args: {
           p_critical: number
@@ -2560,6 +2612,7 @@ export type Database = {
         | "request_closed"
         | "due_today"
         | "request_raised"
+        | "contract_expiring"
       repair_outcome: "repaired" | "replaced" | "not_repairable"
       repair_scope: "component" | "complete_asset"
       repair_sent_by: "technician" | "vendor"
@@ -2753,6 +2806,7 @@ export const Constants = {
         "request_closed",
         "due_today",
         "request_raised",
+        "contract_expiring",
       ],
       repair_outcome: ["repaired", "replaced", "not_repairable"],
       repair_scope: ["component", "complete_asset"],

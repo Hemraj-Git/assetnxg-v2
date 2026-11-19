@@ -99,7 +99,7 @@ export function needsAttention(
       key: "contracts",
       label: "AMCs and warranties ending or ended",
       count: input.contractsEnding,
-      href: "/admin/contracts",
+      href: "/admin/contracts?state=attention",
       tone: "warning",
     },
   ];

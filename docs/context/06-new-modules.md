@@ -16,6 +16,7 @@
   - asset page warranty/AMC panel with a days-left countdown;
   - **Renew** action: a new contract carrying the vendor forward, with the new dates and document;
   - the Warranty & AMC report uses contracts.
+- **Built 19-11-2026 (Phase 5):** reminders at 08:00 IST on the client's reminder days (Admins change them on the Warranty & AMC page), sent once per day per contract to Admins and the covered assets' assigned people, in-app and push; the dashboard "Expiring soon" panel (up to the furthest reminder day, plus contracts ended in the last 30 days); an alert opens the contract; the drawer shows the last reminder. Email waits for a mail provider (owner).
 - **Procurement link:** goods received as equipment (see B, 5.8) can be registered as an asset with its warranty already filled in.
 - **Owner decisions 18-11-2026** (these replace the earlier "AMC on the vendor"):
   - **An AMC or warranty is a contract that covers one or more assets** (`contracts` + `contract_assets`): vendor, kind (AMC / Comprehensive AMC / Warranty / Extended warranty), contract no., dates, cost, coverage, document. One vendor servicing 40 ACs under one contract = one contract listing 40 assets; different terms = separate contracts. An asset can't be in two overlapping contracts of the same kind. Renewing carries the assets forward (`renewed_from_id`). Vendors have no AMC fields.

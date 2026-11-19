@@ -92,6 +92,77 @@ export function needsAttention(state: ContractState): boolean {
   return state === "ends_soon" || state === "ended";
 }
 
+// ── Reminders (Warranty & AMC module) ───────────────────────────────────
+// Days before a contract ends when Admins and the covered assets' people are
+// told (08:00 in the client's time zone). Kept in organizations.settings as
+// contract_reminder_days; the database reads it the same way.
+
+export const DEFAULT_REMINDER_DAYS: readonly number[] = [90, 60, 30, 7, 0];
+export const MAX_REMINDER_DAYS = 8;
+
+const cleanDays = (days: readonly number[]) => [...new Set(days)].sort((a, b) => b - a);
+
+/** The client's reminder days, largest first (the default when unset or broken). */
+export function reminderDays(settings: unknown): number[] {
+  const raw = settings && typeof settings === "object" ? (settings as Record<string, unknown>).contract_reminder_days : undefined;
+  if (!Array.isArray(raw)) return [...DEFAULT_REMINDER_DAYS];
+  const days = raw
+    .map((d) => (typeof d === "number" ? d : typeof d === "string" && /^\d{1,3}$/.test(d) ? Number(d) : NaN))
+    .filter((d) => Number.isInteger(d) && d >= 0 && d <= 365);
+  return days.length ? cleanDays(days) : [...DEFAULT_REMINDER_DAYS];
+}
+
+/** What an Admin typed ("90, 60, 30, 7, 0") as days, or why not. */
+export function parseReminderDays(input: string): { days: number[] } | { error: string } {
+  const parts = input.split(/[\s,;]+/).filter(Boolean);
+  if (parts.length === 0) return { error: "Enter at least one day, for example 30." };
+  if (parts.some((p) => !/^\d{1,3}$/.test(p))) return { error: "Use whole numbers of days, separated by commas." };
+  const days = cleanDays(parts.map(Number));
+  if (days.some((d) => d > 365)) return { error: "Each reminder is 0 to 365 days before the end." };
+  if (days.length > MAX_REMINDER_DAYS) return { error: `Choose at most ${MAX_REMINDER_DAYS} reminder days.` };
+  return { days };
+}
+
+/** "90, 60, 30 and 7 days before, and on the day it ends". */
+export function reminderDaysText(days: readonly number[]): string {
+  const before = cleanDays(days).filter((d) => d > 0);
+  const onTheDay = days.includes(0);
+  const list =
+    before.length === 0
+      ? ""
+      : before.length === 1
+        ? `${before[0]} ${before[0] === 1 ? "day" : "days"} before`
+        : `${before.slice(0, -1).join(", ")} and ${before[before.length - 1]} days before`;
+  if (!list) return onTheDay ? "On the day it ends" : "";
+  return onTheDay ? `${list}, and on the day it ends` : list;
+}
+
+/** "30 days before the end" / "On the end date" for a sent reminder. */
+export function reminderSentLabel(daysBefore: number): string {
+  if (daysBefore === 0) return "On the end date";
+  return `${daysBefore} ${daysBefore === 1 ? "day" : "days"} before the end`;
+}
+
+/** Ended contracts stay on the "Expiring soon" panel this long. */
+export const RECENTLY_ENDED_DAYS = 30;
+
+/**
+ * The dashboard's "Expiring soon": not renewed and not marked "Not
+ * renewing", ending within `withinDays` (the furthest reminder day) or
+ * ended in the last 30 days. Soonest (or longest ended) first.
+ */
+export function expiringSoon<T extends { endsOn: string; notRenewing: boolean; renewed: boolean }>(
+  contracts: readonly T[],
+  today: string,
+  withinDays: number,
+): (T & { daysLeft: number })[] {
+  return contracts
+    .filter((c) => !c.renewed && !c.notRenewing)
+    .map((c) => ({ ...c, daysLeft: daysBetween(today, c.endsOn) }))
+    .filter((c) => c.daysLeft >= -RECENTLY_ENDED_DAYS && c.daysLeft <= withinDays)
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+}
+
 /**
  * An asset's current cover per group: the contract in force today, else the
  * next one to start, else the one that ended last. Contracts are the asset's

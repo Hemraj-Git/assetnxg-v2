@@ -2,8 +2,8 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
-import { CONTRACT_KINDS, needsVendor, type ContractKind } from "@/lib/contracts";
+import { requireAdmin, requireAdminModule } from "@/lib/auth";
+import { CONTRACT_KINDS, needsVendor, parseReminderDays, reminderDaysText, type ContractKind } from "@/lib/contracts";
 import { daysBetween, parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, fail, isId, ok, optionalId, optionalNumber, text, type ActionState } from "@/lib/form-actions";
@@ -128,4 +128,15 @@ export async function deleteContract(id: string): Promise<ActionState> {
   if (!data?.length) return fail(GONE);
   refresh();
   return ok(`${data[0].code} deleted.`);
+}
+
+/** The days before the end when reminders go out (Warranty & AMC module). */
+export async function saveReminderDays(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { ctx, supabase } = await requireAdminModule("warranty_amc");
+  const parsed = parseReminderDays(text(formData, "days"));
+  if ("error" in parsed) return fail(parsed.error);
+  const { data, error } = await supabase.rpc("set_contract_reminder_days", { p_org: ctx.brand.id, p_days: parsed.days });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return ok(`Reminders saved: ${reminderDaysText(data ?? parsed.days).toLowerCase()}.`);
 }

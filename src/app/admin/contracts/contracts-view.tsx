@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eye, PauseCircle, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { BellRing, Eye, PauseCircle, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/detail-drawer";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { FormMessage, inputClass } from "@/components/ui/field";
-import { CONTRACT_KINDS, CONTRACT_STATE_LABEL, KIND_LABEL } from "@/lib/contracts";
+import { CONTRACT_KINDS, CONTRACT_STATE_LABEL, KIND_LABEL, reminderDaysText, reminderSentLabel } from "@/lib/contracts";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { currencySymbol, formatAmount } from "@/lib/money";
@@ -31,6 +31,11 @@ import { deleteContract, setNotRenewing } from "./actions";
 import { ContractStateChip, contractDaysText } from "./contract-chip";
 import { ContractDialog, type ContractDialogMode, type ContractRefs } from "./contract-dialog";
 import { CONTRACTS_TABLE, type ContractFilters, type ContractRow } from "./contracts-table";
+import { RemindersDialog } from "./reminders-dialog";
+
+/** With the Warranty & AMC module: the reminder days, and the last reminder
+ *  sent per contract id. Null without the module. */
+export type ContractReminders = { days: number[]; last: Record<string, { daysBefore: number; sentAt: string }> };
 
 export function ContractsView({
   rows,
@@ -42,6 +47,8 @@ export function ContractsView({
   refs,
   documents,
   timeZone,
+  openId: initialOpen,
+  reminders,
 }: {
   rows: ContractRow[];
   total: number;
@@ -52,9 +59,12 @@ export function ContractsView({
   refs: ContractRefs;
   documents: DocumentRow[];
   timeZone: string;
+  openId: string | null;
+  reminders: ContractReminders | null;
 }) {
   const router = useRouter();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpen);
+  const [editReminders, setEditReminders] = useState(false);
   const [dialog, setDialog] = useState<ContractDialogMode | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [notice, setNotice] = useState<ActionState>(initialActionState);
@@ -211,6 +221,11 @@ export function ContractsView({
                 </option>
               ))}
             </select>
+            {reminders && (
+              <Button variant="secondary" onClick={() => setEditReminders(true)} title={reminderDaysText(reminders.days)}>
+                <BellRing aria-hidden /> Reminders
+              </Button>
+            )}
             {refs.assets.length > 0 && (
               <Button onClick={() => setDialog({ mode: "new" })}>
                 <Plus aria-hidden /> Add warranty or AMC
@@ -288,6 +303,16 @@ export function ContractsView({
                     { label: "Covers", value: open.coverage ?? "—" },
                     ...(open.renewedFromCode ? [{ label: "Renews", value: open.renewedFromCode }] : []),
                     ...(open.renewedByCode ? [{ label: "Renewed by", value: open.renewedByCode }] : []),
+                    ...(reminders
+                      ? [
+                          {
+                            label: "Last reminder",
+                            value: reminders.last[open.id]
+                              ? `${reminderSentLabel(reminders.last[open.id].daysBefore)}, sent ${formatDate(reminders.last[open.id].sentAt, timeZone)}`
+                              : "None sent yet",
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </DrawerSection>
@@ -328,6 +353,17 @@ export function ContractsView({
           </>
         )}
       </DetailDrawer>
+
+      {editReminders && reminders && (
+        <RemindersDialog
+          days={reminders.days}
+          onClose={() => setEditReminders(false)}
+          onDone={(message) => {
+            setEditReminders(false);
+            setNotice({ error: null, success: message });
+          }}
+        />
+      )}
 
       {dialog && (
         <ContractDialog

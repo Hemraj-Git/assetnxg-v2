@@ -7,6 +7,7 @@ import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Panel } from "@/components/ui/panel";
 import { ASSET_STATUS_LABEL } from "@/lib/assets";
 import { requireAdmin } from "@/lib/auth";
+import { KIND_LABEL, coverDaysText } from "@/lib/contracts";
 import {
   PERIOD_LABEL,
   assetMix,
@@ -174,6 +175,30 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
         </div>
 
         <div className="flex flex-col gap-4">
+          {data.expiring && (
+            <Panel title="Expiring soon" action={<Link href="/admin/contracts" className="text-small">All contracts</Link>}>
+              {data.expiring.length === 0 ? (
+                <p className="text-small text-text-3">No warranty or AMC ends in the next {formatCount(data.expiringWithin)} days.</p>
+              ) : (
+                <ul className="flex flex-col">
+                  {data.expiring.slice(0, 6).map((c) => (
+                    <li key={c.id} className="flex flex-col border-b border-border py-2 last:border-b-0">
+                      <Link href={`/admin/contracts?open=${c.id}`} className="truncate text-cell font-medium">
+                        {KIND_LABEL[c.kind]} · {c.vendorName ?? "the maker"}
+                      </Link>
+                      <span className={cn("text-small", c.daysLeft <= 7 ? "font-medium text-warning-ink" : "text-text-3")}>
+                        <span className="id">{c.code}</span> · {coverDaysText(c.daysLeft < 0 ? "ended" : "ends_soon", c.daysLeft)} · {formatCount(c.assetCount)}{" "}
+                        {c.assetCount === 1 ? "asset" : "assets"}
+                      </span>
+                    </li>
+                  ))}
+                  {data.expiring.length > 6 && (
+                    <li className="pt-2 text-small text-text-3">and {formatCount(data.expiring.length - 6)} more</li>
+                  )}
+                </ul>
+              )}
+            </Panel>
+          )}
           <Panel title="Assets by status">
             {assets.length === 0 ? (
               <p className="text-small text-text-3">No assets yet.</p>

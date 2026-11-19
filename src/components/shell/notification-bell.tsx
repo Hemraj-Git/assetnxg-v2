@@ -12,6 +12,7 @@ import {
   Inbox,
   LogOut,
   OctagonAlert,
+  ShieldAlert,
   Truck,
   Wrench,
   X,
@@ -63,6 +64,7 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   request_closed: { icon: CircleCheck, tone: "text-text-2" },
   due_today: { icon: Clock, tone: "text-warning" },
   request_raised: { icon: Inbox, tone: "text-primary" },
+  contract_expiring: { icon: ShieldAlert, tone: "text-warning" },
 };
 
 const FILTERS: { value: NotificationFilter; label: string }[] = [

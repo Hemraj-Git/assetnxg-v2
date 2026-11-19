@@ -1,6 +1,6 @@
 import "server-only";
 
-import { contractState, needsAttention as contractNeedsAttention } from "@/lib/contracts";
+import { contractState, expiringSoon, reminderDays, needsAttention as contractNeedsAttention, type ContractKind } from "@/lib/contracts";
 import { addDays, dayBoundsUtc } from "@/lib/dates";
 import type { InspectionFact, JobFact, RepairFact, RequestFact } from "@/lib/dashboard";
 import type { AssetStatus } from "@/lib/assets";
@@ -24,6 +24,10 @@ export type DashboardData = {
   /** Rooms with a booking today, with their campus. */
   bookedRooms: Located[];
   contractsEnding: number;
+  /** Warranty & AMC module: what ends within the furthest reminder day. */
+  expiring: { id: string; code: string; kind: ContractKind; vendorName: string | null; assetCount: number; daysLeft: number }[] | null;
+  /** How far ahead "Expiring soon" looks (the furthest reminder day). */
+  expiringWithin: number;
 };
 
 /** Everything the dashboard counts: open work, and what was raised or
@@ -40,7 +44,7 @@ export async function loadDashboard(
   const from = dayBoundsUtc(addDays(today, -(period - 1)), timeZone).from;
   const none = Promise.resolve({ data: [] as never[], error: null });
 
-  const [campuses, buildings, rooms, assets, jobs, requests, inspections, repairs, bookings, contracts] = await Promise.all([
+  const [campuses, buildings, rooms, assets, jobs, requests, inspections, repairs, bookings, contracts, vendors, org] = await Promise.all([
     supabase.from("campuses").select("id, name").eq("organization_id", orgId),
     supabase.from("buildings").select("id, campus_id").eq("organization_id", orgId),
     supabase.from("rooms").select("id, building_id").eq("organization_id", orgId),
@@ -73,9 +77,11 @@ export async function loadDashboard(
     has("reservations")
       ? supabase.from("reservations").select("room_id").eq("organization_id", orgId).eq("booked_on", today).neq("status", "cancelled")
       : none,
-    supabase.from("contracts").select("id, starts_on, ends_on, not_renewing, renewed_from_id").eq("organization_id", orgId),
+    supabase.from("contracts").select("id, code, kind, vendor_id, asset_ids, starts_on, ends_on, not_renewing, renewed_from_id").eq("organization_id", orgId),
+    has("warranty_amc") ? supabase.from("vendors").select("id, name").eq("organization_id", orgId) : none,
+    has("warranty_amc") ? supabase.from("organizations").select("settings").eq("id", orgId).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
-  const failed = [campuses, buildings, rooms, assets, jobs, requests, inspections, repairs, bookings, contracts].find((r) => r.error)?.error;
+  const failed = [campuses, buildings, rooms, assets, jobs, requests, inspections, repairs, bookings, contracts, vendors, org].find((r) => r.error)?.error;
   if (failed) throw new Error(`Could not load the dashboard: ${failed.message}`);
 
   const campusOfBuilding = new Map((buildings.data ?? []).map((b) => [b.id, b.campus_id]));
@@ -88,6 +94,15 @@ export async function loadDashboard(
   const contractsEnding = (contracts.data ?? []).filter((c) =>
     contractNeedsAttention(contractState({ startsOn: c.starts_on, endsOn: c.ends_on, notRenewing: c.not_renewing, renewed: renewed.has(c.id) }, today).state),
   ).length;
+  const expiringWithin = Math.max(...reminderDays(org.data?.settings));
+  const vendorName = new Map((vendors.data ?? []).map((v) => [v.id, v.name]));
+  const expiring = has("warranty_amc")
+    ? expiringSoon(
+        (contracts.data ?? []).map((c) => ({ ...c, endsOn: c.ends_on, notRenewing: c.not_renewing, renewed: renewed.has(c.id) })),
+        today,
+        expiringWithin,
+      ).map((c) => ({ id: c.id, code: c.code, kind: c.kind, vendorName: c.vendor_id ? (vendorName.get(c.vendor_id) ?? null) : null, assetCount: c.asset_ids.length, daysLeft: c.daysLeft }))
+    : null;
 
   return {
     campuses: (campuses.data ?? []).sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" })),
@@ -126,5 +141,7 @@ export async function loadDashboard(
     assets: (assets.data ?? []).map((a) => ({ status: a.status, campusId: campusOf(a.room_id) })),
     bookedRooms: [...new Set((bookings.data ?? []).map((b) => b.room_id))].map((id) => ({ campusId: campusOfRoom.get(id) ?? null })),
     contractsEnding,
+    expiring,
+    expiringWithin,
   };
 }

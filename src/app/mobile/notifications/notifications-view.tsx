@@ -12,6 +12,7 @@ import {
   LogOut,
   Package,
   Phone,
+  ShieldAlert,
   TimerOff,
   Wrench,
   type LucideIcon,
@@ -33,6 +34,7 @@ const ICON: Partial<Record<NotificationType, LucideIcon>> = {
   request_closed: CircleX,
   request_raised: Inbox,
   due_today: CalendarClock,
+  contract_expiring: ShieldAlert,
 };
 
 export function NotificationsView({

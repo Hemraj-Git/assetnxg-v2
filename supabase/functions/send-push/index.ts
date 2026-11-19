@@ -29,6 +29,7 @@ const ROUTES: Record<string, string> = {
   reservations: "/admin/reservations",
   assets: "/admin/assets",
   rooms: "/admin/locations",
+  contracts: "/admin/contracts",
 };
 
 const cors = {
