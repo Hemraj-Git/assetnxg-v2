@@ -73,6 +73,7 @@ export function WorkOrdersView({
   today,
   timeZone,
   openId: initialOpen = null,
+  create = false,
   repairs = null,
 }: {
   /** null = the hub (all kinds the modules allow). */
@@ -89,12 +90,14 @@ export function WorkOrdersView({
   timeZone: string;
   /** ?open= from a notification or a request. */
   openId?: string | null;
+  /** ?create=1 (header Create menu): open the create dialog. */
+  create?: boolean;
   /** Outside repairs module on: what the jobs on this page sent out. */
   repairs?: { byJob: Record<string, RepairRow[]>; vendors: Vendor[] } | null;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(create ? { mode: "create" } : null);
   const [notice, setNotice] = useState<ActionState>(initialActionState);
   const [busy, startTransition] = useTransition();
 

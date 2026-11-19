@@ -69,6 +69,7 @@ export function RepairsView({
   vendors,
   today,
   openId: initialOpen,
+  create = false,
 }: {
   rows: RepairRow[];
   total: number;
@@ -80,10 +81,12 @@ export function RepairsView({
   vendors: Vendor[];
   today: string;
   openId: string | null;
+  /** ?create=1 (header Create menu): open the create dialog. */
+  create?: boolean;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(create && jobs.length > 0 ? { mode: "send" } : null);
   const [notice, setNotice] = useState<ActionState>(initialActionState);
   const [, startTransition] = useTransition();
   const index = rows.findIndex((r) => r.id === openId);

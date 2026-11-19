@@ -64,6 +64,7 @@ export default async function ServiceRequestsPage({ searchParams }: PageProps<"/
         people={people}
         sla={readSlaHours(org.data?.sla_hours)}
         openId={openId}
+        create={query.create === "1"}
         timeZone={ctx.timeZone}
         nowIso={now.toISOString()}
       />

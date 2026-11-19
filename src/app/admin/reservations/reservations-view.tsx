@@ -59,6 +59,7 @@ export function ReservationsView({
   hourNow,
   list,
   openId: initialOpen,
+  create = false,
 }: {
   mode: "day" | "list";
   day: string;
@@ -69,10 +70,12 @@ export function ReservationsView({
   hourNow: number;
   list?: { rows: ReservationRow[]; total: number; params: TableParams; view: ListView; counts: Record<ListView, number> };
   openId: string | null;
+  /** ?create=1 (header Create menu): open the create dialog. */
+  create?: boolean;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(create && rooms.some((r) => r.reservable) ? { mode: "book", initial: { date: day } } : null);
   const [notice, setNotice] = useState<ActionState>(initialActionState);
   const [slots, setSlots] = useState<{ groupId: string; items: Slot[] } | null>(null);
   const [jump, setJump] = useState(formatDate(day));

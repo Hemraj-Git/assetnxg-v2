@@ -70,6 +70,7 @@ export function RequestsView({
   people,
   sla,
   openId: initialOpen,
+  create = false,
   timeZone,
   nowIso,
 }: {
@@ -84,13 +85,15 @@ export function RequestsView({
   sla: SlaHours;
   /** ?open= from a notification. */
   openId: string | null;
+  /** ?create=1 (header Create menu): open the create dialog. */
+  create?: boolean;
   timeZone: string;
   /** The server's "now", so SLA wording matches on both sides. */
   nowIso: string;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(create ? { mode: "raise" } : null);
   const [notice, setNotice] = useState<ActionState>(initialActionState);
   const [, startTransition] = useTransition();
   const [now, setNow] = useState(() => new Date(nowIso));

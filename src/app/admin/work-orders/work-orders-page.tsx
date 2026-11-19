@@ -77,6 +77,7 @@ export async function WorkOrdersPage({ kind, searchParams }: { kind: WorkKind | 
         today={today}
         timeZone={ctx.timeZone}
         openId={openId}
+        create={query.create === "1"}
         repairs={repairs}
       />
     </PageBody>

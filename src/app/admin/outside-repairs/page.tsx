@@ -53,6 +53,7 @@ export default async function OutsideRepairsPage({ searchParams }: PageProps<"/a
         vendors={vendors}
         today={today}
         openId={openId}
+        create={query.create === "1"}
       />
     </PageBody>
   );

@@ -28,14 +28,14 @@ export type CreateItem = {
 };
 
 export const CREATE_ITEMS: CreateItem[] = [
-  { label: "Work order", icon: Wrench, module: ["maintenance", "housekeeping"], href: null, section: "work" },
-  { label: "Service request", icon: Inbox, module: ["maintenance", "housekeeping"], href: null, section: "work" },
-  { label: "PM schedule", icon: CalendarClock, module: "maintenance", href: null, section: "work" },
-  { label: "Inspection", icon: ClipboardCheck, module: "inspections", href: null, section: "work" },
-  { label: "Reservation", icon: CalendarDays, module: "reservations", href: null, section: "work" },
-  { label: "Asset", icon: Box, href: null, section: "registry" },
-  { label: "Spare", icon: Package, module: "spares", href: null, section: "registry" },
-  { label: "Send for outside repair", icon: Truck, module: "outside_repairs", href: null, section: "registry" },
+  { label: "Work order", icon: Wrench, module: ["maintenance", "housekeeping"], href: "/admin/work-orders?create=1", section: "work" },
+  { label: "Service request", icon: Inbox, module: ["maintenance", "housekeeping"], href: "/admin/service-requests?create=1", section: "work" },
+  { label: "PM schedule", icon: CalendarClock, module: "maintenance", href: "/admin/work-orders/preventive", section: "work" },
+  { label: "Inspection", icon: ClipboardCheck, module: "inspections", href: "/admin/inspections?create=1", section: "work" },
+  { label: "Reservation", icon: CalendarDays, module: "reservations", href: "/admin/reservations?create=1", section: "work" },
+  { label: "Asset", icon: Box, href: "/admin/assets/new", section: "registry" },
+  { label: "Spare", icon: Package, module: "spares", href: "/admin/spares/new", section: "registry" },
+  { label: "Send for outside repair", icon: Truck, module: "outside_repairs", href: "/admin/outside-repairs?create=1", section: "registry" },
 ];
 
 /** The Create entries this client has, in menu order. */

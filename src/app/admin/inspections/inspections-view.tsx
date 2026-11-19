@@ -68,6 +68,7 @@ export function InspectionsView({
   today,
   timeZone,
   openId: initialOpen,
+  create = false,
 }: {
   rows: InspectionRow[];
   total: number;
@@ -80,10 +81,12 @@ export function InspectionsView({
   today: string;
   timeZone: string;
   openId: string | null;
+  /** ?create=1 (header Create menu): open the create dialog. */
+  create?: boolean;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(create && refs.templates.length > 0 ? { mode: "create" } : null);
   const [notice, setNotice] = useState<ActionState>(initialActionState);
   const [, startTransition] = useTransition();
   const index = rows.findIndex((r) => r.id === openId);

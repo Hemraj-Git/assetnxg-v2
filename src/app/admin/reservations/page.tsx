@@ -56,6 +56,7 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/adm
           departments={departments}
           today={today}
           hourNow={hourNow}
+          create={query.create === "1"}
           openId={wanted && bookings.some((r) => r.id === wanted) ? wanted : null}
         />
       </PageBody>
@@ -87,6 +88,7 @@ export default async function ReservationsPage({ searchParams }: PageProps<"/adm
         today={today}
         hourNow={hourNow}
         list={{ rows: result.rows, total: result.total, params: { ...params, page: result.page }, view, counts }}
+        create={query.create === "1"}
         openId={wanted && result.rows.some((r) => r.id === wanted) ? wanted : null}
       />
     </PageBody>

@@ -69,6 +69,7 @@ export default async function InspectionsPage({ searchParams }: PageProps<"/admi
         today={today}
         timeZone={ctx.timeZone}
         openId={openId}
+        create={query.create === "1"}
       />
     </PageBody>
   );
