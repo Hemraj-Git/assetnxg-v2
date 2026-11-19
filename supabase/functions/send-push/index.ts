@@ -30,7 +30,15 @@ const ROUTES: Record<string, string> = {
   assets: "/admin/assets",
   rooms: "/admin/locations",
   contracts: "/admin/contracts",
+  requisitions: "/admin/procurement/requisitions",
+  approval_steps: "/admin/procurement/approval-steps",
 };
+
+// Roles that use the desk for procurement (as src/lib/procurement.ts).
+const PROCUREMENT_DESK_ROLES = [
+  "procurement_manager", "procurement_executive", "accounts", "director",
+  "dean", "quality_manager", "store_incharge", "security_supervisor",
+];
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -92,10 +100,20 @@ async function sendNotification(config: Config, id: string) {
     db.from("memberships").select("roles").eq("organization_id", n.organization_id).eq("user_id", n.user_id).maybeSingle(),
     db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", n.user_id),
   ]);
-  const admin = (membership?.roles ?? []).includes("admin");
+  const roles: string[] = membership?.roles ?? [];
+  const admin = roles.includes("admin");
   const base = n.ref_table ? ROUTES[n.ref_table] : undefined;
   // Desk links for Admins; the field app's screens for everyone else.
-  const url = admin ? (base ? (n.ref_id ? `${base}?open=${n.ref_id}` : base) : "/admin") : fieldHref(n, membership?.roles ?? []);
+  // Requisitions: procurement roles use the desk, HODs and staff the phone
+  // (owner, 19-11-2026).
+  const url =
+    n.ref_table === "requisitions" && n.ref_id
+      ? roles.some((r) => PROCUREMENT_DESK_ROLES.includes(r))
+        ? `/admin/procurement/requisitions?open=${n.ref_id}`
+        : `/mobile/purchases/${n.ref_id}`
+      : admin
+        ? base ? (n.ref_id ? `${base}?open=${n.ref_id}` : base) : "/admin"
+        : fieldHref(n, roles);
   const message = { title: n.title, body: n.body ?? "", url, tag: n.type };
 
   let sent = 0;

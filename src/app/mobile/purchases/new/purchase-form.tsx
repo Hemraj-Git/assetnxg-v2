@@ -1,0 +1,105 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Plus, Send, Trash2 } from "lucide-react";
+import { Button, Card, ScreenHeader, StickyActionBar, TextAreaField, TextButton, TextField, Toast } from "@/components/field";
+import { formatAmount } from "@/lib/money";
+import { itemProblem, itemsTotal, type ItemDraft } from "@/lib/procurement";
+import { saveRequisition } from "@/lib/requisition-actions";
+
+type Editing = { id: string; code: string; returned: boolean; title: string; justification: string; neededBy: string; items: ItemDraft[] };
+
+const blank = (): ItemDraft => ({ description: "", specs: "", quantity: "1", unit: "nos", estUnitCost: "" });
+
+export function PurchaseForm({ currency, editing }: { currency: string; editing: Editing | null }) {
+  const router = useRouter();
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [why, setWhy] = useState(editing?.justification ?? "");
+  const [neededBy, setNeededBy] = useState(editing?.neededBy ?? "");
+  const [items, setItems] = useState<ItemDraft[]>(editing?.items.length ? editing.items : [blank()]);
+  const [tried, setTried] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+
+  const set = (i: number, patch: Partial<ItemDraft>) => setItems((list) => list.map((it, j) => (j === i ? { ...it, ...patch } : it)));
+  const save = (send: boolean) => {
+    setTried(true);
+    start(async () => {
+      const r = await saveRequisition({ id: editing?.id ?? null, title, justification: why, neededBy, items, send });
+      if (r.error) setToast(r.error);
+      else if (r.id) router.replace(`/mobile/purchases/${r.id}?done=${encodeURIComponent(r.success ?? "")}`);
+    });
+  };
+
+  return (
+    <>
+      <ScreenHeader kicker={editing ? editing.code : "New"} title={editing ? "Change the request" : "Purchase request"} backHref={editing ? `/mobile/purchases/${editing.id}` : "/mobile/purchases"} />
+      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0">
+        {editing?.returned ? (
+          <Card className="border-warning-tint bg-warning-tint">
+            <p className="m-0 text-[15px] text-warning-ink">It was sent back. Make the changes asked for, then send it again.</p>
+          </Card>
+        ) : null}
+        <TextField label="What is it for?" required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Two multimeters for the lab" error={tried && !title.trim() ? "Give it a short title." : undefined} />
+        <TextAreaField label="Why is it needed?" rows={3} maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} hint="Optional. Helps the approvers decide." />
+        <TextField label="Needed by" inputMode="numeric" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} placeholder="DD-MM-YYYY" hint="Optional." />
+
+        <div className="flex flex-col gap-3">
+          <span className="text-[15px] font-semibold">Items</span>
+          {items.map((it, i) => {
+            const problem = tried ? itemProblem(it) : null;
+            return (
+              <Card key={i} className="gap-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-text-2">Item {i + 1}</span>
+                  {items.length > 1 ? (
+                    <TextButton onClick={() => setItems((l) => l.filter((_, j) => j !== i))}>
+                      <Trash2 className="h-4 w-4" aria-hidden /> Remove
+                    </TextButton>
+                  ) : null}
+                </div>
+                <TextField label="What is needed" required maxLength={300} value={it.description} onChange={(e) => set(i, { description: e.target.value })} error={problem ?? undefined} />
+                <TextField label="Make, model or size" maxLength={1000} value={it.specs} onChange={(e) => set(i, { specs: e.target.value })} hint="Optional." />
+                <div className="grid grid-cols-2 gap-3">
+                  <TextField label="How many" inputMode="decimal" value={it.quantity} onChange={(e) => set(i, { quantity: e.target.value })} />
+                  <TextField label="Unit" maxLength={20} value={it.unit} onChange={(e) => set(i, { unit: e.target.value })} />
+                </div>
+                <TextField label={`Cost each (${currency})`} inputMode="decimal" value={it.estUnitCost} onChange={(e) => set(i, { estUnitCost: e.target.value })} hint="Your best guess. Leave blank if you don't know." />
+              </Card>
+            );
+          })}
+          {items.length < 50 ? (
+            <Button variant="secondary" icon={Plus} onClick={() => setItems((l) => [...l, blank()])}>
+              Add another item
+            </Button>
+          ) : null}
+        </div>
+      </main>
+
+      <StickyActionBar>
+        <p className="m-0 text-[15px] text-text-2">
+          Estimate: <span className="font-semibold text-text tabular-nums">{currency} {formatAmount(itemsTotal(items))}</span>
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" loading={busy} onClick={() => save(false)}>
+            Save draft
+          </Button>
+          <Button icon={Send} loading={busy} onClick={() => save(true)}>
+            Send
+          </Button>
+        </div>
+      </StickyActionBar>
+
+      {toast ? (
+        <div className="pointer-events-none absolute inset-x-3 bottom-[calc(140px+env(safe-area-inset-bottom))] z-40">
+          <div className="pointer-events-auto">
+            <Toast tone="error" onDismiss={() => setToast(null)}>
+              {toast}
+            </Toast>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
