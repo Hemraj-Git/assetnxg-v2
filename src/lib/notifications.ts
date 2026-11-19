@@ -52,6 +52,8 @@ const ROUTES: Record<string, string> = {
 /** The page a notification opens, or null when it points nowhere we know. */
 export function notificationHref(refTable: string | null, refId: string | null): string | null {
   if (!refTable) return null;
+  // Equipment received: the asset form, filled from the receipt line.
+  if (refTable === "goods_receipt_items") return refId ? `/admin/assets/new?receipt_line=${encodeURIComponent(refId)}` : "/admin/assets/new";
   const base = ROUTES[refTable];
   if (!base) return null;
   return refId ? `${base}?open=${encodeURIComponent(refId)}` : base;

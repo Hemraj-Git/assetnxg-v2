@@ -866,6 +866,146 @@ export type Database = {
           },
         ]
       }
+      goods_receipt_items: {
+        Row: {
+          accepted_qty: number
+          asset_ids: string[]
+          condition: string | null
+          id: string
+          is_equipment: boolean
+          organization_id: string
+          po_item_id: string
+          receipt_id: string
+          received_qty: number
+          rejected_qty: number
+          warranty_until: string | null
+        }
+        Insert: {
+          accepted_qty?: number
+          asset_ids?: string[]
+          condition?: string | null
+          id?: string
+          is_equipment?: boolean
+          organization_id: string
+          po_item_id: string
+          receipt_id: string
+          received_qty?: number
+          rejected_qty?: number
+          warranty_until?: string | null
+        }
+        Update: {
+          accepted_qty?: number
+          asset_ids?: string[]
+          condition?: string | null
+          id?: string
+          is_equipment?: boolean
+          organization_id?: string
+          po_item_id?: string
+          receipt_id?: string
+          received_qty?: number
+          rejected_qty?: number
+          warranty_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "goods_receipt_items_receipt_id_fkey"
+            columns: ["receipt_id"]
+            isOneToOne: false
+            referencedRelation: "goods_receipts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "goods_receipt_items_po_item_id_fkey"
+            columns: ["po_item_id"]
+            isOneToOne: false
+            referencedRelation: "po_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      goods_receipts: {
+        Row: {
+          cancelled_reason: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          delivery_note_no: string | null
+          id: string
+          notes: string | null
+          organization_id: string
+          po_id: string
+          received_on: string
+          requester_checked_at: string | null
+          requester_checked_by: string | null
+          requester_ok: boolean | null
+          requester_remarks: string | null
+          security_checked_at: string | null
+          security_checked_by: string | null
+          security_ok: boolean | null
+          security_remarks: string | null
+          signed_off_at: string | null
+          signed_off_by: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          cancelled_reason?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          delivery_note_no?: string | null
+          id?: string
+          notes?: string | null
+          organization_id: string
+          po_id: string
+          received_on: string
+          requester_checked_at?: string | null
+          requester_checked_by?: string | null
+          requester_ok?: boolean | null
+          requester_remarks?: string | null
+          security_checked_at?: string | null
+          security_checked_by?: string | null
+          security_ok?: boolean | null
+          security_remarks?: string | null
+          signed_off_at?: string | null
+          signed_off_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          cancelled_reason?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          delivery_note_no?: string | null
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          po_id?: string
+          received_on?: string
+          requester_checked_at?: string | null
+          requester_checked_by?: string | null
+          requester_ok?: boolean | null
+          requester_remarks?: string | null
+          security_checked_at?: string | null
+          security_checked_by?: string | null
+          security_ok?: boolean | null
+          security_remarks?: string | null
+          signed_off_at?: string | null
+          signed_off_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "goods_receipts_po_id_fkey"
+            columns: ["po_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inspections: {
         Row: {
           asset_id: string | null
@@ -1454,6 +1594,55 @@ export type Database = {
             referencedRelation: "purchase_orders"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      procurement_files: {
+        Row: {
+          content_type: string
+          created_at: string
+          entity_id: string
+          entity_table: string
+          file_name: string
+          id: string
+          kind: string
+          organization_id: string
+          path: string
+          removed_at: string | null
+          removed_by: string | null
+          size_bytes: number
+          uploaded_by: string | null
+        }
+        Insert: {
+          content_type: string
+          created_at?: string
+          entity_id: string
+          entity_table: string
+          file_name: string
+          id?: string
+          kind: string
+          organization_id: string
+          path: string
+          removed_at?: string | null
+          removed_by?: string | null
+          size_bytes: number
+          uploaded_by?: string | null
+        }
+        Update: {
+          content_type?: string
+          created_at?: string
+          entity_id?: string
+          entity_table?: string
+          file_name?: string
+          id?: string
+          kind?: string
+          organization_id?: string
+          path?: string
+          removed_at?: string | null
+          removed_by?: string | null
+          size_bytes?: number
+          uploaded_by?: string | null
+        }
+        Relationships: [
         ]
       }
       procurement_settings: {
@@ -2962,6 +3151,14 @@ export type Database = {
         }
         Returns: string
       }
+      attach_procurement_file: {
+        Args: { p_id: string; p_kind: string; p_name: string; p_org: string; p_path: string; p_size: number; p_table: string; p_type: string }
+        Returns: string
+      }
+      cancel_goods_receipt: {
+        Args: { p_id: string; p_org: string; p_reason: string }
+        Returns: undefined
+      }
       cancel_purchase_order: {
         Args: { p_org: string; p_po: string; p_reason: string }
         Returns: undefined
@@ -2977,6 +3174,10 @@ export type Database = {
       decide_approval: {
         Args: { p_approval: string; p_decision: string; p_org: string; p_remarks: string | null }
         Returns: Database['public']['Enums']['requisition_status']
+      }
+      check_goods_receipt: {
+        Args: { p_as: string; p_id: string; p_ok: boolean; p_org: string; p_remarks: string | null }
+        Returns: undefined
       }
       choose_quotation: {
         Args: { p_org: string; p_quote: string; p_reason: string }
@@ -3034,6 +3235,10 @@ export type Database = {
       }
       issue_purchase_order: {
         Args: { p_org: string; p_po: string; p_sent_to: string }
+        Returns: undefined
+      }
+      link_receipt_asset: {
+        Args: { p_asset: string; p_line: string; p_org: string }
         Returns: undefined
       }
       my_pending_approvals: {
@@ -3192,13 +3397,29 @@ export type Database = {
         Args: { p_id: string; p_org: string; p_reason: string | null }
         Returns: undefined
       }
+      sign_off_goods_receipt: {
+        Args: { p_id: string; p_org: string }
+        Returns: Database['public']['Enums']['po_status']
+      }
       submit_requisition: {
         Args: { p_id: string; p_org: string }
         Returns: Database['public']['Enums']['requisition_status']
       }
+      receipt_line_for_asset: {
+        Args: { p_line: string; p_org: string }
+        Returns: Json
+      }
       record_po_acknowledgement: {
         Args: { p_on: string; p_org: string; p_po: string; p_ref: string | null }
         Returns: undefined
+      }
+      remove_procurement_file: {
+        Args: { p_id: string; p_org: string }
+        Returns: undefined
+      }
+      save_goods_receipt: {
+        Args: { p_delivery_note_no: string; p_id: string | null; p_lines: Json; p_notes: string | null; p_org: string; p_po: string; p_received_on: string }
+        Returns: string
       }
       save_quotation: {
         Args: { p_delivery_days: number | null; p_id: string | null; p_lines: Json; p_matches_spec: boolean; p_notes: string | null; p_org: string; p_quoted_on: string | null; p_requisition: string; p_terms: string | null; p_valid_until: string | null; p_vendor: string; p_vendor_ref: string | null }
@@ -3292,6 +3513,8 @@ export type Database = {
         | "approval_rejected"
         | "requisition_approved"
         | "po_issued"
+        | "goods_received"
+        | "asset_to_register"
       requisition_status: "draft" | "submitted" | "returned" | "need_approved" | "spend_pending" | "approved" | "rejected" | "cancelled" | "ordered"
       po_status: "draft" | "issued" | "acknowledged" | "part_received" | "received" | "closed" | "cancelled"
       repair_outcome: "repaired" | "replaced" | "not_repairable"
@@ -3493,6 +3716,8 @@ export const Constants = {
         "approval_rejected",
         "requisition_approved",
         "po_issued",
+        "goods_received",
+        "asset_to_register",
       ],
       requisition_status: ["draft", "submitted", "returned", "need_approved", "spend_pending", "approved", "rejected", "cancelled", "ordered"],
       po_status: ["draft", "issued", "acknowledged", "part_received", "received", "closed", "cancelled"],

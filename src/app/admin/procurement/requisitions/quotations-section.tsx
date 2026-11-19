@@ -11,6 +11,7 @@ import { cheapestMatching, parseAmount, quoteLineProblem, quoteTotals, type Quot
 import { chooseQuotation, saveQuotation, withdrawQuotation } from "@/lib/quotation-actions";
 import type { Quotation, RequisitionDetail } from "@/lib/requisitions-server";
 import { cn } from "cn";
+import { ProcurementFilesPanel } from "../procurement-files-panel";
 
 type Notice = { error: string | null; success: string | null };
 type Vendor = { id: string; name: string };
@@ -151,6 +152,22 @@ export function QuotationsSection({
             </tbody>
           </table>
         </div>
+      )}
+
+      {live.length > 0 && (
+        <details className="text-small">
+          <summary className="cursor-pointer text-text-2">The vendors&apos; quotation files ({live.reduce((n, q) => n + q.files.length, 0)})</summary>
+          <div className="mt-2 flex flex-col gap-3">
+            {live.map((q) => (
+              <div key={q.id} className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium">
+                  {q.vendorName} <span className="id text-text-3">{q.code}</span>
+                </span>
+                <ProcurementFilesPanel table="quotations" recordId={q.id} files={q.files} kinds={["quotation", "other"]} canAdd={canHandle} />
+              </div>
+            ))}
+          </div>
+        </details>
       )}
 
       {req.chosenReason && (

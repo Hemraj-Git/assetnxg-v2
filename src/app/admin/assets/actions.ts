@@ -105,9 +105,16 @@ export async function saveAsset(id: string | null, _prev: ActionState, formData:
     const { data, error } = await supabase
       .from("assets")
       .insert({ ...values, installation_date: i, organization_id: ctx.brand.id })
-      .select("code")
+      .select("id, code")
       .single();
     if (error) return fail(plainDbError(error, TRY_AGAIN));
+    // Registered from equipment received on a purchase order: link it, and
+    // its warranty becomes a warranty contract (procurement, 5.8).
+    const line = text(formData, "receipt_line");
+    if (line && isId(line)) {
+      const linked = await supabase.rpc("link_receipt_asset", { p_org: ctx.brand.id, p_line: line, p_asset: data.id });
+      if (linked.error) redirect(`/admin/assets/${data.code}?added=1&receipt=not-linked`);
+    }
     redirect(`/admin/assets/${data.code}?added=1`);
   }
 

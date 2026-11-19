@@ -19,6 +19,8 @@ import { PO_STATUS_LABEL, PO_STATUS_TONE, type PoStatus } from "@/lib/procuremen
 import type { PoDetail, PoRow } from "@/lib/purchase-orders-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
+import { ProcurementFilesPanel } from "../procurement-files-panel";
+import { ReceiptsSection, type ReceiptAccess } from "./receipts-section";
 
 const PO_ICON: Record<PoStatus, LucideIcon> = {
   draft: FileText,
@@ -52,6 +54,7 @@ export function PoView({
   timeZone,
   canAct,
   today,
+  receiptAccess,
 }: {
   rows: PoRow[];
   total: number;
@@ -63,8 +66,9 @@ export function PoView({
   timeZone: string;
   /** The Procurement Executive or Manager. */
   canAct: boolean;
-  /** Today, DD-MM-YYYY (the default acknowledgement date). */
+  /** Today, DD-MM-YYYY (the default acknowledgement and arrival date). */
   today: string;
+  receiptAccess: ReceiptAccess;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
@@ -262,6 +266,14 @@ export function PoView({
                     </tr>
                   </tbody>
                 </table>
+              </DrawerSection>
+              {open.status !== "draft" && open.status !== "cancelled" && (
+                <DrawerSection title="Goods received">
+                  <ReceiptsSection key={open.id} po={open} access={receiptAccess} today={today} timeZone={timeZone} onNotice={setNotice} />
+                </DrawerSection>
+              )}
+              <DrawerSection title="Files">
+                <ProcurementFilesPanel table="purchase_orders" recordId={open.id} files={open.files} kinds={["acknowledgement", "invoice", "other"]} canAdd={canAct} />
               </DrawerSection>
               <DrawerSection title="Terms and conditions">
                 <p className="text-small whitespace-pre-line text-text-2">{open.terms ?? "None set. Add the standard terms on \"Who approves what\" → Rules, or here while it is a draft."}</p>

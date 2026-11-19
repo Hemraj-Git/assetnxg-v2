@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
 import {
   Bell,
+  Box,
   CheckCheck,
   CircleCheck,
   CircleX,
@@ -74,6 +75,8 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   approval_rejected: { icon: CircleX, tone: "text-danger" },
   requisition_approved: { icon: CircleCheck, tone: "text-success" },
   po_issued: { icon: PackageCheck, tone: "text-success" },
+  goods_received: { icon: PackageCheck, tone: "text-success" },
+  asset_to_register: { icon: Box, tone: "text-primary-ink" },
 };
 
 const FILTERS: { value: NotificationFilter; label: string }[] = [

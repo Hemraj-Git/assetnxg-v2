@@ -1,6 +1,7 @@
 import "server-only";
 
 import { loadPeopleNames } from "@/lib/people-names";
+import { loadProcurementFiles, type ProcurementFile } from "@/lib/purchase-orders-server";
 import type { ApprovalStatus, PoStatus, RequisitionStatus, Stage, UrgentBasis } from "@/lib/procurement";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -71,6 +72,7 @@ export type Quotation = {
   total: number;
   status: "received" | "withdrawn";
   withdrawnReason: string | null;
+  files: ProcurementFile[];
   lines: QuotationLine[];
 };
 
@@ -92,6 +94,15 @@ export type RequisitionDetail = RequisitionRow & {
   minQuotes: number;
   /** The purchase order going ahead (not cancelled), if any. */
   purchaseOrder: { id: string; code: string; status: PoStatus } | null;
+  /** Goods received on its purchase order (not cancelled), for the requester's check. */
+  receipts: {
+    id: string;
+    code: string;
+    status: "draft" | "signed";
+    receivedOn: string;
+    requesterChecked: { ok: boolean; remarks: string | null } | null;
+    lines: { description: string; unit: string; received: number; accepted: number; rejected: number; condition: string | null }[];
+  }[];
 };
 
 const COLUMNS =
@@ -172,8 +183,23 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
   ]);
   if (items.error ?? steps.error ?? quotes.error) throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error)!.message}`);
   const vendorIds = [...new Set((quotes.data ?? []).map((q) => q.vendor_id))];
-  const vendors = vendorIds.length ? await supabase.from("vendors").select("id, name").in("id", vendorIds) : { data: [] as { id: string; name: string }[] };
+  const [vendors, quoteFiles, receipts] = await Promise.all([
+    vendorIds.length ? supabase.from("vendors").select("id, name").in("id", vendorIds) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+    loadProcurementFiles(supabase, (quotes.data ?? []).map((q) => q.id)),
+    po.data
+      ? supabase
+          .from("goods_receipts")
+          .select("id, code, status, received_on, requester_checked_at, requester_ok, requester_remarks, goods_receipt_items(po_item_id, received_qty, accepted_qty, rejected_qty, condition)")
+          .eq("po_id", po.data.id)
+          .neq("status", "cancelled")
+          .order("created_at")
+      : Promise.resolve({ data: [] }),
+  ]);
   const vendorName = new Map((vendors.data ?? []).map((v) => [v.id, v.name]));
+  const poLines = po.data && (receipts.data ?? []).length
+    ? await supabase.from("po_items").select("id, description, unit").eq("po_id", po.data.id)
+    : { data: [] as { id: string; description: string; unit: string }[] };
+  const poLine = new Map((poLines.data ?? []).map((l) => [l.id, l]));
   const names = await loadPeopleNames(supabase, [r.requester_id, ...(steps.data ?? []).map((s) => s.decided_by)]);
   const list = steps.data ?? [];
   return {
@@ -202,6 +228,23 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     chosenAt: r.chosen_at,
     minQuotes: r.urgent ? 1 : (settings.data?.min_quotes ?? 2),
     purchaseOrder: po.data ? { id: po.data.id, code: po.data.code, status: po.data.status } : null,
+    receipts: (receipts.data ?? []).map((g) => ({
+      id: g.id,
+      code: g.code,
+      status: g.status as "draft" | "signed",
+      receivedOn: g.received_on,
+      requesterChecked: g.requester_checked_at ? { ok: Boolean(g.requester_ok), remarks: g.requester_remarks } : null,
+      lines: (g.goods_receipt_items ?? [])
+        .filter((l) => Number(l.received_qty) > 0)
+        .map((l) => ({
+          description: poLine.get(l.po_item_id)?.description ?? "—",
+          unit: poLine.get(l.po_item_id)?.unit ?? "",
+          received: Number(l.received_qty),
+          accepted: Number(l.accepted_qty),
+          rejected: Number(l.rejected_qty),
+          condition: l.condition,
+        })),
+    })),
     quotations: (quotes.data ?? [])
       .map((q) => ({
         id: q.id,
@@ -220,6 +263,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
         total: Number(q.total),
         status: q.status as Quotation["status"],
         withdrawnReason: q.withdrawn_reason,
+        files: quoteFiles.get(q.id) ?? [],
         lines: (q.quotation_items ?? []).map((l) => ({
           requisitionItemId: l.requisition_item_id,
           unitPrice: Number(l.unit_price),

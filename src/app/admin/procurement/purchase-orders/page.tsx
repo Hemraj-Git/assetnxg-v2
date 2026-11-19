@@ -11,6 +11,9 @@ import { PoView } from "./po-view";
 
 export const metadata: Metadata = { title: "Purchase orders" };
 
+// Who records goods received (5.8; the database checks again).
+const RECEIVERS = ["procurement_executive", "procurement_manager", "store_incharge", "security_supervisor"] as const;
+
 const PO_TABLE: TableDefaults = { sortable: ["code", "vendor", "total", "status", "raised"], sort: "raised", dir: "desc" };
 
 const searchText = (p: PoRow) => [p.code, p.vendorName, p.requisitionCode, p.title, PO_STATUS_LABEL[p.status]].join(" ");
@@ -54,6 +57,11 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
         timeZone={ctx.timeZone}
         canAct={ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager")}
         today={formatDate(todayIso(ctx.timeZone))}
+        receiptAccess={{
+          canRecord: RECEIVERS.some((r) => ctx.roles.includes(r)),
+          canSignOff: ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager"),
+          isSecurity: ctx.roles.includes("security_supervisor"),
+        }}
       />
     </PageBody>
   );

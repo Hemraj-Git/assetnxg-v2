@@ -115,7 +115,9 @@ async function sendNotification(config: Config, id: string) {
         : `/mobile/purchases/${n.ref_id}`
       : n.ref_table === "purchase_orders" && n.ref_id && procurementDesk
         ? `/admin/procurement/purchase-orders?open=${n.ref_id}`
-        : admin
+        : n.ref_table === "goods_receipt_items" && n.ref_id && admin
+          ? `/admin/assets/new?receipt_line=${n.ref_id}`
+          : admin
         ? base ? (n.ref_id ? `${base}?open=${n.ref_id}` : base) : "/admin"
         : fieldHref(n, roles);
   const message = { title: n.title, body: n.body ?? "", url, tag: n.type };

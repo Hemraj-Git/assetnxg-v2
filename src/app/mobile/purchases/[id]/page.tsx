@@ -11,6 +11,7 @@ import { requireField } from "../../field-context";
 import { FieldSkeleton } from "../../field-skeleton";
 import { LiveRefresh } from "../../live-refresh";
 import { PurchaseActions } from "./purchase-actions";
+import { ReceiptCheck } from "./receipt-check";
 
 export const metadata: Metadata = { title: "Purchase request" };
 
@@ -134,6 +135,38 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
           <CardTitle>Approvals</CardTitle>
           {steps.length ? <Timeline label="Approvals" steps={steps} /> : <p className="m-0 text-[15px] text-text-2">{r.status === "draft" ? "Not sent yet." : "No approval was needed."}</p>}
         </Card>
+
+        {r.receipts.length ? (
+          <Card>
+            <CardTitle>What arrived</CardTitle>
+            {r.receipts.map((g) => (
+              <div key={g.id} className="flex flex-col gap-2 border-t border-border pt-2 first:border-t-0 first:pt-0">
+                <p className="m-0 text-[15px]">
+                  <IdText>{g.code}</IdText> · {formatDate(g.receivedOn)} · {g.status === "signed" ? "signed off" : "being checked"}
+                </p>
+                <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                  {g.lines.map((l, i) => (
+                    <li key={i} className="text-[15px]">
+                      {l.description}: {l.accepted} {l.unit} accepted
+                      {l.rejected ? `, ${l.rejected} rejected` : ""}
+                      {l.condition ? <span className="block text-sm text-text-2">{l.condition}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+                {g.requesterChecked ? (
+                  <p className="m-0 text-sm text-text-2">
+                    You checked it: {g.requesterChecked.ok ? "all as ordered" : `a problem · “${g.requesterChecked.remarks ?? ""}”`}
+                  </p>
+                ) : mine && g.status === "draft" ? (
+                  <>
+                    <p className="m-0 text-sm font-semibold text-primary-ink">Please check it against what you asked for.</p>
+                    <ReceiptCheck id={g.id} code={g.code} />
+                  </>
+                ) : null}
+              </div>
+            ))}
+          </Card>
+        ) : null}
 
         <PurchaseActions
           id={r.id}

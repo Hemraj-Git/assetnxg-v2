@@ -29,8 +29,25 @@ const STEPS = [
 
 type Summary = { label: string; value: string }[];
 
-export function AssetForm({ refs, asset }: { refs: AssetRefs; asset: AssetRecord | null }) {
+/** Starting values for a new asset (equipment received on a purchase
+ *  order: name, price, purchase date, vendor, a note). */
+export type AssetPrefill = Partial<Pick<AssetRecord, "name" | "model" | "price" | "purchaseDate" | "purchasedFromId" | "notes">>;
+
+export function AssetForm({
+  refs,
+  asset,
+  prefill,
+  receiptLine,
+}: {
+  refs: AssetRefs;
+  asset: AssetRecord | null;
+  prefill?: AssetPrefill;
+  /** The goods-receipt line it is registered from (linked on create). */
+  receiptLine?: string;
+}) {
   const formRef = useRef<HTMLFormElement>(null);
+  // Defaults: the asset being changed, or the prefill for a new one.
+  const seed: Partial<AssetRecord> | null = asset ?? prefill ?? null;
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<string[]>([]);
   const [summary, setSummary] = useState<Summary>([]);
@@ -162,6 +179,7 @@ export function AssetForm({ refs, asset }: { refs: AssetRefs; asset: AssetRecord
       </ol>
 
       <div className="flex min-w-0 flex-col gap-5">
+        {receiptLine && !asset && <input type="hidden" name="receipt_line" value={receiptLine} />}
         {(errors.length > 0 || serverError) && (
           <div role="alert" className="flex gap-2 rounded-sm border border-danger/40 bg-danger-tint px-3 py-2 text-small text-danger-ink">
             <CircleAlert aria-hidden className="mt-0.5 size-4 flex-none" />
@@ -177,7 +195,7 @@ export function AssetForm({ refs, asset }: { refs: AssetRefs; asset: AssetRecord
         {/* Step 1 · What it is */}
         <section hidden={step !== 0} className="flex flex-col gap-5">
           <Group title="What it is">
-            <TextField label="Asset name" name="name" required maxLength={120} defaultValue={asset?.name ?? ""} placeholder="e.g. Split AC 1.5 Ton" />
+            <TextField label="Asset name" name="name" required maxLength={120} defaultValue={seed?.name ?? ""} placeholder="e.g. Split AC 1.5 Ton" />
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectField
                 label="Category"
@@ -202,7 +220,7 @@ export function AssetForm({ refs, asset }: { refs: AssetRefs; asset: AssetRecord
             <SelectField
               label="SLA priority"
               name="sla_priority"
-              defaultValue={asset?.slaPriority ?? ""}
+              defaultValue={seed?.slaPriority ?? ""}
               options={[
                 { value: "", label: sub?.slaPriority ? `Same as the sub-category (${PRIORITY_LABEL[sub.slaPriority]})` : "Same as the sub-category (none: requester chooses)" },
                 ...SLA_PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] })),
@@ -214,16 +232,16 @@ export function AssetForm({ refs, asset }: { refs: AssetRefs; asset: AssetRecord
 
           <Group title="Make and model">
             <div className="grid gap-4 sm:grid-cols-3">
-              <TextField label="Manufacturer" name="manufacturer" optional maxLength={80} defaultValue={asset?.manufacturer ?? ""} />
-              <TextField label="Model" name="model" optional maxLength={80} defaultValue={asset?.model ?? ""} />
-              <TextField label="Serial number" name="serial_no" optional maxLength={80} defaultValue={asset?.serialNo ?? ""} />
+              <TextField label="Manufacturer" name="manufacturer" optional maxLength={80} defaultValue={seed?.manufacturer ?? ""} />
+              <TextField label="Model" name="model" optional maxLength={80} defaultValue={seed?.model ?? ""} />
+              <TextField label="Serial number" name="serial_no" optional maxLength={80} defaultValue={seed?.serialNo ?? ""} />
             </div>
           </Group>
 
           <Group title="Purchase">
             <div className="grid gap-4 sm:grid-cols-3">
-              <TextField label="Price" name="price" optional inputMode="decimal" suffix={currencySymbol()} defaultValue={asset?.price ?? ""} />
-              <TextField label="Purchase date" name="purchase_date" optional placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(asset?.purchaseDate)} />
+              <TextField label="Price" name="price" optional inputMode="decimal" suffix={currencySymbol()} defaultValue={seed?.price ?? ""} />
+              <TextField label="Purchase date" name="purchase_date" optional placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(seed?.purchaseDate)} />
               {installationLocked ? (
                 <TextField
                   label="Installation date"
@@ -247,7 +265,7 @@ export function AssetForm({ refs, asset }: { refs: AssetRefs; asset: AssetRecord
               <SelectField
                 label="Bought from"
                 name="purchased_from_id"
-                defaultValue={asset?.purchasedFromId ?? ""}
+                defaultValue={seed?.purchasedFromId ?? ""}
                 options={[{ value: "", label: "Not recorded" }, ...refs.vendors.map((x) => ({ value: x.id, label: `${x.name} · ${x.code}` }))]}
                 help={refs.vendors.length === 0 ? <>No vendors yet. <Link href="/admin/vendors">Add them in Vendors</Link>.</> : undefined}
               />
@@ -257,7 +275,7 @@ export function AssetForm({ refs, asset }: { refs: AssetRefs; asset: AssetRecord
                 optional
                 placeholder="DD-MM-YYYY"
                 inputMode="numeric"
-                defaultValue={formatDate(asset?.lastServicedOn)}
+                defaultValue={formatDate(seed?.lastServicedOn)}
                 help="For older assets: the first job counts from here, so it doesn't start overdue."
               />
             </div>
@@ -268,11 +286,11 @@ export function AssetForm({ refs, asset }: { refs: AssetRefs; asset: AssetRecord
               label="Assigned to"
               name="assigned_to"
               optional
-              defaultValue={asset?.assignedTo ?? ""}
+              defaultValue={seed?.assignedTo ?? ""}
               options={[{ value: "", label: "No one" }, ...refs.people.map((p) => ({ value: p.id, label: `${p.name} · ${p.email}` }))]}
               className="sm:max-w-[420px]"
             />
-            <TextField label="Note" name="notes" optional maxLength={1000} defaultValue={asset?.notes ?? ""} placeholder="Anything the next person should know" />
+            <TextField label="Note" name="notes" optional maxLength={1000} defaultValue={seed?.notes ?? ""} placeholder="Anything the next person should know" />
           </Group>
         </section>
 

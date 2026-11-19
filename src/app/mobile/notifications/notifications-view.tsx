@@ -43,6 +43,7 @@ const ICON: Partial<Record<NotificationType, LucideIcon>> = {
   approval_rejected: CircleX,
   requisition_approved: CircleCheck,
   po_issued: PackageCheck,
+  goods_received: PackageCheck,
 };
 
 export function NotificationsView({
