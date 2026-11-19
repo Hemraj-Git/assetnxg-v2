@@ -1400,6 +1400,62 @@ export type Database = {
           },
         ]
       }
+      po_items: {
+        Row: {
+          description: string
+          id: string
+          line_no: number
+          line_total: number
+          organization_id: string
+          po_id: string
+          quantity: number
+          received_quantity: number
+          requisition_item_id: string | null
+          specs: string | null
+          tax_percent: number
+          unit: string
+          unit_price: number
+        }
+        Insert: {
+          description: string
+          id?: string
+          line_no: number
+          line_total?: number
+          organization_id: string
+          po_id: string
+          quantity: number
+          received_quantity?: number
+          requisition_item_id?: string | null
+          specs?: string | null
+          tax_percent?: number
+          unit: string
+          unit_price: number
+        }
+        Update: {
+          description?: string
+          id?: string
+          line_no?: number
+          line_total?: number
+          organization_id?: string
+          po_id?: string
+          quantity?: number
+          received_quantity?: number
+          requisition_item_id?: string | null
+          specs?: string | null
+          tax_percent?: number
+          unit?: string
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "po_items_po_id_fkey"
+            columns: ["po_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       procurement_settings: {
         Row: {
           amount_includes_tax: boolean
@@ -1411,6 +1467,8 @@ export type Database = {
           organization_id: string
           po_copy_user_ids: string[]
           updated_at: string
+          po_delivery_address: string | null
+          po_terms: string | null
         }
         Insert: {
           amount_includes_tax?: boolean
@@ -1422,6 +1480,8 @@ export type Database = {
           organization_id: string
           po_copy_user_ids?: string[]
           updated_at?: string
+          po_delivery_address?: string | null
+          po_terms?: string | null
         }
         Update: {
           amount_includes_tax?: boolean
@@ -1433,6 +1493,8 @@ export type Database = {
           organization_id?: string
           po_copy_user_ids?: string[]
           updated_at?: string
+          po_delivery_address?: string | null
+          po_terms?: string | null
         }
         Relationships: [
           {
@@ -1545,6 +1607,105 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_orders: {
+        Row: {
+          acknowledged_on: string | null
+          acknowledgement_recorded_by: string | null
+          acknowledgement_ref: string | null
+          cancelled_at: string | null
+          cancelled_reason: string | null
+          code: string
+          created_at: string
+          created_by: string | null
+          deliver_by: string | null
+          delivery_address: string | null
+          id: string
+          issued_at: string | null
+          issued_by: string | null
+          notes: string | null
+          organization_id: string
+          quotation_id: string
+          requisition_id: string
+          sent_to: string | null
+          status: Database['public']['Enums']['po_status']
+          subtotal: number
+          tax: number
+          terms: string | null
+          total: number
+          updated_at: string
+          vendor_id: string
+        }
+        Insert: {
+          acknowledged_on?: string | null
+          acknowledgement_recorded_by?: string | null
+          acknowledgement_ref?: string | null
+          cancelled_at?: string | null
+          cancelled_reason?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          deliver_by?: string | null
+          delivery_address?: string | null
+          id?: string
+          issued_at?: string | null
+          issued_by?: string | null
+          notes?: string | null
+          organization_id: string
+          quotation_id: string
+          requisition_id: string
+          sent_to?: string | null
+          status?: Database['public']['Enums']['po_status']
+          subtotal?: number
+          tax?: number
+          terms?: string | null
+          total?: number
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          acknowledged_on?: string | null
+          acknowledgement_recorded_by?: string | null
+          acknowledgement_ref?: string | null
+          cancelled_at?: string | null
+          cancelled_reason?: string | null
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          deliver_by?: string | null
+          delivery_address?: string | null
+          id?: string
+          issued_at?: string | null
+          issued_by?: string | null
+          notes?: string | null
+          organization_id?: string
+          quotation_id?: string
+          requisition_id?: string
+          sent_to?: string | null
+          status?: Database['public']['Enums']['po_status']
+          subtotal?: number
+          tax?: number
+          terms?: string | null
+          total?: number
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_orders_requisition_id_fkey"
+            columns: ["requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_orders_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
             referencedColumns: ["id"]
           },
         ]
@@ -2801,9 +2962,17 @@ export type Database = {
         }
         Returns: string
       }
+      cancel_purchase_order: {
+        Args: { p_org: string; p_po: string; p_reason: string }
+        Returns: undefined
+      }
       cancel_requisition: {
         Args: { p_id: string; p_org: string; p_reason: string | null }
         Returns: undefined
+      }
+      create_purchase_order: {
+        Args: { p_org: string; p_requisition: string }
+        Returns: string
       }
       decide_approval: {
         Args: { p_approval: string; p_decision: string; p_org: string; p_remarks: string | null }
@@ -2862,6 +3031,10 @@ export type Database = {
       mark_qr_printed: {
         Args: { p_ids: string[]; p_kind: string; p_org: string }
         Returns: number
+      }
+      issue_purchase_order: {
+        Args: { p_org: string; p_po: string; p_sent_to: string }
+        Returns: undefined
       }
       my_pending_approvals: {
         Args: { p_org: string }
@@ -3011,6 +3184,10 @@ export type Database = {
         Args: { p_id: string | null; p_items: Json; p_justification: string | null; p_needed_by: string | null; p_org: string; p_title: string }
         Returns: string
       }
+      update_purchase_order: {
+        Args: { p_address: string | null; p_deliver_by: string | null; p_notes: string | null; p_org: string; p_po: string; p_terms: string | null }
+        Returns: undefined
+      }
       withdraw_quotation: {
         Args: { p_id: string; p_org: string; p_reason: string | null }
         Returns: undefined
@@ -3018,6 +3195,10 @@ export type Database = {
       submit_requisition: {
         Args: { p_id: string; p_org: string }
         Returns: Database['public']['Enums']['requisition_status']
+      }
+      record_po_acknowledgement: {
+        Args: { p_on: string; p_org: string; p_po: string; p_ref: string | null }
+        Returns: undefined
       }
       save_quotation: {
         Args: { p_delivery_days: number | null; p_id: string | null; p_lines: Json; p_matches_spec: boolean; p_notes: string | null; p_org: string; p_quoted_on: string | null; p_requisition: string; p_terms: string | null; p_valid_until: string | null; p_vendor: string; p_vendor_ref: string | null }
@@ -3110,7 +3291,9 @@ export type Database = {
         | "approval_returned"
         | "approval_rejected"
         | "requisition_approved"
-      requisition_status: "draft" | "submitted" | "returned" | "need_approved" | "spend_pending" | "approved" | "rejected" | "cancelled"
+        | "po_issued"
+      requisition_status: "draft" | "submitted" | "returned" | "need_approved" | "spend_pending" | "approved" | "rejected" | "cancelled" | "ordered"
+      po_status: "draft" | "issued" | "acknowledged" | "part_received" | "received" | "closed" | "cancelled"
       repair_outcome: "repaired" | "replaced" | "not_repairable"
       repair_scope: "component" | "complete_asset"
       repair_sent_by: "technician" | "vendor"
@@ -3309,8 +3492,10 @@ export const Constants = {
         "approval_returned",
         "approval_rejected",
         "requisition_approved",
+        "po_issued",
       ],
-      requisition_status: ["draft", "submitted", "returned", "need_approved", "spend_pending", "approved", "rejected", "cancelled"],
+      requisition_status: ["draft", "submitted", "returned", "need_approved", "spend_pending", "approved", "rejected", "cancelled", "ordered"],
+      po_status: ["draft", "issued", "acknowledged", "part_received", "received", "closed", "cancelled"],
       repair_outcome: ["repaired", "replaced", "not_repairable"],
       repair_scope: ["component", "complete_asset"],
       repair_sent_by: ["technician", "vendor"],

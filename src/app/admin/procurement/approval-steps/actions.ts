@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { requireAdminModule } from "@/lib/auth";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions";
+import { TRY_AGAIN, fail, isId, ok, text, type ActionState } from "@/lib/form-actions";
 import { STEP_ROLES, parseAmount, type Route, type Stage } from "@/lib/procurement";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -123,6 +123,20 @@ export async function saveRules(_prev: ActionState, formData: FormData): Promise
   const reminder = Number(formData.get("approval_reminder_days"));
   if (!Number.isInteger(minQuotes) || minQuotes < 1 || minQuotes > 10) return fail("Minimum quotations: 1 to 10.");
   if (!Number.isInteger(reminder) || reminder < 0 || reminder > 30) return fail("Reminder days: 0 (none) to 30.");
+  const prefix = text(formData, "po_prefix").toUpperCase();
+  if (prefix && !/^[A-Z0-9]+(-[A-Z0-9]+)*$/.test(prefix)) return fail("The number prefix: letters, digits and single hyphens, e.g. SOMSQP-PRO-01-FL5-PO.");
+  if (prefix.length > 40) return fail("Keep the number prefix under 40 characters.");
+  const terms = text(formData, "po_terms");
+  const address = text(formData, "po_delivery_address");
+  if (terms.length > 5000) return fail("Keep the terms under 5,000 characters.");
+  if (address.length > 500) return fail("Keep the address under 500 characters.");
+  const copies = [...new Set(formData.getAll("po_copy").filter((v): v is string => typeof v === "string" && isId(v)))].slice(0, 20);
+
+  const { data: current } = await supabase.from("procurement_settings").select("number_prefixes").eq("organization_id", ctx.brand.id).maybeSingle();
+  const prefixes = { ...((current?.number_prefixes as Record<string, string> | null) ?? {}) };
+  if (prefix) prefixes.purchase_order = prefix;
+  else delete prefixes.purchase_order;
+
   const { data, error } = await supabase
     .from("procurement_settings")
     .update({
@@ -130,6 +144,10 @@ export async function saveRules(_prev: ActionState, formData: FormData): Promise
       approval_reminder_days: reminder,
       one_approval_per_person: formData.get("one_approval_per_person") === "on",
       amount_includes_tax: formData.get("amount_includes_tax") === "on",
+      number_prefixes: prefixes,
+      po_terms: terms || null,
+      po_delivery_address: address || null,
+      po_copy_user_ids: copies,
     })
     .eq("organization_id", ctx.brand.id)
     .select("organization_id");

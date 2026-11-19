@@ -88,6 +88,7 @@ export const NAV: NavGroup[] = [
     label: "Procurement",
     items: [
       { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement", built: true },
+      { label: "Purchase orders", href: "/admin/procurement/purchase-orders", icon: FileText, phase: 5, module: "procurement", audience: "procurement", built: true },
     ],
   },
   {

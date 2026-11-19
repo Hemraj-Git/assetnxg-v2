@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, Circle, CircleCheck, CircleSlash, CircleX, Hourglass, Pencil, Plus, Send, ShoppingCart, Undo2, X, Zap, type LucideIcon } from "lucide-react";
+import { Check, Circle, CircleCheck, CircleSlash, CircleX, FileText, Hourglass, Pencil, Plus, Send, ShoppingCart, Undo2, X, Zap, type LucideIcon } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,8 @@ import { FormMessage, inputClass } from "@/components/ui/field";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { APPROVAL_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, hoursSince, isEditable, isWithdrawable, type ApprovalStatus } from "@/lib/procurement";
+import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, hoursSince, isEditable, isWithdrawable, type ApprovalStatus } from "@/lib/procurement";
+import { createPurchaseOrder } from "@/lib/po-actions";
 import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
 import type { ApprovalStep, RequisitionDetail, RequisitionRow } from "@/lib/requisitions-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
@@ -283,6 +285,34 @@ export function RequisitionsView({
               <DrawerSection title="Quotations">
                 <QuotationsSection key={open.id} req={open} vendors={vendors} canHandle={handlesQuotations} currency={currency} onNotice={setNotice} />
               </DrawerSection>
+              {(open.purchaseOrder || (handlesQuotations && open.status === "approved")) && (
+                <DrawerSection title="Purchase order">
+                  {open.purchaseOrder ? (
+                    <p className="text-cell">
+                      <Link href={`/admin/procurement/purchase-orders?open=${open.purchaseOrder.id}&view=all`} className="id">
+                        {open.purchaseOrder.code}
+                      </Link>{" "}
+                      · {PO_STATUS_LABEL[open.purchaseOrder.status]}
+                    </p>
+                  ) : (
+                    <div className="flex flex-col items-start gap-2">
+                      <p className="text-small text-text-2">The spend is approved. Raise the purchase order from the chosen quotation.</p>
+                      <Button
+                        disabled={busy}
+                        onClick={() =>
+                          start(async () => {
+                            const r = await createPurchaseOrder(open.id);
+                            setNotice(r);
+                            if (r.id) router.push(`/admin/procurement/purchase-orders?open=${r.id}`);
+                          })
+                        }
+                      >
+                        <FileText aria-hidden /> Raise purchase order
+                      </Button>
+                    </div>
+                  )}
+                </DrawerSection>
+              )}
               <DrawerSection title="Approvals">
                 {current.length === 0 ? (
                   <p className="text-small text-text-3">{open.status === "draft" ? "Not sent yet." : "No approval was needed."}</p>

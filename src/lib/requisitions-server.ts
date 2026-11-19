@@ -1,7 +1,7 @@
 import "server-only";
 
 import { loadPeopleNames } from "@/lib/people-names";
-import type { ApprovalStatus, RequisitionStatus, Stage, UrgentBasis } from "@/lib/procurement";
+import type { ApprovalStatus, PoStatus, RequisitionStatus, Stage, UrgentBasis } from "@/lib/procurement";
 import type { createClient } from "@/lib/supabase/server";
 
 // Requisitions as the desk and the phone show them. RLS decides which ones a
@@ -90,6 +90,8 @@ export type RequisitionDetail = RequisitionRow & {
   quotations: Quotation[];
   /** Quotations needed before one is chosen (urgent: 1). */
   minQuotes: number;
+  /** The purchase order going ahead (not cancelled), if any. */
+  purchaseOrder: { id: string; code: string; status: PoStatus } | null;
 };
 
 const COLUMNS =
@@ -148,7 +150,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
   const { data: r, error } = await supabase.from("requisitions").select(COLUMNS).eq("organization_id", orgId).eq("id", id).maybeSingle();
   if (error) throw new Error(`Could not load the requisition: ${error.message}`);
   if (!r) return null;
-  const [items, steps, dept, waiting, quotes, settings] = await Promise.all([
+  const [items, steps, dept, waiting, quotes, settings, po] = await Promise.all([
     supabase.from("requisition_items").select("id, line_no, description, specs, quantity, unit, est_unit_cost").eq("requisition_id", id).order("line_no"),
     supabase
       .from("approvals")
@@ -166,6 +168,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       .eq("requisition_id", id)
       .order("code"),
     supabase.from("procurement_settings").select("min_quotes").eq("organization_id", orgId).maybeSingle(),
+    supabase.from("purchase_orders").select("id, code, status").eq("requisition_id", id).neq("status", "cancelled").maybeSingle(),
   ]);
   if (items.error ?? steps.error ?? quotes.error) throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error)!.message}`);
   const vendorIds = [...new Set((quotes.data ?? []).map((q) => q.vendor_id))];
@@ -198,6 +201,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     chosenReason: r.chosen_reason,
     chosenAt: r.chosen_at,
     minQuotes: r.urgent ? 1 : (settings.data?.min_quotes ?? 2),
+    purchaseOrder: po.data ? { id: po.data.id, code: po.data.code, status: po.data.status } : null,
     quotations: (quotes.data ?? [])
       .map((q) => ({
         id: q.id,

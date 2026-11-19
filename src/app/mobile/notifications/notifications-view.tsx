@@ -11,6 +11,7 @@ import {
   Inbox,
   LogOut,
   Package,
+  PackageCheck,
   Phone,
   ShieldAlert,
   Stamp,
@@ -41,6 +42,7 @@ const ICON: Partial<Record<NotificationType, LucideIcon>> = {
   approval_returned: Undo2,
   approval_rejected: CircleX,
   requisition_approved: CircleCheck,
+  po_issued: PackageCheck,
 };
 
 export function NotificationsView({

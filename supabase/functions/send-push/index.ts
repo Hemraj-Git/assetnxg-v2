@@ -32,6 +32,7 @@ const ROUTES: Record<string, string> = {
   contracts: "/admin/contracts",
   requisitions: "/admin/procurement/requisitions",
   approval_steps: "/admin/procurement/approval-steps",
+  purchase_orders: "/admin/procurement/purchase-orders",
 };
 
 // Roles that use the desk for procurement (as src/lib/procurement.ts).
@@ -106,12 +107,15 @@ async function sendNotification(config: Config, id: string) {
   // Desk links for Admins; the field app's screens for everyone else.
   // Requisitions: procurement roles use the desk, HODs and staff the phone
   // (owner, 19-11-2026).
+  const procurementDesk = roles.some((r) => PROCUREMENT_DESK_ROLES.includes(r));
   const url =
     n.ref_table === "requisitions" && n.ref_id
-      ? roles.some((r) => PROCUREMENT_DESK_ROLES.includes(r))
+      ? procurementDesk
         ? `/admin/procurement/requisitions?open=${n.ref_id}`
         : `/mobile/purchases/${n.ref_id}`
-      : admin
+      : n.ref_table === "purchase_orders" && n.ref_id && procurementDesk
+        ? `/admin/procurement/purchase-orders?open=${n.ref_id}`
+        : admin
         ? base ? (n.ref_id ? `${base}?open=${n.ref_id}` : base) : "/admin"
         : fieldHref(n, roles);
   const message = { title: n.title, body: n.body ?? "", url, tag: n.type };

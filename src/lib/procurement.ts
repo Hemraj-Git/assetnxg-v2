@@ -52,6 +52,7 @@ export const REQUISITION_STATUS_LABEL: Record<RequisitionStatus, string> = {
   need_approved: "Collecting quotes",
   spend_pending: "Spend approval",
   approved: "Approved",
+  ordered: "Ordered",
   rejected: "Rejected",
   cancelled: "Withdrawn",
 };
@@ -65,6 +66,7 @@ export const REQUISITION_STATUS_TONE: Record<RequisitionStatus, Tone> = {
   need_approved: "info",
   spend_pending: "info",
   approved: "success",
+  ordered: "success",
   rejected: "danger",
   cancelled: "neutral",
 };
@@ -242,3 +244,29 @@ export function cheapestMatching<T extends { id: string; total: number; matchesS
   if (!live.length) return null;
   return live.reduce((a, b) => (b.total < a.total ? b : a)).id;
 }
+
+// ── Purchase orders (5.7) ─────────────────────────────────────────────────
+export type PoStatus = Database["public"]["Enums"]["po_status"];
+
+export const PO_STATUS_LABEL: Record<PoStatus, string> = {
+  draft: "Draft",
+  issued: "Issued",
+  acknowledged: "Acknowledged",
+  part_received: "Part received",
+  received: "Received",
+  closed: "Closed",
+  cancelled: "Cancelled",
+};
+
+export const PO_STATUS_TONE: Record<PoStatus, Tone> = {
+  draft: "neutral",
+  issued: "info",
+  acknowledged: "info",
+  part_received: "warning",
+  received: "success",
+  closed: "success",
+  cancelled: "neutral",
+};
+
+/** Still going ahead (not received in full, closed or cancelled). */
+export const isOpenPo = (s: PoStatus) => s === "draft" || s === "issued" || s === "acknowledged" || s === "part_received";

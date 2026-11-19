@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FormMessage, TextField } from "@/components/ui/field";
+import { FormMessage, TextField, inputClass } from "@/components/ui/field";
 import { Panel } from "@/components/ui/panel";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { ROUTE_LABEL, STAGE_LABEL, STEP_ROLES, approverText, bandPreview, bandText, type Route, type Stage, type StepLike } from "@/lib/procurement";
@@ -14,14 +14,24 @@ import { cn } from "cn";
 import { moveStep, removeStep, saveRules, saveStep, setStepActive } from "./actions";
 
 export type StepRow = StepLike & { id: string };
-type Rules = { minQuotes: number; reminderDays: number; onePerPerson: boolean; includesTax: boolean };
+type Rules = {
+  minQuotes: number;
+  reminderDays: number;
+  onePerPerson: boolean;
+  includesTax: boolean;
+  poTerms: string;
+  poAddress: string;
+  poCopies: string[];
+  poPrefix: string;
+};
+type CopyChoice = { id: string; name: string; roles: string };
 
 const STAGE_HELP: Record<Stage, string> = {
   need: "When it is sent: is this needed? The amount is the requester's estimate.",
   spend: "After the quotations: is this spend approved? The amount is the chosen quotation.",
 };
 
-export function StepsView({ steps, currency, rules }: { steps: StepRow[]; currency: string; rules: Rules }) {
+export function StepsView({ steps, currency, rules, copyChoices }: { steps: StepRow[]; currency: string; rules: Rules; copyChoices: CopyChoice[] }) {
   const [notice, setNotice] = useState<ActionState>(initialActionState);
   const [editing, setEditing] = useState<{ step: StepRow | null; route: Route; stage: Stage } | null>(null);
   const [removing, setRemoving] = useState<StepRow | null>(null);
@@ -106,7 +116,7 @@ export function StepsView({ steps, currency, rules }: { steps: StepRow[]; curren
         );
       })}
 
-      <RulesPanel rules={rules} />
+      <RulesPanel rules={rules} copyChoices={copyChoices} />
 
       {editing && (
         <StepDialog
@@ -227,7 +237,7 @@ function StepDialog({
   );
 }
 
-function RulesPanel({ rules }: { rules: Rules }) {
+function RulesPanel({ rules, copyChoices }: { rules: Rules; copyChoices: CopyChoice[] }) {
   const [state, action, pending] = useActionState(saveRules, initialActionState);
   return (
     <Panel title="Rules">
@@ -251,6 +261,49 @@ function RulesPanel({ rules }: { rules: Rules }) {
             <span className="block text-xs text-text-3">The spend stage compares the quotation total with tax.</span>
           </span>
         </label>
+
+        <h3 className="mt-2 text-sm font-semibold">Purchase orders</h3>
+        <TextField
+          label="Number prefix"
+          name="po_prefix"
+          optional
+          maxLength={40}
+          defaultValue={rules.poPrefix}
+          placeholder="PO"
+          help="Numbers read <prefix>-<year>-0001, e.g. SOMSQP-PRO-01-FL5-PO-2026-0001. Blank: PO."
+        />
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="po_delivery_address" className="text-[13px] font-medium">
+            Deliver to <span className="text-xs font-normal text-text-3">(optional)</span>
+          </label>
+          <textarea id="po_delivery_address" name="po_delivery_address" rows={2} maxLength={500} defaultValue={rules.poAddress} className={cn(inputClass, "h-auto py-2")} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="po_terms" className="text-[13px] font-medium">
+            Standard terms and conditions <span className="text-xs font-normal text-text-3">(optional)</span>
+          </label>
+          <textarea id="po_terms" name="po_terms" rows={6} maxLength={5000} defaultValue={rules.poTerms} className={cn(inputClass, "h-auto py-2")} />
+          <p className="text-xs text-text-3">Copied onto each new purchase order; it can be changed there while it is a draft.</p>
+        </div>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1 text-[13px] font-medium">Told when a purchase order is issued</legend>
+          {copyChoices.length === 0 ? (
+            <p className="text-xs text-text-3">Nobody with a procurement, Accounts or Director role yet.</p>
+          ) : (
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              {copyChoices.map((p) => (
+                <label key={p.id} className="flex items-start gap-2 text-[13px]">
+                  <input type="checkbox" name="po_copy" value={p.id} defaultChecked={rules.poCopies.includes(p.id)} className="mt-0.5 accent-(--color-primary)" />
+                  <span>
+                    {p.name}
+                    <span className="block text-xs text-text-3">{p.roles}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-text-3">E.g. the Principal and the Head of Accounts (SOMSQP-PRO-01 5.7).</p>
+        </fieldset>
         <Button type="submit" className="w-fit" loading={pending}>
           Save rules
         </Button>

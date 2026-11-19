@@ -13,6 +13,7 @@ import {
   Inbox,
   LogOut,
   OctagonAlert,
+  PackageCheck,
   ShieldAlert,
   Stamp,
   Truck,
@@ -72,6 +73,7 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   approval_returned: { icon: Undo2, tone: "text-warning" },
   approval_rejected: { icon: CircleX, tone: "text-danger" },
   requisition_approved: { icon: CircleCheck, tone: "text-success" },
+  po_issued: { icon: PackageCheck, tone: "text-success" },
 };
 
 const FILTERS: { value: NotificationFilter; label: string }[] = [

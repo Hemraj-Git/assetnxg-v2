@@ -1,0 +1,461 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { CircleCheck, CircleX, Download, FileText, Mail, PackageCheck, Pencil, Send, Truck, X, type LucideIcon } from "lucide-react";
+import { DataTable } from "@/components/data-table/data-table";
+import { TableMessage } from "@/components/data-table/table-message";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
+import { FormMessage, TextField, inputClass } from "@/components/ui/field";
+import { StatusChip } from "@/components/ui/status-chip";
+import { formatDate, formatTime } from "@/lib/dates";
+import { formatAmount } from "@/lib/money";
+import { cancelPurchaseOrder, issuePurchaseOrder, recordAcknowledgement, updatePurchaseOrder } from "@/lib/po-actions";
+import { PO_STATUS_LABEL, PO_STATUS_TONE, type PoStatus } from "@/lib/procurement";
+import type { PoDetail, PoRow } from "@/lib/purchase-orders-server";
+import { formatCount, type TableParams } from "@/lib/table-params";
+import { cn } from "cn";
+
+const PO_ICON: Record<PoStatus, LucideIcon> = {
+  draft: FileText,
+  issued: Send,
+  acknowledged: Mail,
+  part_received: Truck,
+  received: PackageCheck,
+  closed: CircleCheck,
+  cancelled: CircleX,
+};
+
+export function PoChip({ status }: { status: PoStatus }) {
+  return (
+    <StatusChip tone={PO_STATUS_TONE[status]} icon={PO_ICON[status]}>
+      {PO_STATUS_LABEL[status]}
+    </StatusChip>
+  );
+}
+
+type Notice = { error: string | null; success: string | null };
+type Dialogs = "change" | "issue" | "ack" | "cancel" | null;
+
+export function PoView({
+  rows,
+  total,
+  params,
+  view,
+  counts,
+  open,
+  currency,
+  timeZone,
+  canAct,
+  today,
+}: {
+  rows: PoRow[];
+  total: number;
+  params: TableParams;
+  view: "open" | "all";
+  counts: { open: number; all: number };
+  open: PoDetail | null;
+  currency: string;
+  timeZone: string;
+  /** The Procurement Executive or Manager. */
+  canAct: boolean;
+  /** Today, DD-MM-YYYY (the default acknowledgement date). */
+  today: string;
+}) {
+  const router = useRouter();
+  const [notice, setNotice] = useState<Notice>({ error: null, success: null });
+  const [dialog, setDialog] = useState<Dialogs>(null);
+  const [busy, start] = useTransition();
+
+  const go = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(window.location.search);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    const qs = next.toString();
+    start(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
+  };
+  const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;
+
+  const columns: ColumnDef<PoRow, unknown>[] = [
+    { id: "code", header: "Number", meta: { priority: 0, sticky: true }, cell: ({ row }) => <span className="id">{row.original.code}</span> },
+    { id: "vendor", header: "Vendor", meta: { priority: 0 }, cell: ({ row }) => <span className="font-medium">{row.original.vendorName}</span> },
+    {
+      id: "for",
+      header: "For",
+      meta: { priority: 2 },
+      cell: ({ row }) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate">{row.original.title}</span>
+          <span className="id text-small text-text-3">{row.original.requisitionCode}</span>
+        </span>
+      ),
+    },
+    { id: "total", header: `Total (${currency})`, meta: { priority: 1, align: "end" }, cell: ({ row }) => <span className="tabular-nums">{formatAmount(row.original.total)}</span> },
+    { id: "status", header: "Status", meta: { priority: 0 }, cell: ({ row }) => <PoChip status={row.original.status} /> },
+    {
+      id: "raised",
+      header: "Deliver by",
+      meta: { priority: 3 },
+      cell: ({ row }) => <span className="tabular-nums text-text-2">{row.original.deliverBy ? formatDate(row.original.deliverBy) : "—"}</span>,
+    },
+  ];
+
+  const finish = (r: Notice) => {
+    setNotice(r);
+    if (!r.error) setDialog(null);
+  };
+
+  return (
+    <>
+      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+
+      <nav aria-label="Purchase order views" className="flex gap-1 overflow-x-auto border-b border-border">
+        {(["open", "all"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-current={view === v ? "page" : undefined}
+            onClick={() => go({ view: v === "open" ? null : v, page: null, open: null })}
+            className={cn(
+              "-mb-px flex flex-none items-center gap-1.5 border-b-2 px-3 py-2 text-[13.5px] font-medium",
+              view === v ? "border-primary text-text" : "border-transparent text-text-2 hover:border-border-strong hover:text-text",
+            )}
+          >
+            {v === "open" ? "Going ahead" : "All"}
+            <span className="rounded-xs bg-sunken px-1.5 text-xs leading-[18px] text-text-2 tabular-nums">{formatCount(counts[v])}</span>
+          </button>
+        ))}
+      </nav>
+
+      <DataTable
+        id="purchase-orders"
+        noun={{ one: "purchase order", many: "purchase orders" }}
+        columns={columns}
+        rows={rows}
+        total={total}
+        getRowId={(r) => r.id}
+        params={params}
+        defaults={{ sortable: ["code", "vendor", "total", "status", "raised"], sort: "raised", dir: "desc" }}
+        searchPlaceholder="Search number, vendor or requisition"
+        openRowId={open?.id ?? null}
+        onOpenRow={(r) => go({ open: open?.id === r.id ? null : r.id })}
+        empty={<TableMessage icon={FileText}>No purchase orders yet. Raise one from an approved requisition.</TableMessage>}
+        renderCard={(r) => (
+          <span className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1">
+            <span className="id text-text-3">{r.code}</span>
+            <span className="justify-self-end">
+              <PoChip status={r.status} />
+            </span>
+            <span className="col-span-2 text-sm font-medium">{r.vendorName}</span>
+            <span className="col-span-2 text-small text-text-2 tabular-nums">
+              {r.requisitionCode} · {currency} {formatAmount(r.total)}
+            </span>
+          </span>
+        )}
+      />
+
+      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} width={640}>
+        {open && (
+          <>
+            <DrawerHeader
+              id={open.code}
+              title={open.vendorName}
+              chips={<PoChip status={open.status} />}
+              actions={
+                <>
+                  {canAct && open.status === "draft" && (
+                    <>
+                      <Button onClick={() => setDialog("issue")}>
+                        <Send aria-hidden /> Issue
+                      </Button>
+                      <Button variant="secondary" onClick={() => setDialog("change")}>
+                        <Pencil aria-hidden /> Change
+                      </Button>
+                    </>
+                  )}
+                  {canAct && open.status === "issued" && (
+                    <Button onClick={() => setDialog("ack")}>
+                      <Mail aria-hidden /> Record acknowledgement
+                    </Button>
+                  )}
+                  <Button variant="secondary" asChild>
+                    <a href={`/print/purchase-orders/${open.id}/pdf`}>
+                      <Download aria-hidden /> PDF
+                    </a>
+                  </Button>
+                  {canAct && ["draft", "issued", "acknowledged"].includes(open.status) && (
+                    <Button variant="ghost" onClick={() => setDialog("cancel")}>
+                      <X aria-hidden /> Cancel
+                    </Button>
+                  )}
+                </>
+              }
+            />
+            <DrawerBody>
+              <DrawerSection title="Purchase order">
+                <DrawerFacts
+                  items={[
+                    {
+                      label: "For",
+                      value: (
+                        <Link href={`/admin/procurement/requisitions?open=${open.requisitionId}&view=all`}>
+                          {open.requisitionCode} · {open.title}
+                        </Link>
+                      ),
+                    },
+                    { label: "Department", value: `${open.departmentName} · ${open.requesterName}` },
+                    { label: "Quotation", value: open.quotationCode },
+                    { label: "Vendor", value: [open.vendor.contactPerson, open.vendor.phone, open.vendor.email].filter(Boolean).join(" · ") || "—" },
+                    { label: "Deliver to", value: open.deliveryAddress ?? "—" },
+                    { label: "Deliver by", value: open.deliverBy ? formatDate(open.deliverBy) : "—" },
+                    ...(open.issuedAt ? [{ label: "Issued", value: `${when(open.issuedAt)} by ${open.issuedByName ?? "—"} · sent to ${open.sentTo ?? "—"}` }] : []),
+                    ...(open.acknowledgedOn
+                      ? [{ label: "Acknowledged", value: `${formatDate(open.acknowledgedOn)}${open.acknowledgementRef ? ` · ref ${open.acknowledgementRef}` : ""}` }]
+                      : []),
+                    ...(open.cancelledReason ? [{ label: "Cancelled because", value: open.cancelledReason }] : []),
+                  ]}
+                />
+              </DrawerSection>
+              <DrawerSection title={`Items (${open.lines.length})`}>
+                <table className="w-full text-cell">
+                  <thead className="text-left text-xs text-text-3">
+                    <tr>
+                      <th className="pb-1 font-normal">Item</th>
+                      <th className="pb-1 text-right font-normal">Qty</th>
+                      <th className="pb-1 text-right font-normal">Each</th>
+                      <th className="pb-1 text-right font-normal">Amount ({currency})</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {open.lines.map((l) => (
+                      <tr key={l.id} className="border-t border-border align-top">
+                        <td className="py-1.5 pr-2">
+                          {l.description}
+                          {l.specs && <span className="block text-small text-text-3">{l.specs}</span>}
+                        </td>
+                        <td className="py-1.5 text-right tabular-nums">
+                          {l.quantity} {l.unit}
+                          {l.receivedQuantity > 0 && <span className="block text-xs text-text-3">{l.receivedQuantity} received</span>}
+                        </td>
+                        <td className="py-1.5 text-right tabular-nums">
+                          {formatAmount(l.unitPrice)}
+                          {l.taxPercent > 0 && <span className="block text-xs text-text-3">+{l.taxPercent}%</span>}
+                        </td>
+                        <td className="py-1.5 text-right tabular-nums">{formatAmount(l.lineTotal)}</td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-border">
+                      <td colSpan={3} className="py-1.5 text-right text-text-2">Before tax · tax</td>
+                      <td className="py-1.5 text-right tabular-nums">
+                        {formatAmount(open.subtotal)} · {formatAmount(open.tax)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td colSpan={3} className="py-1.5 text-right font-semibold">Total</td>
+                      <td className="py-1.5 text-right font-semibold tabular-nums">{formatAmount(open.total)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </DrawerSection>
+              <DrawerSection title="Terms and conditions">
+                <p className="text-small whitespace-pre-line text-text-2">{open.terms ?? "None set. Add the standard terms on \"Who approves what\" → Rules, or here while it is a draft."}</p>
+                {open.notes && <p className="text-small whitespace-pre-line text-text-2">Notes: {open.notes}</p>}
+              </DrawerSection>
+            </DrawerBody>
+          </>
+        )}
+      </DetailDrawer>
+
+      {open && dialog === "change" && (
+        <ChangeDialog po={open} pending={busy} onClose={() => setDialog(null)} onSave={(v) => start(async () => finish(await updatePurchaseOrder({ id: open.id, ...v })))} />
+      )}
+      {open && dialog === "issue" && (
+        <SimpleDialog
+          title={`Issue ${open.code}`}
+          description="The app can't email yet: download the PDF and email it to the vendor (copies to the Principal and Head of Accounts), then record it here. The requester and the PO copy recipients are told."
+          fields={[{ key: "to", label: "Sent to", initial: open.vendor.email ?? "", required: true, placeholder: "The vendor's email" }]}
+          button="Mark as issued"
+          pending={busy}
+          onClose={() => setDialog(null)}
+          onConfirm={(v) => start(async () => finish(await issuePurchaseOrder(open.id, v.to)))}
+          extra={
+            <Button variant="secondary" asChild>
+              <a href={`/print/purchase-orders/${open.id}/pdf`}>
+                <Download aria-hidden /> Download the PDF
+              </a>
+            </Button>
+          }
+        />
+      )}
+      {open && dialog === "ack" && (
+        <SimpleDialog
+          title={`Vendor acknowledged ${open.code}`}
+          description="When the vendor confirmed the order, and their reference if they gave one."
+          fields={[
+            { key: "on", label: "Acknowledged on", initial: today, required: true, placeholder: "DD-MM-YYYY" },
+            { key: "ref", label: "Their reference", initial: "", placeholder: "Optional" },
+          ]}
+          button="Record"
+          pending={busy}
+          onClose={() => setDialog(null)}
+          onConfirm={(v) => start(async () => finish(await recordAcknowledgement(open.id, v.on, v.ref)))}
+        />
+      )}
+      {open && dialog === "cancel" && (
+        <SimpleDialog
+          title={`Cancel ${open.code}?`}
+          description="Only before anything is received. The requisition goes back to approved, so another quotation can be chosen or a new purchase order raised."
+          fields={[{ key: "why", label: "Why?", initial: "", required: true, multiline: true }]}
+          button="Cancel the purchase order"
+          destructive
+          pending={busy}
+          onClose={() => setDialog(null)}
+          onConfirm={(v) => start(async () => finish(await cancelPurchaseOrder(open.id, v.why)))}
+        />
+      )}
+    </>
+  );
+}
+
+function ChangeDialog({
+  po,
+  pending,
+  onClose,
+  onSave,
+}: {
+  po: PoDetail;
+  pending: boolean;
+  onClose: () => void;
+  onSave: (v: { deliverBy: string; address: string; terms: string; notes: string }) => void;
+}) {
+  const [deliverBy, setDeliverBy] = useState(po.deliverBy ? formatDate(po.deliverBy) : "");
+  const [address, setAddress] = useState(po.deliveryAddress ?? "");
+  const [terms, setTerms] = useState(po.terms ?? "");
+  const [notes, setNotes] = useState(po.notes ?? "");
+  return (
+    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle className="text-card">Change {po.code}</DialogTitle>
+          <DialogDescription>Items and prices come from the chosen quotation and don&apos;t change here.</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          <TextField label="Deliver by" name="po-by" optional placeholder="DD-MM-YYYY" value={deliverBy} onChange={(e) => setDeliverBy(e.target.value)} className="sm:max-w-48" />
+          <Area id="po-address" label="Deliver to" value={address} onChange={setAddress} max={500} rows={2} />
+          <Area id="po-terms" label="Terms and conditions" value={terms} onChange={setTerms} max={5000} rows={6} />
+          <Area id="po-notes" label="Notes" value={notes} onChange={setNotes} max={2000} rows={2} />
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+            Cancel
+          </Button>
+          <Button type="button" loading={pending} onClick={() => onSave({ deliverBy, address, terms, notes })}>
+            Save
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Area({ id, label, value, onChange, max, rows }: { id: string; label: string; value: string; onChange: (v: string) => void; max: number; rows: number }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-[13px] font-medium">
+        {label} <span className="text-xs font-normal text-text-3">(optional)</span>
+      </label>
+      <textarea id={id} rows={rows} maxLength={max} value={value} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, "h-auto py-2")} />
+    </div>
+  );
+}
+
+type Field = { key: string; label: string; initial: string; required?: boolean; placeholder?: string; multiline?: boolean };
+
+function SimpleDialog({
+  title,
+  description,
+  fields,
+  button,
+  destructive,
+  pending,
+  onClose,
+  onConfirm,
+  extra,
+}: {
+  title: string;
+  description: string;
+  fields: Field[];
+  button: string;
+  destructive?: boolean;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: (values: Record<string, string>) => void;
+  extra?: React.ReactNode;
+}) {
+  const [values, setValues] = useState<Record<string, string>>(Object.fromEntries(fields.map((f) => [f.key, f.initial])));
+  const [tried, setTried] = useState(false);
+  const missing = fields.some((f) => f.required && !values[f.key]?.trim());
+  return (
+    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
+      <DialogContent size="sm">
+        <DialogHeader>
+          <DialogTitle className="text-card">{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">
+          {extra}
+          {fields.map((f) =>
+            f.multiline ? (
+              <div key={f.key} className="flex flex-col gap-1.5">
+                <label htmlFor={`sd-${f.key}`} className="text-[13px] font-medium">
+                  {f.label}
+                </label>
+                <textarea
+                  id={`sd-${f.key}`}
+                  rows={3}
+                  maxLength={300}
+                  value={values[f.key]}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                  aria-invalid={tried && f.required && !values[f.key].trim() ? true : undefined}
+                  className={cn(inputClass, "h-auto min-h-20 py-2")}
+                />
+              </div>
+            ) : (
+              <TextField
+                key={f.key}
+                label={f.label}
+                name={`sd-${f.key}`}
+                placeholder={f.placeholder}
+                value={values[f.key]}
+                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                error={tried && f.required && !values[f.key].trim() ? "Needed." : undefined}
+              />
+            ),
+          )}
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+            Back
+          </Button>
+          <Button
+            type="button"
+            variant={destructive ? "destructive" : "default"}
+            loading={pending}
+            onClick={() => {
+              setTried(true);
+              if (!missing) onConfirm(values);
+            }}
+          >
+            {button}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

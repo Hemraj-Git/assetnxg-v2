@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, FileText, Hourglass, ShoppingCart, Undo2, Wallet, type LucideIcon } from "lucide-react";
+import { CircleCheck, CircleX, FileText, Hourglass, PackageCheck, ShoppingCart, Undo2, Wallet, type LucideIcon } from "lucide-react";
 import { StatusChip } from "@/components/ui/status-chip";
 import { REQUISITION_STATUS_LABEL, REQUISITION_STATUS_TONE, type RequisitionStatus } from "@/lib/procurement";
 
@@ -9,6 +9,7 @@ const ICON: Record<RequisitionStatus, LucideIcon> = {
   need_approved: ShoppingCart,
   spend_pending: Wallet,
   approved: CircleCheck,
+  ordered: PackageCheck,
   rejected: CircleX,
   cancelled: CircleX,
 };
