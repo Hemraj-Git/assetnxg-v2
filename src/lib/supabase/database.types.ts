@@ -2304,6 +2304,14 @@ export type Database = {
         Args: { p_contact?: string; p_name: string; p_org: string; p_phone: string }
         Returns: string
       }
+      field_find: {
+        Args: { p_kind: string; p_org: string; p_q?: string }
+        Returns: { code: string; id: string; name: string; place: string }[]
+      }
+      field_place: {
+        Args: { p_kind: string; p_org: string; p_ref: string }
+        Returns: Json
+      }
       field_save_inspection: {
         Args: { p_complete?: boolean; p_inspection: string; p_org: string; p_patch: Json }
         Returns: string

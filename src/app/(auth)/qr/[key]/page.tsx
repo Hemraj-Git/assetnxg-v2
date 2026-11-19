@@ -12,8 +12,8 @@ type Props = { params: Promise<{ key: string }> };
 
 // Where a printed QR label leads (02 "QR codes": /qr → the field app's room
 // or asset screen). Before signing in, a scan shows only the name and number
-// (03 §11). Admins can open the record on the desk; the field app's screens
-// (report a problem, check in) arrive with the field app.
+// (03 §11). Admins open the record on the desk; everyone else the field
+// app's room or asset screen (check in, report a problem).
 export default function QrLandingPage({ params }: Props) {
   return (
     <Suspense fallback={<span aria-hidden className="block h-48 animate-pulse rounded-md bg-skel" />}>
@@ -64,9 +64,9 @@ async function Landing({ params }: Props) {
             Open {target.code}
           </Link>
         ) : (
-          <Alert tone="info" title="Reporting a problem from a scan comes with the field app.">
-            Until then, tell the facility team about {target.name} ({target.code}).
-          </Alert>
+          <Link href={`/mobile/qr/${encodeURIComponent(key)}`} className={buttonVariants({ className: "w-fit" })}>
+            Open {target.code}
+          </Link>
         )
       ) : (
         <>

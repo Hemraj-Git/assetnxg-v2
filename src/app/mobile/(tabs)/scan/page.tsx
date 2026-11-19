@@ -1,15 +1,12 @@
 import type { Metadata } from "next";
-import { ScanLine } from "lucide-react";
 import { requireField } from "../../field-context";
-import { ComingNext } from "../../coming-next";
+import { ScanView } from "./scan-view";
 
 export const metadata: Metadata = { title: "Scan" };
 
-export default async function Page() {
+// Scan (v1 field app, canvas "Scan"): the camera aimed at a room's or an
+// asset's QR code, or a room or asset chosen by hand.
+export default async function ScanPage() {
   await requireField({ tab: "Scan", next: "/mobile/scan" });
-  return (
-    <ComingNext icon={ScanLine} title="Scan">
-      Scan a room or asset label to check in or report a problem.
-    </ComingNext>
-  );
+  return <ScanView />;
 }
