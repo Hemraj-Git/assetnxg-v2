@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Check, Copy, KeyRound, LifeBuoy, LogOut, Monitor, Moon, Sun, Volume2 } from "lucide-react";
+import { BellRing, Check, Copy, KeyRound, LifeBuoy, LogOut, Monitor, Moon, Sun, Volume2 } from "lucide-react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { ThemePreference } from "@/lib/theme";
 import { Avatar } from "./avatar";
+import { usePushAlerts } from "./use-push";
 import { useSoundPreference } from "./use-sound";
 import { useTheme } from "./use-theme";
 
@@ -46,6 +47,7 @@ export type AccountSummary = {
 export function AccountMenu({ account }: { account: AccountSummary }) {
   const { preference, setTheme } = useTheme();
   const [soundOn, setSoundOn] = useSoundPreference();
+  const push = usePushAlerts();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [signingOut, startSignOut] = useTransition();
@@ -104,6 +106,25 @@ export function AccountMenu({ account }: { account: AccountSummary }) {
           >
             <Volume2 aria-hidden className="text-text-3" /> Sound for new alerts
           </DropdownMenuCheckboxItem>
+          {push.state !== "unsupported" && (
+            <DropdownMenuCheckboxItem
+              checked={push.state === "on"}
+              disabled={push.state === "busy" || push.state === "blocked"}
+              onCheckedChange={() => push.toggle()}
+              onSelect={(e) => e.preventDefault()}
+              className="min-h-8 gap-2.5 rounded-xs py-1.5 pr-8 pl-2 text-[13.5px]"
+            >
+              <BellRing aria-hidden className="text-text-3" />
+              <span className="flex flex-col">
+                Pop-up alerts on this device
+                {(push.error || push.state === "blocked") && (
+                  <span className="text-caption text-danger-ink">
+                    {push.error ?? "Blocked in this browser's site settings."}
+                  </span>
+                )}
+              </span>
+            </DropdownMenuCheckboxItem>
+          )}
           <DropdownMenuSeparator />
 
           <DropdownMenuItem onSelect={() => setPasswordOpen(true)}>

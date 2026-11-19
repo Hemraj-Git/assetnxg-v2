@@ -1249,6 +1249,78 @@ export type Database = {
         }
         Relationships: []
       }
+      push_config: {
+        Row: {
+          created_at: string
+          functions_url: string | null
+          id: boolean
+          subject: string | null
+          vapid_private_jwk: Json
+          vapid_public_key: string
+        }
+        Insert: {
+          created_at?: string
+          functions_url?: string | null
+          id?: boolean
+          subject?: string | null
+          vapid_private_jwk: Json
+          vapid_public_key: string
+        }
+        Update: {
+          created_at?: string
+          functions_url?: string | null
+          id?: boolean
+          subject?: string | null
+          vapid_private_jwk?: Json
+          vapid_public_key?: string
+        }
+        Relationships: [
+        ]
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          failure_count: number
+          id: string
+          last_success_at: string | null
+          p256dh: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          failure_count?: number
+          id?: string
+          last_success_at?: string | null
+          p256dh: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          failure_count?: number
+          id?: string
+          last_success_at?: string | null
+          p256dh?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reservations: {
         Row: {
           booked_by: string | null
@@ -2356,6 +2428,10 @@ export type Database = {
           kind: string
           name: string
         }[]
+      }
+      register_push_subscription: {
+        Args: { p_auth: string; p_endpoint: string; p_p256dh: string; p_user_agent?: string }
+        Returns: undefined
       }
       request_to_job: {
         Args: {

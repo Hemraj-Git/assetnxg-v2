@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // v1 reference material (read-only requirements), not app code.
     "docs/**",
+    // Supabase Edge Functions run on Deno with their own imports.
+    "supabase/functions/**",
   ]),
 ]);
 
