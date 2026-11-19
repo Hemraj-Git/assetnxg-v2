@@ -1,6 +1,6 @@
 -- Procurement, slice 1: saving a requisition draft (06 §B 5.1).
--- Owner-run in the SQL editor: it replaces a draft's items, which the
--- migration tool won't apply.
+-- Applied by the owner in the SQL editor on 19-11-2026: it replaces a
+-- draft's items, which the migration tool won't apply.
 
 -- Add or change a draft (or a sent-back one). Items replace the old ones.
 create function public.save_requisition(p_org uuid, p_id uuid, p_title text, p_justification text, p_needed_by date, p_items jsonb)

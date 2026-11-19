@@ -1,8 +1,7 @@
--- AssetNXG v2 · save_requisition (06 §B 5.1). Run AFTER the owner has
--- applied supabase/migrations/pending_procurement_save_requisition.sql.
+-- AssetNXG v2 · save_requisition (06 §B 5.1; migration 20261119175613).
 -- Drafts, items replaced on change, the estimate, the checks, who may save.
 --
--- Leaves NOTHING behind. "RESULT: n passed, 0 failed" = good.
+-- Leaves NOTHING behind. "RESULT: n passed, 0 failed" = good. (19-11-2026: 7 passed.)
 
 do $test$
 declare
@@ -30,14 +29,14 @@ begin
   execute 'set local role authenticated';
 
   q := public.save_requisition(org_a, null, '  Drills  ', 'For the workshop', null,
-    '[{"description":"Drill","quantity":"2","est_unit_cost":"4500.50","unit":""},{"description":"Bits","specs":"HSS set","quantity":"1.5","est_unit_cost":""}]');
+    '[{"description":"Drill","quantity":"2","est_unit_cost":"4500.50","unit":""},{"description":"Bits","specs":"HSS set","quantity":"1.5","est_unit_cost":"0"},{"description":"Gloves","quantity":"3"}]');
   execute 'reset role';
   select estimated_total into v_total from public.requisitions where id = q;
   ok := exists (select 1 from public.requisitions where id = q and title = 'Drills' and status = 'draft' and requester_id = u_req and department_id = d1)
-    and (select count(*) from public.requisition_items where requisition_id = q) = 2
+    and (select count(*) from public.requisition_items where requisition_id = q) = 3
     and exists (select 1 from public.requisition_items where requisition_id = q and line_no = 1 and unit = 'nos' and quantity = 2)
     and v_total = 9001.00;
-  label := 'a draft is saved in the requester''s department with its items and estimate';
+  label := 'a draft is saved in the requester''s department with its items and estimate (unknown cost = 0)';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   execute 'set local role authenticated';
@@ -49,12 +48,13 @@ begin
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   execute 'set local role authenticated';
-  label := 'the checks: title, at least one item, how many, cost, a date not passed';
+  label := 'the checks: title, at least one item, how many, cost (a blank cost is refused; the app sends 0), a date not passed';
   ok := true;
   begin perform public.save_requisition(org_a, null, ' ', null, null, '[{"description":"x","quantity":"1"}]'); ok := false; exception when invalid_parameter_value then null; end;
   begin perform public.save_requisition(org_a, null, 'X', null, null, '[]'); ok := false; exception when invalid_parameter_value then null; end;
   begin perform public.save_requisition(org_a, null, 'X', null, null, '[{"description":"x","quantity":"0"}]'); ok := false; exception when invalid_parameter_value then null; end;
   begin perform public.save_requisition(org_a, null, 'X', null, null, '[{"description":"x","quantity":"1","est_unit_cost":"abc"}]'); ok := false; exception when invalid_parameter_value then null; end;
+  begin perform public.save_requisition(org_a, null, 'X', null, null, '[{"description":"x","quantity":"1","est_unit_cost":""}]'); ok := false; exception when invalid_parameter_value then null; end;
   begin perform public.save_requisition(org_a, null, 'X', null, current_date - 5, '[{"description":"x","quantity":"1"}]'); ok := false; exception when invalid_parameter_value then null; end;
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
