@@ -9,6 +9,7 @@ const row = (over: Partial<RequestRow>): RequestRow => ({
   kind: "maintenance",
   title: "AC not cooling",
   description: "Warm air",
+  photos: [],
   roomId: "r",
   place: "Lab 204 · Block A",
   assetId: null,

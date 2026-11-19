@@ -14,6 +14,8 @@ export type RequestRow = {
   kind: RequestKind;
   title: string;
   description: string;
+  /** Photos the requester added (evidence paths). */
+  photos: string[];
   roomId: string;
   place: string;
   assetId: string | null;
@@ -69,7 +71,7 @@ export async function loadRequests(supabase: Supabase, orgId: string, refs: Requ
   const { data, error } = await supabase
     .from("service_requests")
     .select(
-      "id, code, kind, title, description, room_id, asset_id, priority, priority_locked, sla_hours, due_at, status, requester_name, requester_email, requester_phone, requester_role, work_order_id, resolved_at, closed_at, closed_by, close_reason, created_at",
+      "id, code, kind, title, description, room_id, asset_id, priority, priority_locked, sla_hours, due_at, status, requester_name, requester_email, requester_phone, requester_role, work_order_id, resolved_at, closed_at, closed_by, close_reason, photo_paths, created_at",
     )
     .eq("organization_id", orgId)
     .order("created_at", { ascending: false })
@@ -96,6 +98,7 @@ export async function loadRequests(supabase: Supabase, orgId: string, refs: Requ
       kind: r.kind,
       title: r.title,
       description: r.description,
+      photos: r.photo_paths ?? [],
       roomId: r.room_id,
       place: [rm?.name, rm ? building.get(rm.buildingId)?.name : undefined].filter(Boolean).join(" · "),
       assetId: r.asset_id,

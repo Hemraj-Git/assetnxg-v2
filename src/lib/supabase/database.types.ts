@@ -2304,6 +2304,10 @@ export type Database = {
         Args: { p_contact?: string; p_name: string; p_org: string; p_phone: string }
         Returns: string
       }
+      field_attach_request_photos: {
+        Args: { p_org: string; p_paths: string[]; p_request: string }
+        Returns: undefined
+      }
       field_find: {
         Args: { p_kind: string; p_org: string; p_q?: string }
         Returns: { code: string; id: string; name: string; place: string }[]
@@ -2319,6 +2323,14 @@ export type Database = {
       field_save_job: {
         Args: { p_complete?: boolean; p_job: string; p_org: string; p_patch: Json }
         Returns: string
+      }
+      guest_email_allowed: {
+        Args: { p_email: string; p_slug: string }
+        Returns: boolean
+      }
+      guest_join: {
+        Args: { p_email: string; p_name: string; p_org: string; p_phone: string }
+        Returns: undefined
       }
       link_documents: {
         Args: {

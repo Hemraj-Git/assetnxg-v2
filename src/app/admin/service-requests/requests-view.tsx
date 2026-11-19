@@ -36,6 +36,7 @@ import {
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { PENDING_ASSIGNMENT, WORK_STATUS_LABEL } from "@/lib/work-orders";
 import { cn } from "cn";
+import { PhotoStrip } from "@/components/ui/photo-strip";
 import { PriorityChip } from "../work-orders/work-chips";
 import type { Assignee } from "../work-orders/data";
 import type { RequestRefs, RequestRow } from "./data";
@@ -345,6 +346,11 @@ export function RequestsView({
                   ]}
                 />
               </DrawerSection>
+              {open.photos.length > 0 && (
+                <DrawerSection title="Photos">
+                  <PhotoStrip photos={open.photos.map((p, i) => [`Photo ${i + 1}`, p] as [string, string])} />
+                </DrawerSection>
+              )}
               <DrawerSection title="Raised by">
                 <DrawerFacts
                   items={[

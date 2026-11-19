@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/alert";
 import { getBrand, isConsoleRequest } from "@/lib/auth";
 import { lookupQrTarget, qrKeyFromPath } from "@/lib/qr-target";
 import { safeNextPath } from "@/lib/safe-next-path";
+import { AccessTabs, GuestForm } from "./guest-form";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -69,7 +70,7 @@ async function SignIn({ searchParams }: Props) {
           Sign in with your new password.
         </Alert>
       )}
-      <SignInForm next={next} />
+      {consoleRequest ? <SignInForm next={next} /> : <AccessTabs staff={<SignInForm next={next} />} guest={<GuestForm next={next} />} />}
     </>
   );
 }
