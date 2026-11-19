@@ -1,0 +1,196 @@
+import type { AppModule } from "@/lib/modules";
+import { ROLE_LABELS } from "@/lib/roles";
+import type { Database } from "@/lib/supabase/database.types";
+
+// Procurement (06 §B). Pure rules shared by the desk, the phone and tests;
+// the database decides everything again.
+
+type AppRole = Database["public"]["Enums"]["app_role"];
+export type RequisitionStatus = Database["public"]["Enums"]["requisition_status"];
+
+/** Roles that use the desk for procurement (owner, 19-11-2026). They see
+ *  only the procurement pages; everything else stays Admin-only. */
+export const PROCUREMENT_DESK_ROLES: readonly AppRole[] = [
+  "procurement_manager",
+  "procurement_executive",
+  "accounts",
+  "director",
+  "dean",
+  "quality_manager",
+  "store_incharge",
+  "security_supervisor",
+];
+
+/** Roles that see every requisition of the client (06 §B "Who sees a requisition"). */
+export const SEES_ALL_REQUISITIONS: readonly AppRole[] = [
+  "procurement_manager",
+  "procurement_executive",
+  "accounts",
+  "director",
+  "dean",
+  "quality_manager",
+];
+
+export type DeskAccess = { admin: boolean; procurement: boolean };
+
+/** What a member may open on the desk. Procurement pages need the module. */
+export function deskAccess(roles: readonly AppRole[], modules: readonly AppModule[]): DeskAccess {
+  return {
+    admin: roles.includes("admin"),
+    procurement: modules.includes("procurement") && roles.some((r) => PROCUREMENT_DESK_ROLES.includes(r)),
+  };
+}
+
+export const canUseDesk = (a: DeskAccess) => a.admin || a.procurement;
+
+export const PROCUREMENT_HOME = "/admin/procurement/requisitions";
+
+export const REQUISITION_STATUS_LABEL: Record<RequisitionStatus, string> = {
+  draft: "Draft",
+  submitted: "With approvers",
+  returned: "Sent back",
+  need_approved: "Collecting quotes",
+  spend_pending: "Spend approval",
+  approved: "Approved",
+  rejected: "Rejected",
+  cancelled: "Withdrawn",
+};
+
+export type Tone = "neutral" | "info" | "warning" | "success" | "danger";
+
+export const REQUISITION_STATUS_TONE: Record<RequisitionStatus, Tone> = {
+  draft: "neutral",
+  submitted: "info",
+  returned: "warning",
+  need_approved: "info",
+  spend_pending: "info",
+  approved: "success",
+  rejected: "danger",
+  cancelled: "neutral",
+};
+
+/** The requester can still change it. */
+export const isEditable = (s: RequisitionStatus) => s === "draft" || s === "returned";
+/** The requester can still withdraw it. */
+export const isWithdrawable = (s: RequisitionStatus) => s === "draft" || s === "submitted" || s === "returned" || s === "need_approved";
+
+export type ApprovalStatus = "waiting" | "pending" | "approved" | "sent_back" | "rejected" | "cancelled";
+
+export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
+  waiting: "Next",
+  pending: "Waiting for a decision",
+  approved: "Approved",
+  sent_back: "Sent back",
+  rejected: "Rejected",
+  cancelled: "Not needed",
+};
+
+export const STAGE_LABEL = { need: "The need", spend: "The spend" } as const;
+export const ROUTE_LABEL = { standard: "Standard", urgent: "Urgent" } as const;
+export type Stage = keyof typeof STAGE_LABEL;
+export type Route = keyof typeof ROUTE_LABEL;
+
+/** Roles a step may name (Admin, Guest and the old "hod" role can't). */
+export const STEP_ROLES: readonly AppRole[] = [
+  "procurement_manager",
+  "procurement_executive",
+  "accounts",
+  "director",
+  "dean",
+  "quality_manager",
+  "store_incharge",
+  "security_supervisor",
+  "faculty",
+  "technician",
+  "housekeeping",
+];
+
+export type StepLike = {
+  route: Route;
+  stage: Stage;
+  position: number;
+  label: string;
+  approverKind: "department_head" | "role";
+  roles: readonly AppRole[];
+  amountFrom: number | null;
+  amountTo: number | null;
+  active: boolean;
+};
+
+/** "Head of the requester's department" / "Accounts or Director / Principal". */
+export function approverText(step: Pick<StepLike, "approverKind" | "roles">): string {
+  if (step.approverKind === "department_head") return "Head of the requester's department";
+  return step.roles.map((r) => ROLE_LABELS[r]).join(" or ");
+}
+
+// Band limits read better without paise: ₹1,00,000, ₹2,500.50.
+const wholeAmount = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+
+/** "Any amount", "Under ₹1,00,000", "₹1,00,000 and above", "₹1,00,000 to under ₹5,00,000". */
+export function bandText(from: number | null, to: number | null, symbol = "₹"): string {
+  const m = (n: number) => `${symbol}${wholeAmount.format(n)}`;
+  if (from === null && to === null) return "Any amount";
+  if (from === null) return `Under ${m(to!)}`;
+  if (to === null) return `${m(from)} and above`;
+  return `${m(from)} to under ${m(to)}`;
+}
+
+const applies = (s: StepLike, amount: number) =>
+  s.active && (s.amountFrom === null || amount >= s.amountFrom) && (s.amountTo === null || amount < s.amountTo);
+
+/** The steps a request of this amount goes through, need stage then spend. */
+export function chainFor(steps: readonly StepLike[], route: Route, amount: number): StepLike[] {
+  const pick = (stage: Stage) =>
+    steps.filter((s) => s.route === route && s.stage === stage && applies(s, amount)).sort((a, b) => a.position - b.position);
+  return [...pick("need"), ...pick("spend")];
+}
+
+/**
+ * The live preview on "Who approves what": the chain for each band of
+ * amounts where it changes. "Under ₹1,00,000: HOD → PM → Accounts".
+ */
+export function bandPreview(steps: readonly StepLike[], route: Route, symbol = "₹"): { band: string; chain: string[] }[] {
+  const mine = steps.filter((s) => s.route === route && s.active);
+  const cuts = [...new Set(mine.flatMap((s) => [s.amountFrom, s.amountTo]).filter((n): n is number => n !== null && n > 0))].sort((a, b) => a - b);
+  const starts = [0, ...cuts];
+  const out: { from: number; to: number | null; chain: string[] }[] = [];
+  starts.forEach((from, i) => {
+    const to = starts[i + 1] ?? null;
+    const chain = chainFor(mine, route, from).map((s) => s.label);
+    const last = out[out.length - 1];
+    if (last && last.chain.join("|") === chain.join("|")) last.to = to;
+    else out.push({ from, to, chain });
+  });
+  return out.map((b) => ({ band: bandText(b.from === 0 ? null : b.from, b.to, symbol), chain: b.chain }));
+}
+
+/** A typed amount ("1,00,000", "250000.50") as a number, or null when blank. */
+export function parseAmount(input: string): number | null | "bad" {
+  const t = input.replace(/[,\s₹]/g, "");
+  if (!t) return null;
+  if (!/^\d{1,12}(\.\d{1,2})?$/.test(t)) return "bad";
+  return Number(t);
+}
+
+export type ItemDraft = { description: string; specs: string; quantity: string; unit: string; estUnitCost: string };
+
+/** What's wrong with one item line, or null. */
+export function itemProblem(item: ItemDraft): string | null {
+  if (!item.description.trim()) return "Say what is needed.";
+  if (item.description.trim().length > 300) return "Keep the item under 300 characters.";
+  if (!/^\d{1,9}(\.\d{1,3})?$/.test(item.quantity.trim()) || Number(item.quantity) <= 0) return "Enter how many.";
+  const cost = parseAmount(item.estUnitCost);
+  if (cost === "bad") return "Enter the cost per unit as a number, or leave it blank.";
+  return null;
+}
+
+/** The estimate: quantity × cost per unit, summed (blank cost = 0). */
+export function itemsTotal(items: readonly ItemDraft[]): number {
+  return Math.round(
+    items.reduce((sum, i) => {
+      const q = Number(i.quantity);
+      const c = parseAmount(i.estUnitCost);
+      return sum + (Number.isFinite(q) && typeof c === "number" ? q * c : 0);
+    }, 0) * 100,
+  ) / 100;
+}

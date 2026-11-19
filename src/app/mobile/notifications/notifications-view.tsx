@@ -13,7 +13,9 @@ import {
   Package,
   Phone,
   ShieldAlert,
+  Stamp,
   TimerOff,
+  Undo2,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -35,6 +37,10 @@ const ICON: Partial<Record<NotificationType, LucideIcon>> = {
   request_raised: Inbox,
   due_today: CalendarClock,
   contract_expiring: ShieldAlert,
+  approval_requested: Stamp,
+  approval_returned: Undo2,
+  approval_rejected: CircleX,
+  requisition_approved: CircleCheck,
 };
 
 export function NotificationsView({

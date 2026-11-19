@@ -6,7 +6,8 @@ import { Suspense, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import type { AppModule } from "@/lib/modules";
-import { isActive, navForModules, type NavGroup } from "./nav-config";
+import type { DeskAccess } from "@/lib/procurement";
+import { NAV, isActive, navForModules, type NavGroup } from "./nav-config";
 import { useShellNav } from "./shell-context";
 
 // Canvas · Sidebar. Expanded: grouped, collapsible group headings, 34px items.
@@ -19,10 +20,11 @@ import { useShellNav } from "./shell-context";
 // prerenders and nothing shifts when the highlight arrives.
 //
 // `modules`: the client's switched-on modules; entries for the others are
-// left out (the pages and the database refuse them too).
-export function SideNav({ modules }: { modules: readonly AppModule[] }) {
+// left out (the pages and the database refuse them too). `access`: what this
+// person may open (procurement roles see only the procurement pages).
+export function SideNav({ modules, access }: { modules: readonly AppModule[]; access: DeskAccess }) {
   const { closeNav } = useShellNav();
-  const groups = navForModules(modules);
+  const groups = navForModules(modules, NAV, access);
   return (
     <Suspense fallback={<NavLinks groups={groups} pathname="" onNavigate={closeNav} />}>
       <ActiveNav groups={groups} onNavigate={closeNav} />

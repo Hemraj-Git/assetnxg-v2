@@ -22,7 +22,7 @@ export type NotificationItem = {
 export type NotificationFilter = "all" | "unread" | "assigned";
 
 /** Work given to this person (canvas filter "Assigned to me"). */
-const ASSIGNMENT_TYPES: readonly NotificationType[] = ["wo_assigned", "inspection_assigned"];
+const ASSIGNMENT_TYPES: readonly NotificationType[] = ["wo_assigned", "inspection_assigned", "approval_requested"];
 
 export function filterNotifications(
   items: readonly NotificationItem[],
@@ -44,6 +44,8 @@ const ROUTES: Record<string, string> = {
   assets: "/admin/assets",
   rooms: "/admin/locations",
   contracts: "/admin/contracts",
+  requisitions: "/admin/procurement/requisitions",
+  approval_steps: "/admin/procurement/approval-steps",
 };
 
 /** The page a notification opens, or null when it points nowhere we know. */

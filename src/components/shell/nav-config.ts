@@ -11,6 +11,8 @@ import {
   MapPin,
   Package,
   ShieldCheck,
+  ShoppingCart,
+  Stamp,
   QrCode,
   Tag,
   Truck,
@@ -19,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { moduleEnabled, type AppModule, type ModuleRequirement } from "@/lib/modules";
+import type { DeskAccess } from "@/lib/procurement";
 
 // Task-based navigation from the canvas read-me ("from 23 links to a
 // task-based structure"). Preventive, Corrective and Housekeeping are views of
@@ -36,6 +39,9 @@ export type NavLeaf = {
   /** The page has its own route, so the "arrives in phase N" placeholder
    *  doesn't generate it. */
   built?: true;
+  /** Who sees it: Admins (default), or the procurement roles that use the
+   *  desk for procurement only (owner, 19-11-2026). */
+  audience?: "procurement";
 };
 
 export type NavItem = NavLeaf & {
@@ -79,6 +85,12 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Procurement",
+    items: [
+      { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement", built: true },
+    ],
+  },
+  {
     label: "Assets",
     items: [
       { label: "Assets", href: "/admin/assets", icon: Box, phase: 2, built: true },
@@ -99,18 +111,25 @@ export const NAV: NavGroup[] = [
       { label: "Checklist templates", href: "/admin/templates", icon: ListChecks, phase: 2, module: ["maintenance", "inspections"], built: true },
       { label: "Vendors", href: "/admin/vendors", icon: Building2, phase: 2, built: true },
       { label: "People & departments", href: "/admin/people", icon: Users, phase: 2, built: true },
+      { label: "Who approves what", href: "/admin/procurement/approval-steps", icon: Stamp, phase: 5, module: "procurement", built: true },
     ],
   },
 ];
 
-/** The navigation for a client: entries whose module is off are left out; a
- *  parent keeps only the views the client has. Groups left empty disappear. */
-export function navForModules(enabled: readonly AppModule[], nav: NavGroup[] = NAV): NavGroup[] {
+/** Everything on the desk (an Admin who also has a procurement role). */
+export const FULL_DESK: DeskAccess = { admin: true, procurement: true };
+
+const seen = (leaf: NavLeaf, access: DeskAccess) => (leaf.audience === "procurement" ? access.procurement : access.admin);
+
+/** The navigation for a client and a person: entries whose module is off,
+ *  or that aren't for this person, are left out; a parent keeps only the
+ *  views the client has. Groups left empty disappear. */
+export function navForModules(enabled: readonly AppModule[], nav: NavGroup[] = NAV, access: DeskAccess = FULL_DESK): NavGroup[] {
   return nav
     .map((group) => ({
       ...group,
       items: group.items
-        .filter((item) => moduleEnabled(item.module, enabled))
+        .filter((item) => moduleEnabled(item.module, enabled) && seen(item, access))
         .map((item) =>
           item.children
             ? { ...item, children: item.children.filter((c) => moduleEnabled(c.module, enabled)) }
@@ -197,9 +216,9 @@ export type Destination = {
 
 /** Every page this client has, flat, for the search (Ctrl K) list. Views
  *  (Preventive…) carry their parent's icon. */
-export function destinationsFor(enabled: readonly AppModule[]): Destination[] {
+export function destinationsFor(enabled: readonly AppModule[], access: DeskAccess = FULL_DESK): Destination[] {
   const out: Destination[] = [];
-  for (const group of navForModules(enabled)) {
+  for (const group of navForModules(enabled, NAV, access)) {
     for (const item of group.items) {
       out.push({ label: item.label, href: item.href, icon: item.icon, trail: group.label });
       for (const child of item.children ?? []) {

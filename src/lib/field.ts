@@ -70,6 +70,8 @@ export function fieldNotificationHref(
   if (n.refId && n.refTable === "work_orders") return `/mobile/jobs/${n.refId}`;
   if (n.refId && n.refTable === "inspections") return `/mobile/inspections/${n.refId}`;
   if (n.refId && n.refTable === "service_requests") return `/mobile/requests/${n.refId}`;
+  // Requisitions are raised and approved on the phone (owner, 19-11-2026).
+  if (n.refId && n.refTable === "requisitions") return `/mobile/purchases/${n.refId}`;
   const tab: FieldTab =
     n.type === "due_today"
       ? role === "Technician"

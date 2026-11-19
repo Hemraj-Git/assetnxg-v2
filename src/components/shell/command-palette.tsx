@@ -14,6 +14,7 @@ import {
   CommandShortcut,
 } from "@/components/ui/command";
 import type { AppModule } from "@/lib/modules";
+import type { DeskAccess } from "@/lib/procurement";
 import type { ThemePreference } from "@/lib/theme";
 import { destinationsFor } from "./nav-config";
 import { useTheme } from "./use-theme";
@@ -39,13 +40,13 @@ function useModKey(): string {
   );
 }
 
-export function CommandPalette({ modules }: { modules: readonly AppModule[] }) {
+export function CommandPalette({ modules, access }: { modules: readonly AppModule[]; access: DeskAccess }) {
   const router = useRouter();
   const { setTheme } = useTheme();
   const mod = useModKey();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState("");
-  const pages = destinationsFor(modules);
+  const pages = destinationsFor(modules, access);
 
   // Ctrl/⌘ K anywhere opens (or closes) it.
   useEffect(() => {

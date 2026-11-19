@@ -7,6 +7,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { moduleEnabled, type AppModule, type ModuleRequirement } from "@/lib/modules";
 import { isConsoleHost, isValidOrgSlug, orgSlugFromHost } from "@/lib/org-slug";
+import { deskAccess } from "@/lib/procurement";
 
 // Data access layer for "who is this, which client is this for, and what may
 // they use". Every page and Server Action asks here; the proxy's redirect is
@@ -176,6 +177,14 @@ export async function requireAdminModule(required: ModuleRequirement) {
 export async function requireModule(required: ModuleRequirement) {
   const member = await requireMember();
   if (!moduleEnabled(required, member.ctx.modules)) notFound();
+  return member;
+}
+
+/** The desk's procurement pages: the procurement roles that use the desk
+ *  (owner, 19-11-2026), with the module on. RLS decides which records. */
+export async function requireProcurementDesk() {
+  const member = await requireModule("procurement");
+  if (!deskAccess(member.ctx.roles, member.ctx.modules).procurement) notFound();
   return member;
 }
 

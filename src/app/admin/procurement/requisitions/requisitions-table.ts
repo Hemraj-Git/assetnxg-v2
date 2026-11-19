@@ -1,0 +1,76 @@
+import { REQUISITION_STATUS_LABEL, type RequisitionStatus } from "@/lib/procurement";
+import type { TableDefaults } from "@/lib/table-params";
+
+// Desk list of requisitions: the views, search and sort. Shared by the
+// server page and the table. Rows are RequisitionRow (lib/requisitions-server).
+
+type Row = {
+  code: string;
+  title: string;
+  departmentName: string;
+  requesterName: string;
+  requesterId: string | null;
+  status: RequisitionStatus;
+  estimatedTotal: number;
+  createdAt: string;
+  currentStep: string | null;
+  myApprovalId: string | null;
+};
+
+export type RequisitionView = "waiting" | "open" | "mine" | "all";
+
+export const REQUISITION_VIEWS: readonly { key: RequisitionView; label: string }[] = [
+  { key: "waiting", label: "Waiting for me" },
+  { key: "open", label: "In progress" },
+  { key: "mine", label: "Raised by me" },
+  { key: "all", label: "All" },
+];
+
+const CLOSED: readonly RequisitionStatus[] = ["approved", "rejected", "cancelled"];
+
+export function parseRequisitionView(value: unknown): RequisitionView {
+  return value === "open" || value === "mine" || value === "all" ? value : "waiting";
+}
+
+export function inRequisitionView(r: Row, view: RequisitionView, me: string): boolean {
+  if (view === "waiting") return r.myApprovalId !== null;
+  if (view === "mine") return r.requesterId === me;
+  if (view === "open") return r.status !== "draft" && !CLOSED.includes(r.status);
+  return true;
+}
+
+export function requisitionViewCounts(rows: readonly Row[], me: string): Record<RequisitionView, number> {
+  return {
+    waiting: rows.filter((r) => inRequisitionView(r, "waiting", me)).length,
+    open: rows.filter((r) => inRequisitionView(r, "open", me)).length,
+    mine: rows.filter((r) => inRequisitionView(r, "mine", me)).length,
+    all: rows.length,
+  };
+}
+
+export const REQUISITIONS_TABLE: TableDefaults = {
+  sortable: ["code", "title", "total", "status", "raised"],
+  sort: "raised",
+  dir: "desc",
+};
+
+export function requisitionSearchText(r: Row): string {
+  return [r.code, r.title, r.departmentName, r.requesterName, REQUISITION_STATUS_LABEL[r.status], r.currentStep ?? ""].join(" ");
+}
+
+export function requisitionSortValue(r: Row, column: string): string | number | null {
+  switch (column) {
+    case "code":
+      return r.code;
+    case "title":
+      return r.title;
+    case "total":
+      return r.estimatedTotal;
+    case "status":
+      return REQUISITION_STATUS_LABEL[r.status];
+    case "raised":
+      return r.createdAt;
+    default:
+      return null;
+  }
+}

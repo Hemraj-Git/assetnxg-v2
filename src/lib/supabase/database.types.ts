@@ -82,6 +82,142 @@ export type Database = {
           },
         ]
       }
+      approval_steps: {
+        Row: {
+          active: boolean
+          amount_from: number | null
+          amount_to: number | null
+          approver_kind: string
+          created_at: string
+          id: string
+          label: string
+          organization_id: string
+          position: number
+          roles: Database['public']['Enums']['app_role'][]
+          route: string
+          stage: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          amount_from?: number | null
+          amount_to?: number | null
+          approver_kind: string
+          created_at?: string
+          id?: string
+          label: string
+          organization_id: string
+          position: number
+          roles?: Database['public']['Enums']['app_role'][]
+          route: string
+          stage: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          amount_from?: number | null
+          amount_to?: number | null
+          approver_kind?: string
+          created_at?: string
+          id?: string
+          label?: string
+          organization_id?: string
+          position?: number
+          roles?: Database['public']['Enums']['app_role'][]
+          route?: string
+          stage?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_steps_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      approvals: {
+        Row: {
+          amount: number
+          approver_kind: string
+          assignee_id: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          entity_id: string
+          entity_table: string
+          id: string
+          label: string
+          on_behalf_of: string | null
+          organization_id: string
+          pending_since: string | null
+          position: number
+          reminded_at: string | null
+          remarks: string | null
+          roles: Database['public']['Enums']['app_role'][]
+          round: number
+          route_note: string | null
+          stage: string
+          status: string
+        }
+        Insert: {
+          amount?: number
+          approver_kind: string
+          assignee_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          entity_id: string
+          entity_table: string
+          id?: string
+          label: string
+          on_behalf_of?: string | null
+          organization_id: string
+          pending_since?: string | null
+          position: number
+          reminded_at?: string | null
+          remarks?: string | null
+          roles?: Database['public']['Enums']['app_role'][]
+          round: number
+          route_note?: string | null
+          stage: string
+          status?: string
+        }
+        Update: {
+          amount?: number
+          approver_kind?: string
+          assignee_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          entity_id?: string
+          entity_table?: string
+          id?: string
+          label?: string
+          on_behalf_of?: string | null
+          organization_id?: string
+          pending_since?: string | null
+          position?: number
+          reminded_at?: string | null
+          remarks?: string | null
+          roles?: Database['public']['Enums']['app_role'][]
+          round?: number
+          route_note?: string | null
+          stage?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approvals_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assets: {
         Row: {
           assigned_to: string | null
@@ -1264,6 +1400,50 @@ export type Database = {
           },
         ]
       }
+      procurement_settings: {
+        Row: {
+          amount_includes_tax: boolean
+          approval_reminder_days: number
+          id: string
+          min_quotes: number
+          number_prefixes: Json
+          one_approval_per_person: boolean
+          organization_id: string
+          po_copy_user_ids: string[]
+          updated_at: string
+        }
+        Insert: {
+          amount_includes_tax?: boolean
+          approval_reminder_days?: number
+          id?: string
+          min_quotes?: number
+          number_prefixes?: Json
+          one_approval_per_person?: boolean
+          organization_id: string
+          po_copy_user_ids?: string[]
+          updated_at?: string
+        }
+        Update: {
+          amount_includes_tax?: boolean
+          approval_reminder_days?: number
+          id?: string
+          min_quotes?: number
+          number_prefixes?: Json
+          one_approval_per_person?: boolean
+          organization_id?: string
+          po_copy_user_ids?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "procurement_settings_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -1365,6 +1545,133 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requisition_items: {
+        Row: {
+          created_at: string
+          description: string
+          est_unit_cost: number
+          id: string
+          line_no: number
+          organization_id: string
+          quantity: number
+          requisition_id: string
+          spare_id: string | null
+          specs: string | null
+          unit: string
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          est_unit_cost?: number
+          id?: string
+          line_no: number
+          organization_id: string
+          quantity: number
+          requisition_id: string
+          spare_id?: string | null
+          specs?: string | null
+          unit?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          est_unit_cost?: number
+          id?: string
+          line_no?: number
+          organization_id?: string
+          quantity?: number
+          requisition_id?: string
+          spare_id?: string | null
+          specs?: string | null
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requisition_items_requisition_id_fkey"
+            columns: ["requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requisitions: {
+        Row: {
+          closed_at: string | null
+          closed_reason: string | null
+          code: string
+          created_at: string
+          department_id: string
+          estimated_total: number
+          id: string
+          justification: string | null
+          need_approved_at: string | null
+          needed_by: string | null
+          organization_id: string
+          requester_id: string | null
+          round: number
+          source: string
+          source_id: string | null
+          status: Database['public']['Enums']['requisition_status']
+          submitted_at: string | null
+          title: string
+          updated_at: string
+          urgent: boolean
+        }
+        Insert: {
+          closed_at?: string | null
+          closed_reason?: string | null
+          code?: string
+          created_at?: string
+          department_id: string
+          estimated_total?: number
+          id?: string
+          justification?: string | null
+          need_approved_at?: string | null
+          needed_by?: string | null
+          organization_id: string
+          requester_id?: string | null
+          round?: number
+          source?: string
+          source_id?: string | null
+          status?: Database['public']['Enums']['requisition_status']
+          submitted_at?: string | null
+          title: string
+          updated_at?: string
+          urgent?: boolean
+        }
+        Update: {
+          closed_at?: string | null
+          closed_reason?: string | null
+          code?: string
+          created_at?: string
+          department_id?: string
+          estimated_total?: number
+          id?: string
+          justification?: string | null
+          need_approved_at?: string | null
+          needed_by?: string | null
+          organization_id?: string
+          requester_id?: string | null
+          round?: number
+          source?: string
+          source_id?: string | null
+          status?: Database['public']['Enums']['requisition_status']
+          submitted_at?: string | null
+          title?: string
+          updated_at?: string
+          urgent?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requisitions_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
             referencedColumns: ["id"]
           },
         ]
@@ -2344,6 +2651,14 @@ export type Database = {
         }
         Returns: string
       }
+      cancel_requisition: {
+        Args: { p_id: string; p_org: string; p_reason: string | null }
+        Returns: undefined
+      }
+      decide_approval: {
+        Args: { p_approval: string; p_decision: string; p_org: string; p_remarks: string | null }
+        Returns: Database['public']['Enums']['requisition_status']
+      }
       dismiss_request: {
         Args: { p_org: string; p_reason: string; p_request: string }
         Returns: undefined
@@ -2393,6 +2708,10 @@ export type Database = {
       mark_qr_printed: {
         Args: { p_ids: string[]; p_kind: string; p_org: string }
         Returns: number
+      }
+      my_pending_approvals: {
+        Args: { p_org: string }
+        Returns: { approval_id: string; entity_table: string; entity_id: string }[]
       }
       org_add_member: {
         Args: {
@@ -2534,6 +2853,14 @@ export type Database = {
         Args: { p_org: string; p_room?: string }
         Returns: number
       }
+      save_requisition: {
+        Args: { p_id: string | null; p_items: Json; p_justification: string | null; p_needed_by: string | null; p_org: string; p_title: string }
+        Returns: string
+      }
+      submit_requisition: {
+        Args: { p_id: string; p_org: string }
+        Returns: Database['public']['Enums']['requisition_status']
+      }
       set_contract_reminder_days: {
         Args: { p_days: number[]; p_org: string }
         Returns: number[]
@@ -2613,6 +2940,11 @@ export type Database = {
         | "due_today"
         | "request_raised"
         | "contract_expiring"
+        | "approval_requested"
+        | "approval_returned"
+        | "approval_rejected"
+        | "requisition_approved"
+      requisition_status: "draft" | "submitted" | "returned" | "need_approved" | "spend_pending" | "approved" | "rejected" | "cancelled"
       repair_outcome: "repaired" | "replaced" | "not_repairable"
       repair_scope: "component" | "complete_asset"
       repair_sent_by: "technician" | "vendor"
@@ -2807,7 +3139,12 @@ export const Constants = {
         "due_today",
         "request_raised",
         "contract_expiring",
+        "approval_requested",
+        "approval_returned",
+        "approval_rejected",
+        "requisition_approved",
       ],
+      requisition_status: ["draft", "submitted", "returned", "need_approved", "spend_pending", "approved", "rejected", "cancelled"],
       repair_outcome: ["repaired", "replaced", "not_repairable"],
       repair_scope: ["component", "complete_asset"],
       repair_sent_by: ["technician", "vendor"],

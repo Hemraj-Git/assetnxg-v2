@@ -1,0 +1,425 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Check, Circle, CircleCheck, CircleSlash, CircleX, Hourglass, Pencil, Plus, Send, ShoppingCart, Undo2, X, type LucideIcon } from "lucide-react";
+import { DataTable } from "@/components/data-table/data-table";
+import { TableMessage } from "@/components/data-table/table-message";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
+import { FormMessage, inputClass } from "@/components/ui/field";
+import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
+import { formatDate, formatTime } from "@/lib/dates";
+import { formatAmount } from "@/lib/money";
+import { APPROVAL_STATUS_LABEL, STAGE_LABEL, isEditable, isWithdrawable, type ApprovalStatus } from "@/lib/procurement";
+import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
+import type { ApprovalStep, RequisitionDetail, RequisitionRow } from "@/lib/requisitions-server";
+import { formatCount, type TableParams } from "@/lib/table-params";
+import { cn } from "cn";
+import { RequisitionChip } from "../requisition-chip";
+import { RequisitionDialog } from "./requisition-dialog";
+import { REQUISITIONS_TABLE, REQUISITION_VIEWS, type RequisitionView } from "./requisitions-table";
+
+const STEP_LOOK: Record<ApprovalStatus, { tone: ChipTone; icon: LucideIcon }> = {
+  waiting: { tone: "neutral", icon: Circle },
+  pending: { tone: "info", icon: Hourglass },
+  approved: { tone: "success", icon: CircleCheck },
+  sent_back: { tone: "warning", icon: Undo2 },
+  rejected: { tone: "danger", icon: CircleX },
+  cancelled: { tone: "neutral", icon: CircleSlash },
+};
+
+type Notice = { error: string | null; success: string | null };
+
+export function RequisitionsView({
+  rows,
+  total,
+  params,
+  view,
+  counts,
+  open,
+  me,
+  currency,
+  timeZone,
+}: {
+  rows: RequisitionRow[];
+  total: number;
+  params: TableParams;
+  view: RequisitionView;
+  counts: Record<RequisitionView, number>;
+  open: RequisitionDetail | null;
+  me: string;
+  currency: string;
+  timeZone: string;
+}) {
+  const router = useRouter();
+  const [notice, setNotice] = useState<Notice>({ error: null, success: null });
+  const [form, setForm] = useState<{ editing: RequisitionDetail | null } | null>(null);
+  const [deciding, setDeciding] = useState<Decision | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [busy, start] = useTransition();
+
+  const go = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(window.location.search);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    const qs = next.toString();
+    start(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
+  };
+  const run = (task: () => Promise<Notice>) => start(async () => setNotice(await task()));
+  const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;
+
+  const columns: ColumnDef<RequisitionRow, unknown>[] = [
+    { id: "code", header: "Number", meta: { priority: 0, sticky: true }, cell: ({ row }) => <span className="id">{row.original.code}</span> },
+    {
+      id: "title",
+      header: "What",
+      meta: { priority: 0 },
+      cell: ({ row }) => (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-medium">{row.original.title}</span>
+          <span className="truncate text-small text-text-3">
+            {row.original.departmentName} · {row.original.requesterName}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: "total",
+      header: `Estimate (${currency})`,
+      meta: { priority: 1, align: "end" },
+      cell: ({ row }) => <span className="tabular-nums">{formatAmount(row.original.estimatedTotal)}</span>,
+    },
+    {
+      id: "step",
+      header: "Now with",
+      meta: { priority: 2 },
+      cell: ({ row }) =>
+        row.original.myApprovalId ? (
+          <span className="font-medium text-primary-ink">You · {row.original.currentStep}</span>
+        ) : (
+          <span className="text-text-2">{row.original.currentStep ?? "—"}</span>
+        ),
+    },
+    { id: "status", header: "Status", meta: { priority: 0 }, cell: ({ row }) => <RequisitionChip status={row.original.status} /> },
+    { id: "raised", header: "Raised", meta: { priority: 3 }, cell: ({ row }) => <span className="tabular-nums text-text-2">{formatDate(row.original.createdAt, timeZone)}</span> },
+  ];
+
+  const latestRound = open ? Math.max(0, ...open.steps.map((s) => s.round)) : 0;
+  const current = open?.steps.filter((s) => s.round === latestRound) ?? [];
+  const earlier = open?.steps.filter((s) => s.round !== latestRound) ?? [];
+  const mine = open !== null && open.requesterId === me;
+
+  return (
+    <>
+      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+
+      <nav aria-label="Requisition views" className="flex gap-1 overflow-x-auto border-b border-border">
+        {REQUISITION_VIEWS.map((v) => (
+          <button
+            key={v.key}
+            type="button"
+            aria-current={view === v.key ? "page" : undefined}
+            onClick={() => go({ view: v.key === "waiting" ? null : v.key, page: null, open: null })}
+            className={cn(
+              "-mb-px flex flex-none items-center gap-1.5 border-b-2 px-3 py-2 text-[13.5px] font-medium",
+              view === v.key ? "border-primary text-text" : "border-transparent text-text-2 hover:border-border-strong hover:text-text",
+            )}
+          >
+            {v.label}
+            {counts[v.key] > 0 && (
+              <span className={cn("rounded-xs px-1.5 text-xs leading-[18px] tabular-nums", v.key === "waiting" ? "bg-primary-weak text-primary-ink" : "bg-sunken text-text-2")}>
+                {formatCount(counts[v.key])}
+              </span>
+            )}
+          </button>
+        ))}
+      </nav>
+
+      <DataTable
+        id="requisitions"
+        noun={{ one: "requisition", many: "requisitions" }}
+        columns={columns}
+        rows={rows}
+        total={total}
+        getRowId={(r) => r.id}
+        params={params}
+        defaults={REQUISITIONS_TABLE}
+        searchPlaceholder="Search number, title, department or person"
+        openRowId={open?.id ?? null}
+        onOpenRow={(r) => go({ open: open?.id === r.id ? null : r.id })}
+        empty={
+          <TableMessage icon={ShoppingCart}>
+            {view === "waiting" ? "Nothing is waiting for your decision." : view === "mine" ? "You haven't raised a requisition yet." : "No requisitions here."}
+          </TableMessage>
+        }
+        toolbar={
+          <Button onClick={() => setForm({ editing: null })}>
+            <Plus aria-hidden /> New requisition
+          </Button>
+        }
+        renderCard={(r) => (
+          <span className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1">
+            <span className="id text-text-3">{r.code}</span>
+            <RequisitionChip status={r.status} className="justify-self-end" />
+            <span className="col-span-2 text-sm font-medium">{r.title}</span>
+            <span className="col-span-2 text-small text-text-2 tabular-nums">
+              {r.departmentName} · {currency} {formatAmount(r.estimatedTotal)}
+              {r.myApprovalId ? " · waiting for you" : ""}
+            </span>
+          </span>
+        )}
+      />
+
+      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} width={640}>
+        {open && (
+          <>
+            <DrawerHeader
+              id={open.code}
+              title={open.title}
+              chips={<RequisitionChip status={open.status} />}
+              actions={
+                <>
+                  {open.myApprovalId && (
+                    <>
+                      <Button onClick={() => setDeciding("approve")}>
+                        <Check aria-hidden /> Approve
+                      </Button>
+                      <Button variant="secondary" onClick={() => setDeciding("send_back")}>
+                        <Undo2 aria-hidden /> Send back
+                      </Button>
+                      <Button variant="ghost" onClick={() => setDeciding("reject")}>
+                        <X aria-hidden /> Reject
+                      </Button>
+                    </>
+                  )}
+                  {mine && isEditable(open.status) && (
+                    <>
+                      <Button variant={open.myApprovalId ? "secondary" : "default"} disabled={busy} onClick={() => run(() => submitRequisition(open.id))}>
+                        <Send aria-hidden /> Send for approval
+                      </Button>
+                      <Button variant="secondary" onClick={() => setForm({ editing: open })}>
+                        <Pencil aria-hidden /> Change
+                      </Button>
+                    </>
+                  )}
+                  {mine && isWithdrawable(open.status) && (
+                    <Button variant="ghost" onClick={() => setWithdrawing(true)}>
+                      Withdraw
+                    </Button>
+                  )}
+                </>
+              }
+            />
+            <DrawerBody>
+              <DrawerSection title="Requisition">
+                <DrawerFacts
+                  items={[
+                    { label: "Department", value: open.departmentName },
+                    { label: "Raised by", value: `${open.requesterName}, ${when(open.createdAt)}` },
+                    { label: "Needed by", value: open.neededBy ? formatDate(open.neededBy) : "—" },
+                    { label: "Estimate", value: `${currency} ${formatAmount(open.estimatedTotal)}` },
+                    { label: "Why", value: open.justification ?? "—" },
+                    ...(open.closedReason ? [{ label: open.status === "rejected" ? "Rejected because" : "Withdrawn because", value: open.closedReason }] : []),
+                  ]}
+                />
+              </DrawerSection>
+              <DrawerSection title={`Items (${open.items.length})`}>
+                <table className="w-full text-cell">
+                  <thead className="text-left text-xs text-text-3">
+                    <tr>
+                      <th className="pb-1 font-normal">Item</th>
+                      <th className="pb-1 text-right font-normal">Qty</th>
+                      <th className="pb-1 text-right font-normal">Each ({currency})</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {open.items.map((i) => (
+                      <tr key={i.id} className="border-t border-border align-top">
+                        <td className="py-1.5 pr-2">
+                          {i.description}
+                          {i.specs && <span className="block text-small text-text-3">{i.specs}</span>}
+                        </td>
+                        <td className="py-1.5 text-right tabular-nums">
+                          {i.quantity} {i.unit}
+                        </td>
+                        <td className="py-1.5 text-right tabular-nums">{i.estUnitCost ? formatAmount(i.estUnitCost) : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </DrawerSection>
+              <DrawerSection title="Approvals">
+                {current.length === 0 ? (
+                  <p className="text-small text-text-3">{open.status === "draft" ? "Not sent yet." : "No approval was needed."}</p>
+                ) : (
+                  <Steps steps={current} when={when} />
+                )}
+                {earlier.length > 0 && (
+                  <details className="text-small">
+                    <summary className="cursor-pointer text-text-2">Earlier rounds ({new Set(earlier.map((s) => s.round)).size})</summary>
+                    <div className="mt-2">
+                      <Steps steps={earlier} when={when} />
+                    </div>
+                  </details>
+                )}
+              </DrawerSection>
+            </DrawerBody>
+          </>
+        )}
+      </DetailDrawer>
+
+      {form && (
+        <RequisitionDialog
+          editing={form.editing}
+          currency={currency}
+          onClose={() => setForm(null)}
+          onDone={(message, id) => {
+            setForm(null);
+            setNotice({ error: null, success: message });
+            if (id) go({ open: id });
+          }}
+        />
+      )}
+
+      {open && deciding && (
+        <DecideDialog
+          decision={deciding}
+          code={open.code}
+          onClose={() => setDeciding(null)}
+          onDecide={(remarks) =>
+            start(async () => {
+              const r = await decideApproval(open.myApprovalId!, deciding, remarks);
+              setNotice(r);
+              if (!r.error) setDeciding(null);
+            })
+          }
+          pending={busy}
+        />
+      )}
+
+      {open && withdrawing && (
+        <DecideDialog
+          decision="withdraw"
+          code={open.code}
+          onClose={() => setWithdrawing(false)}
+          onDecide={(reason) =>
+            start(async () => {
+              const r = await withdrawRequisition(open.id, reason);
+              setNotice(r);
+              if (!r.error) setWithdrawing(false);
+            })
+          }
+          pending={busy}
+        />
+      )}
+    </>
+  );
+}
+
+function Steps({ steps, when }: { steps: ApprovalStep[]; when: (ts: string) => string }) {
+  return (
+    <ol className="flex flex-col gap-2.5">
+      {steps.map((s) => (
+        <li key={s.id} className="flex flex-col gap-0.5 border-l-2 border-border pl-3">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-[13.5px] font-medium">
+              {STAGE_LABEL[s.stage]} · {s.label}
+            </span>
+            <StatusChip tone={STEP_LOOK[s.status].tone} icon={STEP_LOOK[s.status].icon}>
+              {APPROVAL_STATUS_LABEL[s.status]}
+            </StatusChip>
+          </span>
+          {s.routeNote && <span className="text-small text-text-3">{s.routeNote}</span>}
+          {s.decidedAt && (
+            <span className="text-small text-text-2">
+              {s.decidedByName}, {when(s.decidedAt)}
+              {s.remarks ? `: “${s.remarks}”` : ""}
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const DECIDE_TEXT: Record<Decision | "withdraw", { title: string; label: string; button: string; required: boolean }> = {
+  approve: { title: "Approve", label: "Remarks", button: "Approve", required: false },
+  send_back: { title: "Send back", label: "What should change?", button: "Send back", required: true },
+  reject: { title: "Reject", label: "Why is it rejected?", button: "Reject", required: true },
+  withdraw: { title: "Withdraw", label: "Why? (optional)", button: "Withdraw", required: false },
+};
+
+function DecideDialog({
+  decision,
+  code,
+  onClose,
+  onDecide,
+  pending,
+}: {
+  decision: Decision | "withdraw";
+  code: string;
+  onClose: () => void;
+  onDecide: (remarks: string) => void;
+  pending: boolean;
+}) {
+  const t = DECIDE_TEXT[decision];
+  const [remarks, setRemarks] = useState("");
+  const [tried, setTried] = useState(false);
+  const missing = t.required && !remarks.trim();
+  return (
+    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
+      <DialogContent size="sm">
+        <DialogHeader>
+          <DialogTitle className="text-card">
+            {t.title} {code}
+          </DialogTitle>
+          <DialogDescription>
+            {decision === "send_back"
+              ? "It goes back to the requester to change and send again."
+              : decision === "reject"
+                ? "It closes. The requester is told your reason."
+                : decision === "withdraw"
+                  ? "It stops here; any approvals still open are cancelled."
+                  : "It moves to the next step."}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="decide-remarks" className="text-[13px] font-medium">
+            {t.label}
+          </label>
+          <textarea
+            id="decide-remarks"
+            rows={3}
+            maxLength={1000}
+            value={remarks}
+            onChange={(e) => setRemarks(e.target.value)}
+            aria-invalid={tried && missing ? true : undefined}
+            className={cn(inputClass, "h-auto min-h-20 py-2")}
+          />
+          {tried && missing && <p className="text-xs font-medium text-danger">Say why, so the requester knows what to change.</p>}
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant={decision === "reject" || decision === "withdraw" ? "destructive" : "default"}
+            loading={pending}
+            onClick={() => {
+              setTried(true);
+              if (!missing) onDecide(remarks);
+            }}
+          >
+            {t.button}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

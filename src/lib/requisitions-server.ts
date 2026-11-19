@@ -1,0 +1,177 @@
+import "server-only";
+
+import { loadPeopleNames } from "@/lib/people-names";
+import type { ApprovalStatus, RequisitionStatus, Stage } from "@/lib/procurement";
+import type { createClient } from "@/lib/supabase/server";
+
+// Requisitions as the desk and the phone show them. RLS decides which ones a
+// person sees; my_pending_approvals() says which steps they can decide now.
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+export type RequisitionRow = {
+  id: string;
+  code: string;
+  title: string;
+  status: RequisitionStatus;
+  urgent: boolean;
+  departmentName: string;
+  requesterId: string | null;
+  requesterName: string;
+  estimatedTotal: number;
+  itemCount: number;
+  neededBy: string | null;
+  createdAt: string;
+  submittedAt: string | null;
+  /** The step waiting for a decision, e.g. "Procurement Manager review". */
+  currentStep: string | null;
+  /** The pending step I can decide, if any. */
+  myApprovalId: string | null;
+};
+
+export type RequisitionItem = {
+  id: string;
+  lineNo: number;
+  description: string;
+  specs: string | null;
+  quantity: number;
+  unit: string;
+  estUnitCost: number;
+};
+
+export type ApprovalStep = {
+  id: string;
+  round: number;
+  stage: Stage;
+  position: number;
+  label: string;
+  status: ApprovalStatus;
+  routeNote: string | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  remarks: string | null;
+};
+
+export type RequisitionDetail = RequisitionRow & {
+  justification: string | null;
+  closedReason: string | null;
+  round: number;
+  items: RequisitionItem[];
+  /** Every step of every round, newest round first. */
+  steps: ApprovalStep[];
+};
+
+const COLUMNS =
+  "id, code, title, status, urgent, department_id, requester_id, estimated_total, needed_by, created_at, submitted_at, justification, closed_reason, round";
+
+async function mine(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
+  const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
+  if (error) throw new Error(`Could not load your approvals: ${error.message}`);
+  return new Map((data ?? []).filter((a) => a.entity_table === "requisitions").map((a) => [a.entity_id, a.approval_id]));
+}
+
+/** The requisitions this person can see (optionally only their own). */
+export async function loadRequisitions(supabase: Supabase, orgId: string, opts: { requesterId?: string } = {}): Promise<RequisitionRow[]> {
+  let q = supabase.from("requisitions").select(COLUMNS).eq("organization_id", orgId).order("created_at", { ascending: false }).limit(2000);
+  if (opts.requesterId) q = q.eq("requester_id", opts.requesterId);
+  const [reqs, depts, waiting] = await Promise.all([
+    q,
+    supabase.from("departments").select("id, name").eq("organization_id", orgId),
+    mine(supabase, orgId),
+  ]);
+  if (reqs.error ?? depts.error) throw new Error(`Could not load requisitions: ${(reqs.error ?? depts.error)!.message}`);
+  const rows = reqs.data ?? [];
+  const ids = rows.map((r) => r.id);
+  const [items, pending, names] = await Promise.all([
+    ids.length ? supabase.from("requisition_items").select("requisition_id").in("requisition_id", ids) : Promise.resolve({ data: [], error: null }),
+    ids.length
+      ? supabase.from("approvals").select("entity_id, label").eq("entity_table", "requisitions").eq("status", "pending").in("entity_id", ids)
+      : Promise.resolve({ data: [], error: null }),
+    loadPeopleNames(supabase, rows.map((r) => r.requester_id)),
+  ]);
+  const count = new Map<string, number>();
+  for (const i of items.data ?? []) count.set(i.requisition_id, (count.get(i.requisition_id) ?? 0) + 1);
+  const step = new Map((pending.data ?? []).map((p) => [p.entity_id, p.label]));
+  const dept = new Map((depts.data ?? []).map((d) => [d.id, d.name]));
+  return rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    title: r.title,
+    status: r.status,
+    urgent: r.urgent,
+    departmentName: dept.get(r.department_id) ?? "—",
+    requesterId: r.requester_id,
+    requesterName: (r.requester_id && names.get(r.requester_id)) || "Someone who has left",
+    estimatedTotal: Number(r.estimated_total),
+    itemCount: count.get(r.id) ?? 0,
+    neededBy: r.needed_by,
+    createdAt: r.created_at,
+    submittedAt: r.submitted_at,
+    currentStep: step.get(r.id) ?? null,
+    myApprovalId: waiting.get(r.id) ?? null,
+  }));
+}
+
+/** One requisition with its items and approval history, or null. */
+export async function loadRequisition(supabase: Supabase, orgId: string, id: string): Promise<RequisitionDetail | null> {
+  const { data: r, error } = await supabase.from("requisitions").select(COLUMNS).eq("organization_id", orgId).eq("id", id).maybeSingle();
+  if (error) throw new Error(`Could not load the requisition: ${error.message}`);
+  if (!r) return null;
+  const [items, steps, dept, waiting] = await Promise.all([
+    supabase.from("requisition_items").select("id, line_no, description, specs, quantity, unit, est_unit_cost").eq("requisition_id", id).order("line_no"),
+    supabase
+      .from("approvals")
+      .select("id, round, stage, position, label, status, route_note, decided_by, decided_at, remarks")
+      .eq("entity_table", "requisitions")
+      .eq("entity_id", id)
+      .order("round", { ascending: false })
+      .order("stage")
+      .order("position"),
+    supabase.from("departments").select("name").eq("id", r.department_id).maybeSingle(),
+    mine(supabase, orgId),
+  ]);
+  if (items.error ?? steps.error) throw new Error(`Could not load the requisition: ${(items.error ?? steps.error)!.message}`);
+  const names = await loadPeopleNames(supabase, [r.requester_id, ...(steps.data ?? []).map((s) => s.decided_by)]);
+  const list = steps.data ?? [];
+  return {
+    id: r.id,
+    code: r.code,
+    title: r.title,
+    status: r.status,
+    urgent: r.urgent,
+    departmentName: dept.data?.name ?? "—",
+    requesterId: r.requester_id,
+    requesterName: (r.requester_id && names.get(r.requester_id)) || "Someone who has left",
+    estimatedTotal: Number(r.estimated_total),
+    itemCount: (items.data ?? []).length,
+    neededBy: r.needed_by,
+    createdAt: r.created_at,
+    submittedAt: r.submitted_at,
+    currentStep: list.find((s) => s.status === "pending")?.label ?? null,
+    myApprovalId: waiting.get(r.id) ?? null,
+    justification: r.justification,
+    closedReason: r.closed_reason,
+    round: r.round,
+    items: (items.data ?? []).map((i) => ({
+      id: i.id,
+      lineNo: i.line_no,
+      description: i.description,
+      specs: i.specs,
+      quantity: Number(i.quantity),
+      unit: i.unit,
+      estUnitCost: Number(i.est_unit_cost),
+    })),
+    steps: list.map((s) => ({
+      id: s.id,
+      round: s.round,
+      stage: s.stage as Stage,
+      position: s.position,
+      label: s.label,
+      status: s.status as ApprovalStatus,
+      routeNote: s.route_note,
+      decidedByName: s.decided_by ? (names.get(s.decided_by) ?? "Someone who has left") : null,
+      decidedAt: s.decided_at,
+      remarks: s.remarks,
+    })),
+  };
+}

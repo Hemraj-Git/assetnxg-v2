@@ -6,8 +6,10 @@ import type { Series } from "@/components/charts/charts";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Panel } from "@/components/ui/panel";
 import { ASSET_STATUS_LABEL } from "@/lib/assets";
-import { requireAdmin } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { isAdmin, requireAdmin, requireMember } from "@/lib/auth";
 import { KIND_LABEL, coverDaysText } from "@/lib/contracts";
+import { PROCUREMENT_HOME, deskAccess } from "@/lib/procurement";
 import {
   PERIOD_LABEL,
   assetMix,
@@ -33,6 +35,9 @@ export const metadata: Metadata = { title: "Dashboard" };
 // period and campus filters, pass rate, "PM done on time"). Each figure
 // shows only when its module is on.
 export default async function DashboardPage({ searchParams }: PageProps<"/admin">) {
+  // Procurement roles use the desk for procurement only (owner, 19-11-2026).
+  const member = await requireMember();
+  if (!isAdmin(member.ctx.roles) && deskAccess(member.ctx.roles, member.ctx.modules).procurement) redirect(PROCUREMENT_HOME);
   const { ctx, supabase } = await requireAdmin();
   const query = await searchParams;
   const today = todayIso(ctx.timeZone);

@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { getBrand, getOrgContext, isAdmin, isConsoleRequest, type Brand } from "@/lib/auth";
+import { getBrand, getOrgContext, isConsoleRequest, type Brand } from "@/lib/auth";
 import { initials } from "@/lib/initials";
 import { loadBell } from "@/lib/notifications-server";
+import { canUseDesk, deskAccess } from "@/lib/procurement";
 import { roleSummary } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { formatTime } from "@/lib/dates";
@@ -83,7 +84,7 @@ export async function BrandMark() {
 export async function ModuleNav() {
   const ctx = await getOrgContext();
   if (ctx.status !== "ok") return <div className="flex-1" />;
-  return <SideNav modules={ctx.modules} />;
+  return <SideNav modules={ctx.modules} access={deskAccess(ctx.roles, ctx.modules)} />;
 }
 
 // ───────────── Signed-in person ─────────────
@@ -109,19 +110,21 @@ export async function SidebarMe() {
   );
 }
 
-/** Header right, before the account menu: search, Create, notifications.
- *  Admins only (everyone else sees the gate notice). */
+/** Header right, before the account menu: search, Create (Admins),
+ *  notifications. Only for people who use the desk. */
 export async function HeaderActions() {
   const ctx = await getOrgContext();
-  if (ctx.status !== "ok" || !isAdmin(ctx.roles)) return null;
+  if (ctx.status !== "ok") return null;
+  const access = deskAccess(ctx.roles, ctx.modules);
+  if (!canUseDesk(access)) return null;
 
   const supabase = await createClient({ orgId: ctx.brand.id });
   const bell = await loadBell(supabase, ctx.brand.id, ctx.user.id);
 
   return (
     <>
-      <CommandPalette modules={ctx.modules} />
-      <CreateMenu modules={ctx.modules} />
+      <CommandPalette modules={ctx.modules} access={access} />
+      {access.admin && <CreateMenu modules={ctx.modules} />}
       <NotificationBell
         userId={ctx.user.id}
         orgId={ctx.brand.id}
@@ -195,7 +198,9 @@ export async function AdminGate({ children }: { children: ReactNode }) {
       );
     case "ok":
       // Non-Admins never use desk pages (01): their work is in the field app.
-      if (!isAdmin(ctx.roles)) redirect("/mobile");
+      // Procurement roles are the exception (owner, 19-11-2026): they get
+      // the procurement pages, and each page checks its own audience.
+      if (!canUseDesk(deskAccess(ctx.roles, ctx.modules))) redirect("/mobile");
       return (
         <>
           <MyCheckIn orgId={ctx.brand.id} userId={ctx.user.id} timeZone={ctx.timeZone} />

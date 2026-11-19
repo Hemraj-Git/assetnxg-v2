@@ -7,13 +7,16 @@ import {
   Bell,
   CheckCheck,
   CircleCheck,
+  CircleX,
   ClipboardCheck,
   Clock,
   Inbox,
   LogOut,
   OctagonAlert,
   ShieldAlert,
+  Stamp,
   Truck,
+  Undo2,
   Wrench,
   X,
   type LucideIcon,
@@ -65,6 +68,10 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   due_today: { icon: Clock, tone: "text-warning" },
   request_raised: { icon: Inbox, tone: "text-primary" },
   contract_expiring: { icon: ShieldAlert, tone: "text-warning" },
+  approval_requested: { icon: Stamp, tone: "text-primary-ink" },
+  approval_returned: { icon: Undo2, tone: "text-warning" },
+  approval_rejected: { icon: CircleX, tone: "text-danger" },
+  requisition_approved: { icon: CircleCheck, tone: "text-success" },
 };
 
 const FILTERS: { value: NotificationFilter; label: string }[] = [
