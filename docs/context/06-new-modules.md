@@ -63,6 +63,21 @@
 - **Procurement roles use the desk**, which shows them only the procurement pages: Procurement Manager, Procurement Executive, Accounts, Director, Dean, Quality Manager, Store In-charge and Building Security Supervisor. Everything else on the desk stays Admin-only. This is an exception to 01 "non-Admins never reach desktop pages".
 - **HODs and other staff raise and track requisitions, and approve them, on the phone app** (`/mobile`).
 
+### Decision (owner, 19-11-2026): scope, the flow only
+
+"We only want to systemise the procurement flow." This replaces the wider table above where they differ.
+
+- **In:** the flow itself: requisition (5.1), the approval chain (5.5), quotations with comparison and the chosen one (5.4), the spend approval, the purchase order and the vendor's acknowledgement (5.7), the goods receipt (5.8), and the invoice with the three-way match and payment (5.10). Also in:
+  - the **urgent route** (5.6): Dean or Director, one quotation allowed, the FL10 reasons;
+  - **the receipt adds to stock**, and equipment can be registered as an asset with its warranty (5.8, 5.9);
+  - **material requests** with the store issuing them, a requisition when out of stock, and the monthly stock count (5.11, 5.9).
+- **Out:**
+  - vendor registration and "approved-until" (5.2): any vendor in the Vendors list can quote;
+  - receipt feedback and the yearly vendor evaluation (5.3, FL2–FL4);
+  - the quality-review flag;
+  - KPIs (§8), the monthly urgent review and CASE-log alerts (5.6.3);
+  - automatic non-conformity flags (§9.2) and retention periods (§7).
+
 ### Roles
 
 Roles are per membership and combinable.
