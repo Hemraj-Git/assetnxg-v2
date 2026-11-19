@@ -58,6 +58,11 @@
 - **Requester heads their own department, or the department has no head:** the approval goes **up** to the parent department's head. At the top, it goes to the Director / Principal.
 - **New roles:** Dean and Quality Manager.
 
+### Decision (owner, 19-11-2026): where procurement people work
+
+- **Procurement roles use the desk**, which shows them only the procurement pages: Procurement Manager, Procurement Executive, Accounts, Director, Dean, Quality Manager, Store In-charge and Building Security Supervisor. Everything else on the desk stays Admin-only. This is an exception to 01 "non-Admins never reach desktop pages".
+- **HODs and other staff raise and track requisitions, and approve them, on the phone app** (`/mobile`).
+
 ### Roles
 
 Roles are per membership and combinable.
