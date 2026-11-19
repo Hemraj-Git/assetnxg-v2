@@ -194,13 +194,8 @@ export async function AdminGate({ children }: { children: ReactNode }) {
         </GateNotice>
       );
     case "ok":
-      if (!isAdmin(ctx.roles)) {
-        return (
-          <GateNotice title="This area is for Admins">
-            Your work is in the field app, which arrives in a later phase.
-          </GateNotice>
-        );
-      }
+      // Non-Admins never use desk pages (01): their work is in the field app.
+      if (!isAdmin(ctx.roles)) redirect("/mobile");
       return (
         <>
           <MyCheckIn orgId={ctx.brand.id} userId={ctx.user.id} timeZone={ctx.timeZone} />

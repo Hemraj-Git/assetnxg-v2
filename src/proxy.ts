@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isConsoleHost } from "@/lib/org-slug";
 import { updateSession } from "@/lib/supabase/proxy";
 
-const PROTECTED_PREFIXES = ["/admin", "/console", "/print", "/set-password"];
+const PROTECTED_PREFIXES = ["/admin", "/console", "/print", "/set-password", "/mobile"];
 const SIGN_IN = "/sign-in";
 
 export async function proxy(request: NextRequest) {

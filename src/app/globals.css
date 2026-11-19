@@ -71,6 +71,11 @@
   --shadow-1: 0 1px 2px rgba(15,23,42,.06), 0 2px 8px rgba(15,23,42,.06);
   --shadow-2: 0 4px 12px rgba(15,23,42,.08), 0 12px 32px rgba(15,23,42,.10);
   --shadow-3: 0 8px 24px rgba(15,23,42,.12), 0 24px 64px rgba(15,23,42,.18);
+  /* field app (phone): bottom bar, toast, sheet, the Scan button */
+  --shadow-field-bar: 0 -2px 12px rgba(15,23,42,.08);
+  --shadow-field-toast: 0 8px 24px rgba(15,23,42,.30);
+  --shadow-field-sheet: 0 -12px 32px rgba(15,23,42,.18);
+  --shadow-field-scan: 0 4px 12px rgba(29,78,216,.35);
 
   /* type: IBM Plex Sans; Plex Mono for record IDs only */
   --font-sans: var(--font-plex-sans), "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
