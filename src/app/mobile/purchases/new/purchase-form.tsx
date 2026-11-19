@@ -2,13 +2,24 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Plus, Send, Trash2 } from "lucide-react";
-import { Button, Card, ScreenHeader, StickyActionBar, TextAreaField, TextButton, TextField, Toast } from "@/components/field";
+import { Plus, Send, Trash2, Zap } from "lucide-react";
+import { Button, Card, ScreenHeader, SelectField, SettingRow, StickyActionBar, TextAreaField, TextButton, TextField, Toast, Toggle } from "@/components/field";
 import { formatAmount } from "@/lib/money";
-import { itemProblem, itemsTotal, type ItemDraft } from "@/lib/procurement";
+import { URGENT_BASIS_LABEL, itemProblem, itemsTotal, type ItemDraft, type UrgentBasis } from "@/lib/procurement";
 import { saveRequisition } from "@/lib/requisition-actions";
 
-type Editing = { id: string; code: string; returned: boolean; title: string; justification: string; neededBy: string; items: ItemDraft[] };
+type Editing = {
+  id: string;
+  code: string;
+  returned: boolean;
+  title: string;
+  justification: string;
+  neededBy: string;
+  items: ItemDraft[];
+  urgent: boolean;
+  urgentBasis: UrgentBasis | "";
+  urgentImpact: string;
+};
 
 const blank = (): ItemDraft => ({ description: "", specs: "", quantity: "1", unit: "nos", estUnitCost: "" });
 
@@ -18,6 +29,9 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
   const [why, setWhy] = useState(editing?.justification ?? "");
   const [neededBy, setNeededBy] = useState(editing?.neededBy ?? "");
   const [items, setItems] = useState<ItemDraft[]>(editing?.items.length ? editing.items : [blank()]);
+  const [urgent, setUrgent] = useState(editing?.urgent ?? false);
+  const [basis, setBasis] = useState<UrgentBasis | "">(editing?.urgentBasis ?? "");
+  const [impact, setImpact] = useState(editing?.urgentImpact ?? "");
   const [tried, setTried] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -26,7 +40,7 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
   const save = (send: boolean) => {
     setTried(true);
     start(async () => {
-      const r = await saveRequisition({ id: editing?.id ?? null, title, justification: why, neededBy, items, send });
+      const r = await saveRequisition({ id: editing?.id ?? null, title, justification: why, neededBy, items, urgent, urgentBasis: basis, urgentImpact: impact, send });
       if (r.error) setToast(r.error);
       else if (r.id) router.replace(`/mobile/purchases/${r.id}?done=${encodeURIComponent(r.success ?? "")}`);
     });
@@ -44,6 +58,34 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
         <TextField label="What is it for?" required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Two multimeters for the lab" error={tried && !title.trim() ? "Give it a short title." : undefined} />
         <TextAreaField label="Why is it needed?" rows={3} maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} hint="Optional. Helps the approvers decide." />
         <TextField label="Needed by" inputMode="numeric" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} placeholder="DD-MM-YYYY" hint="Optional." />
+
+        <Card className="gap-3">
+          <SettingRow icon={Zap} title="Urgent" description="Goes straight to the Dean or Director; one quotation is enough.">
+            <Toggle label="Urgent" checked={urgent} onChange={setUrgent} />
+          </SettingRow>
+          {urgent ? (
+            <>
+              <SelectField
+                label="Why is it urgent?"
+                required
+                placeholder="Choose"
+                value={basis}
+                onChange={(e) => setBasis(e.target.value as UrgentBasis | "")}
+                options={(Object.keys(URGENT_BASIS_LABEL) as UrgentBasis[]).map((b) => ({ value: b, label: URGENT_BASIS_LABEL[b] }))}
+                error={tried && !basis ? "Choose why it is urgent." : undefined}
+              />
+              <TextAreaField
+                label="What happens if it isn't bought now?"
+                required
+                rows={2}
+                maxLength={1000}
+                value={impact}
+                onChange={(e) => setImpact(e.target.value)}
+                error={tried && !impact.trim() ? "Say what happens if it waits." : undefined}
+              />
+            </>
+          ) : null}
+        </Card>
 
         <div className="flex flex-col gap-3">
           <span className="text-[15px] font-semibold">Items</span>

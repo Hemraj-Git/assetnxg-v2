@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FormMessage, TextField, inputClass } from "@/components/ui/field";
 import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { itemProblem, itemsTotal, type ItemDraft } from "@/lib/procurement";
+import { URGENT_BASIS_LABEL, itemProblem, itemsTotal, type ItemDraft, type UrgentBasis } from "@/lib/procurement";
 import { saveRequisition } from "@/lib/requisition-actions";
 import type { RequisitionDetail } from "@/lib/requisitions-server";
 import { cn } from "cn";
@@ -41,6 +41,9 @@ export function RequisitionDialog({
         }))
       : [blank()],
   );
+  const [urgent, setUrgent] = useState(editing?.urgent ?? false);
+  const [basis, setBasis] = useState<UrgentBasis | "">(editing?.urgentBasis ?? "");
+  const [impact, setImpact] = useState(editing?.urgentImpact ?? "");
   const [error, setError] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [pending, start] = useTransition();
@@ -51,7 +54,7 @@ export function RequisitionDialog({
   const save = (send: boolean) => {
     setTried(true);
     start(async () => {
-      const r = await saveRequisition({ id: editing?.id ?? null, title, justification, neededBy, items, send });
+      const r = await saveRequisition({ id: editing?.id ?? null, title, justification, neededBy, items, urgent, urgentBasis: basis, urgentImpact: impact, send });
       if (r.error) setError(r.error);
       else onDone(r.success ?? "Saved.", r.id);
     });
@@ -78,6 +81,36 @@ export function RequisitionDialog({
             <textarea id="req-why" rows={2} maxLength={2000} value={justification} onChange={(e) => setJustification(e.target.value)} className={cn(inputClass, "h-auto min-h-16 py-2")} />
           </div>
           <TextField label="Needed by" name="req-needed" optional value={neededBy} onChange={(e) => setNeededBy(e.target.value)} placeholder="DD-MM-YYYY" className="sm:max-w-48" />
+
+          <fieldset className="flex flex-col gap-2 rounded-sm border border-border p-3">
+            <label className="flex items-start gap-2 text-[13.5px]">
+              <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} className="mt-0.5 accent-(--color-primary)" />
+              <span>
+                <span className="font-medium">Urgent</span>
+                <span className="block text-xs text-text-3">Goes straight to the Dean or Director; one quotation is enough.</span>
+              </span>
+            </label>
+            {urgent && (
+              <div className="flex flex-col gap-3 pl-6">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[13px] font-medium">Why is it urgent?</span>
+                  {(Object.keys(URGENT_BASIS_LABEL) as UrgentBasis[]).map((b) => (
+                    <label key={b} className="flex items-center gap-2 text-[13.5px]">
+                      <input type="radio" name="req-basis" checked={basis === b} onChange={() => setBasis(b)} className="accent-(--color-primary)" />
+                      {URGENT_BASIS_LABEL[b]}
+                    </label>
+                  ))}
+                  {tried && !basis && <p className="text-xs font-medium text-danger">Choose why it is urgent.</p>}
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="req-impact" className="text-[13px] font-medium">
+                    What happens if it isn&apos;t bought now?
+                  </label>
+                  <textarea id="req-impact" rows={2} maxLength={1000} value={impact} onChange={(e) => setImpact(e.target.value)} aria-invalid={tried && !impact.trim() ? true : undefined} className={cn(inputClass, "h-auto min-h-14 py-2")} />
+                </div>
+              </div>
+            )}
+          </fieldset>
 
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-[13px] font-medium">Items</legend>

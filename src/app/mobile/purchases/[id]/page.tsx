@@ -5,7 +5,7 @@ import { ButtonLink, Card, CardTitle, EmptyState, IdText, ScreenHeader, Timeline
 import { formatDate, formatTime } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol, formatAmount } from "@/lib/money";
-import { REQUISITION_STATUS_LABEL, STAGE_LABEL, isEditable, isWithdrawable } from "@/lib/procurement";
+import { REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, isEditable, isWithdrawable } from "@/lib/procurement";
 import { loadRequisition } from "@/lib/requisitions-server";
 import { requireField } from "../../field-context";
 import { FieldSkeleton } from "../../field-skeleton";
@@ -55,6 +55,8 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
         ? `${s.status === "approved" ? "Approved" : s.status === "sent_back" ? "Sent back" : "Rejected"} by ${s.decidedByName}, ${when(s.decidedAt)}${s.remarks ? `: “${s.remarks}”` : ""}`
         : (s.routeNote ?? undefined),
     }));
+  const live = r.quotations.filter((q) => q.status === "received");
+  const chosen = live.find((q) => q.id === r.chosenQuotationId) ?? null;
   const done = typeof query.done === "string" ? query.done.slice(0, 200) : null;
   const mine = r.requesterId === ctx.user.id;
 
@@ -102,6 +104,31 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
             ))}
           </ul>
         </Card>
+
+        {r.urgent ? (
+          <Card className="border-danger-tint bg-danger-tint">
+            <p className="m-0 text-[15px] font-semibold text-danger-ink">Urgent{r.urgentBasis ? ` · ${URGENT_BASIS_LABEL[r.urgentBasis]}` : ""}</p>
+            {r.urgentImpact ? <p className="m-0 text-[15px] text-danger-ink">{r.urgentImpact}</p> : null}
+          </Card>
+        ) : null}
+
+        {chosen || live.length ? (
+          <Card>
+            <CardTitle>Quotations</CardTitle>
+            {chosen ? (
+              <>
+                <p className="m-0 text-base">
+                  <span className="font-semibold">{chosen.vendorName}</span> chosen · {currency} {formatAmount(chosen.total)}
+                </p>
+                {r.chosenReason ? <p className="m-0 text-[15px] text-text-2">{r.chosenReason}</p> : null}
+              </>
+            ) : (
+              <p className="m-0 text-[15px] text-text-2">
+                {live.length} received so far; procurement is choosing one.
+              </p>
+            )}
+          </Card>
+        ) : null}
 
         <Card>
           <CardTitle>Approvals</CardTitle>

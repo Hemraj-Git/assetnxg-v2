@@ -1,7 +1,7 @@
 import "server-only";
 
 import { loadPeopleNames } from "@/lib/people-names";
-import type { ApprovalStatus, RequisitionStatus, Stage } from "@/lib/procurement";
+import type { ApprovalStatus, RequisitionStatus, Stage, UrgentBasis } from "@/lib/procurement";
 import type { createClient } from "@/lib/supabase/server";
 
 // Requisitions as the desk and the phone show them. RLS decides which ones a
@@ -52,17 +52,48 @@ export type ApprovalStep = {
   remarks: string | null;
 };
 
+export type QuotationLine = { requisitionItemId: string; unitPrice: number; taxPercent: number; lineTotal: number };
+
+export type Quotation = {
+  id: string;
+  code: string;
+  vendorId: string;
+  vendorName: string;
+  vendorRef: string | null;
+  quotedOn: string | null;
+  validUntil: string | null;
+  deliveryDays: number | null;
+  terms: string | null;
+  matchesSpec: boolean;
+  notes: string | null;
+  subtotal: number;
+  tax: number;
+  total: number;
+  status: "received" | "withdrawn";
+  withdrawnReason: string | null;
+  lines: QuotationLine[];
+};
+
 export type RequisitionDetail = RequisitionRow & {
   justification: string | null;
   closedReason: string | null;
   round: number;
+  urgentBasis: UrgentBasis | null;
+  urgentImpact: string | null;
+  chosenQuotationId: string | null;
+  chosenReason: string | null;
+  chosenAt: string | null;
   items: RequisitionItem[];
   /** Every step of every round, newest round first. */
   steps: ApprovalStep[];
+  /** Received first, then withdrawn; each in number order. */
+  quotations: Quotation[];
+  /** Quotations needed before one is chosen (urgent: 1). */
+  minQuotes: number;
 };
 
 const COLUMNS =
-  "id, code, title, status, urgent, department_id, requester_id, estimated_total, needed_by, created_at, submitted_at, justification, closed_reason, round";
+  "id, code, title, status, urgent, department_id, requester_id, estimated_total, needed_by, created_at, submitted_at, justification, closed_reason, round, urgent_basis, urgent_impact, chosen_quotation_id, chosen_reason, chosen_at";
 
 async function mine(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
   const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
@@ -117,7 +148,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
   const { data: r, error } = await supabase.from("requisitions").select(COLUMNS).eq("organization_id", orgId).eq("id", id).maybeSingle();
   if (error) throw new Error(`Could not load the requisition: ${error.message}`);
   if (!r) return null;
-  const [items, steps, dept, waiting] = await Promise.all([
+  const [items, steps, dept, waiting, quotes, settings] = await Promise.all([
     supabase.from("requisition_items").select("id, line_no, description, specs, quantity, unit, est_unit_cost").eq("requisition_id", id).order("line_no"),
     supabase
       .from("approvals")
@@ -129,8 +160,17 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       .order("position"),
     supabase.from("departments").select("name").eq("id", r.department_id).maybeSingle(),
     mine(supabase, orgId),
+    supabase
+      .from("quotations")
+      .select("id, code, vendor_id, vendor_ref, quoted_on, valid_until, delivery_days, terms, matches_spec, notes, subtotal, tax, total, status, withdrawn_reason, quotation_items(requisition_item_id, unit_price, tax_percent, line_total)")
+      .eq("requisition_id", id)
+      .order("code"),
+    supabase.from("procurement_settings").select("min_quotes").eq("organization_id", orgId).maybeSingle(),
   ]);
-  if (items.error ?? steps.error) throw new Error(`Could not load the requisition: ${(items.error ?? steps.error)!.message}`);
+  if (items.error ?? steps.error ?? quotes.error) throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error)!.message}`);
+  const vendorIds = [...new Set((quotes.data ?? []).map((q) => q.vendor_id))];
+  const vendors = vendorIds.length ? await supabase.from("vendors").select("id, name").in("id", vendorIds) : { data: [] as { id: string; name: string }[] };
+  const vendorName = new Map((vendors.data ?? []).map((v) => [v.id, v.name]));
   const names = await loadPeopleNames(supabase, [r.requester_id, ...(steps.data ?? []).map((s) => s.decided_by)]);
   const list = steps.data ?? [];
   return {
@@ -152,6 +192,38 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     justification: r.justification,
     closedReason: r.closed_reason,
     round: r.round,
+    urgentBasis: (r.urgent_basis as UrgentBasis | null) ?? null,
+    urgentImpact: r.urgent_impact,
+    chosenQuotationId: r.chosen_quotation_id,
+    chosenReason: r.chosen_reason,
+    chosenAt: r.chosen_at,
+    minQuotes: r.urgent ? 1 : (settings.data?.min_quotes ?? 2),
+    quotations: (quotes.data ?? [])
+      .map((q) => ({
+        id: q.id,
+        code: q.code,
+        vendorId: q.vendor_id,
+        vendorName: vendorName.get(q.vendor_id) ?? "A vendor",
+        vendorRef: q.vendor_ref,
+        quotedOn: q.quoted_on,
+        validUntil: q.valid_until,
+        deliveryDays: q.delivery_days,
+        terms: q.terms,
+        matchesSpec: q.matches_spec,
+        notes: q.notes,
+        subtotal: Number(q.subtotal),
+        tax: Number(q.tax),
+        total: Number(q.total),
+        status: q.status as Quotation["status"],
+        withdrawnReason: q.withdrawn_reason,
+        lines: (q.quotation_items ?? []).map((l) => ({
+          requisitionItemId: l.requisition_item_id,
+          unitPrice: Number(l.unit_price),
+          taxPercent: Number(l.tax_percent),
+          lineTotal: Number(l.line_total),
+        })),
+      }))
+      .sort((a, b) => (a.status === b.status ? a.code.localeCompare(b.code) : a.status === "received" ? -1 : 1)),
     items: (items.data ?? []).map((i) => ({
       id: i.id,
       lineNo: i.line_no,

@@ -1549,6 +1549,138 @@ export type Database = {
           },
         ]
       }
+      quotation_items: {
+        Row: {
+          id: string
+          line_total: number
+          organization_id: string
+          quantity: number
+          quotation_id: string
+          requisition_item_id: string
+          tax_percent: number
+          unit_price: number
+        }
+        Insert: {
+          id?: string
+          line_total?: number
+          organization_id: string
+          quantity: number
+          quotation_id: string
+          requisition_item_id: string
+          tax_percent?: number
+          unit_price: number
+        }
+        Update: {
+          id?: string
+          line_total?: number
+          organization_id?: string
+          quantity?: number
+          quotation_id?: string
+          requisition_item_id?: string
+          tax_percent?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotation_items_quotation_id_fkey"
+            columns: ["quotation_id"]
+            isOneToOne: false
+            referencedRelation: "quotations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotation_items_requisition_item_id_fkey"
+            columns: ["requisition_item_id"]
+            isOneToOne: false
+            referencedRelation: "requisition_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quotations: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          delivery_days: number | null
+          id: string
+          matches_spec: boolean
+          notes: string | null
+          organization_id: string
+          quoted_on: string | null
+          requisition_id: string
+          status: string
+          subtotal: number
+          tax: number
+          terms: string | null
+          total: number
+          updated_at: string
+          valid_until: string | null
+          vendor_id: string
+          vendor_ref: string | null
+          withdrawn_reason: string | null
+        }
+        Insert: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          delivery_days?: number | null
+          id?: string
+          matches_spec?: boolean
+          notes?: string | null
+          organization_id: string
+          quoted_on?: string | null
+          requisition_id: string
+          status?: string
+          subtotal?: number
+          tax?: number
+          terms?: string | null
+          total?: number
+          updated_at?: string
+          valid_until?: string | null
+          vendor_id: string
+          vendor_ref?: string | null
+          withdrawn_reason?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          delivery_days?: number | null
+          id?: string
+          matches_spec?: boolean
+          notes?: string | null
+          organization_id?: string
+          quoted_on?: string | null
+          requisition_id?: string
+          status?: string
+          subtotal?: number
+          tax?: number
+          terms?: string | null
+          total?: number
+          updated_at?: string
+          valid_until?: string | null
+          vendor_id?: string
+          vendor_ref?: string | null
+          withdrawn_reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotations_requisition_id_fkey"
+            columns: ["requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotations_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       requisition_items: {
         Row: {
           created_at: string
@@ -1621,6 +1753,12 @@ export type Database = {
           title: string
           updated_at: string
           urgent: boolean
+          chosen_at: string | null
+          chosen_by: string | null
+          chosen_quotation_id: string | null
+          chosen_reason: string | null
+          urgent_basis: string | null
+          urgent_impact: string | null
         }
         Insert: {
           closed_at?: string | null
@@ -1643,6 +1781,12 @@ export type Database = {
           title: string
           updated_at?: string
           urgent?: boolean
+          chosen_at?: string | null
+          chosen_by?: string | null
+          chosen_quotation_id?: string | null
+          chosen_reason?: string | null
+          urgent_basis?: string | null
+          urgent_impact?: string | null
         }
         Update: {
           closed_at?: string | null
@@ -1665,6 +1809,12 @@ export type Database = {
           title?: string
           updated_at?: string
           urgent?: boolean
+          chosen_at?: string | null
+          chosen_by?: string | null
+          chosen_quotation_id?: string | null
+          chosen_reason?: string | null
+          urgent_basis?: string | null
+          urgent_impact?: string | null
         }
         Relationships: [
           {
@@ -2659,6 +2809,10 @@ export type Database = {
         Args: { p_approval: string; p_decision: string; p_org: string; p_remarks: string | null }
         Returns: Database['public']['Enums']['requisition_status']
       }
+      choose_quotation: {
+        Args: { p_org: string; p_quote: string; p_reason: string }
+        Returns: Database['public']['Enums']['requisition_status']
+      }
       dismiss_request: {
         Args: { p_org: string; p_reason: string; p_request: string }
         Returns: undefined
@@ -2857,13 +3011,25 @@ export type Database = {
         Args: { p_id: string | null; p_items: Json; p_justification: string | null; p_needed_by: string | null; p_org: string; p_title: string }
         Returns: string
       }
+      withdraw_quotation: {
+        Args: { p_id: string; p_org: string; p_reason: string | null }
+        Returns: undefined
+      }
       submit_requisition: {
         Args: { p_id: string; p_org: string }
         Returns: Database['public']['Enums']['requisition_status']
       }
+      save_quotation: {
+        Args: { p_delivery_days: number | null; p_id: string | null; p_lines: Json; p_matches_spec: boolean; p_notes: string | null; p_org: string; p_quoted_on: string | null; p_requisition: string; p_terms: string | null; p_valid_until: string | null; p_vendor: string; p_vendor_ref: string | null }
+        Returns: string
+      }
       set_contract_reminder_days: {
         Args: { p_days: number[]; p_org: string }
         Returns: number[]
+      }
+      set_requisition_urgency: {
+        Args: { p_basis: string | null; p_id: string; p_impact: string | null; p_org: string; p_urgent: boolean }
+        Returns: undefined
       }
       set_sla_hours: {
         Args: {

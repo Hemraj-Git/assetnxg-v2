@@ -72,6 +72,9 @@ async function NewPurchase({ searchParams }: Pick<PageProps<"/mobile/purchases/n
                 unit: i.unit,
                 estUnitCost: i.estUnitCost ? String(i.estUnitCost) : "",
               })),
+              urgent: usable.urgent,
+              urgentBasis: usable.urgentBasis ?? "",
+              urgentImpact: usable.urgentImpact ?? "",
             }
           : null
       }

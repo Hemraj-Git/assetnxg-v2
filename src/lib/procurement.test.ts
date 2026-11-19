@@ -5,10 +5,14 @@ import {
   bandText,
   canUseDesk,
   chainFor,
+  cheapestMatching,
   deskAccess,
+  hoursSince,
   itemProblem,
   itemsTotal,
   parseAmount,
+  quoteLineProblem,
+  quoteTotals,
   type StepLike,
 } from "./procurement";
 
@@ -105,5 +109,28 @@ describe("requisition items", () => {
 
   it("adds up the estimate (blank costs count as 0)", () => {
     expect(itemsTotal([item("2", "4,500"), item("1.5", "100.10"), item("3", "")])).toBe(9150.15);
+  });
+});
+
+describe("quotations", () => {
+  it("checks a line", () => {
+    expect(quoteLineProblem({ requisitionItemId: "x", unitPrice: "1,250.50", taxPercent: "18%" })).toBeNull();
+    expect(quoteLineProblem({ requisitionItemId: "x", unitPrice: "", taxPercent: "" })).toBe("Enter the price per unit.");
+    expect(quoteLineProblem({ requisitionItemId: "x", unitPrice: "abc", taxPercent: "" })).toBe("Enter the price as a number, for example 1,250.50.");
+    expect(quoteLineProblem({ requisitionItemId: "x", unitPrice: "10", taxPercent: "120" })).toBe("Tax is a percentage from 0 to 100.");
+  });
+
+  it("adds up like the database (2 × 1,000 at 18% + 500 = 2,860)", () => {
+    expect(quoteTotals([{ quantity: 2, unitPrice: 1000, taxPercent: 18 }, { quantity: 1, unitPrice: 500, taxPercent: 0 }])).toEqual({ subtotal: 2500, tax: 360, total: 2860 });
+  });
+
+  it("finds the cheapest quotation that matches the specification", () => {
+    const q = (id: string, total: number, matchesSpec = true, status = "received") => ({ id, total, matchesSpec, status });
+    expect(cheapestMatching([q("a", 3000), q("b", 2000, false), q("c", 2500), q("d", 1000, true, "withdrawn")])).toBe("c");
+    expect(cheapestMatching([q("b", 2000, false)])).toBeNull();
+  });
+
+  it("counts hours for the urgent 48-hour aim", () => {
+    expect(hoursSince("2026-11-19T00:00:00Z", new Date("2026-11-20T01:30:00Z"))).toBe(25);
   });
 });

@@ -5,7 +5,7 @@ import { requireModule } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
-import { itemProblem, parseAmount, type ItemDraft } from "@/lib/procurement";
+import { itemProblem, parseAmount, type ItemDraft, type UrgentBasis } from "@/lib/procurement";
 
 // Requisitions and their approvals, from the desk and the phone. The
 // database checks who may do what (only the requester edits, sends or
@@ -22,6 +22,10 @@ export type RequisitionInput = {
   /** DD-MM-YYYY, or blank. */
   neededBy: string;
   items: ItemDraft[];
+  /** Urgent (FL10): why, and what happens if it isn't bought now. */
+  urgent: boolean;
+  urgentBasis: UrgentBasis | "";
+  urgentImpact: string;
   /** Send it for approval straight after saving. */
   send: boolean;
 };
@@ -47,6 +51,12 @@ export async function saveRequisition(input: RequisitionInput): Promise<Requisit
     const problem = itemProblem(item);
     if (problem) return fail(`Item ${i + 1}: ${problem}`);
   }
+  const urgent = Boolean(input.urgent);
+  const basis = input.urgentBasis === "critical_item" || input.urgentBasis === "dean_or_director" ? input.urgentBasis : null;
+  const impact = String(input.urgentImpact ?? "").trim();
+  if (urgent && !basis) return fail("Say why it is urgent: a critical item, or asked for by the Dean or Director.");
+  if (urgent && !impact) return fail("Say what happens if it isn't bought now.");
+  if (impact.length > 1000) return fail("Keep the impact under 1,000 characters.");
 
   const { data: id, error } = await supabase.rpc("save_requisition", {
     p_org: ctx.brand.id,
@@ -66,6 +76,14 @@ export async function saveRequisition(input: RequisitionInput): Promise<Requisit
     }),
   });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
+  const flag = await supabase.rpc("set_requisition_urgency", {
+    p_org: ctx.brand.id,
+    p_id: id,
+    p_urgent: urgent,
+    p_basis: urgent ? basis : null,
+    p_impact: urgent ? impact : null,
+  });
+  if (flag.error) return { error: `Saved, but: ${plainDbError(flag.error, TRY_AGAIN)}`, success: null, id };
   if (input.send) {
     const sent = await supabase.rpc("submit_requisition", { p_org: ctx.brand.id, p_id: id });
     if (sent.error) return { error: `Saved, but not sent: ${plainDbError(sent.error, TRY_AGAIN)}`, success: null, id };

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, Circle, CircleCheck, CircleSlash, CircleX, Hourglass, Pencil, Plus, Send, ShoppingCart, Undo2, X, type LucideIcon } from "lucide-react";
+import { Check, Circle, CircleCheck, CircleSlash, CircleX, Hourglass, Pencil, Plus, Send, ShoppingCart, Undo2, X, Zap, type LucideIcon } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,13 @@ import { FormMessage, inputClass } from "@/components/ui/field";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { APPROVAL_STATUS_LABEL, STAGE_LABEL, isEditable, isWithdrawable, type ApprovalStatus } from "@/lib/procurement";
+import { APPROVAL_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, hoursSince, isEditable, isWithdrawable, type ApprovalStatus } from "@/lib/procurement";
 import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
 import type { ApprovalStep, RequisitionDetail, RequisitionRow } from "@/lib/requisitions-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
 import { RequisitionChip } from "../requisition-chip";
+import { QuotationsSection } from "./quotations-section";
 import { RequisitionDialog } from "./requisition-dialog";
 import { REQUISITIONS_TABLE, REQUISITION_VIEWS, type RequisitionView } from "./requisitions-table";
 
@@ -43,6 +44,9 @@ export function RequisitionsView({
   me,
   currency,
   timeZone,
+  vendors,
+  handlesQuotations,
+  now,
 }: {
   rows: RequisitionRow[];
   total: number;
@@ -53,6 +57,11 @@ export function RequisitionsView({
   me: string;
   currency: string;
   timeZone: string;
+  vendors: { id: string; name: string }[];
+  /** The Procurement Executive or Manager: records and chooses quotations. */
+  handlesQuotations: boolean;
+  /** When the page was made (ISO), for the urgent clock. */
+  now: string;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
@@ -181,7 +190,16 @@ export function RequisitionsView({
             <DrawerHeader
               id={open.code}
               title={open.title}
-              chips={<RequisitionChip status={open.status} />}
+              chips={
+                <>
+                  <RequisitionChip status={open.status} />
+                  {open.urgent && (
+                    <StatusChip tone="danger" icon={Zap}>
+                      Urgent
+                    </StatusChip>
+                  )}
+                </>
+              }
               actions={
                 <>
                   {open.myApprovalId && (
@@ -224,6 +242,15 @@ export function RequisitionsView({
                     { label: "Needed by", value: open.neededBy ? formatDate(open.neededBy) : "—" },
                     { label: "Estimate", value: `${currency} ${formatAmount(open.estimatedTotal)}` },
                     { label: "Why", value: open.justification ?? "—" },
+                    ...(open.urgent
+                      ? [
+                          {
+                            label: "Urgent because",
+                            value: [open.urgentBasis ? URGENT_BASIS_LABEL[open.urgentBasis] : null, open.urgentImpact].filter(Boolean).join(": "),
+                          },
+                          ...(open.submittedAt ? [{ label: "Sent", value: `${hoursSince(open.submittedAt, new Date(now))} hours ago (aim: closed within 48)` }] : []),
+                        ]
+                      : []),
                     ...(open.closedReason ? [{ label: open.status === "rejected" ? "Rejected because" : "Withdrawn because", value: open.closedReason }] : []),
                   ]}
                 />
@@ -252,6 +279,9 @@ export function RequisitionsView({
                     ))}
                   </tbody>
                 </table>
+              </DrawerSection>
+              <DrawerSection title="Quotations">
+                <QuotationsSection key={open.id} req={open} vendors={vendors} canHandle={handlesQuotations} currency={currency} onNotice={setNotice} />
               </DrawerSection>
               <DrawerSection title="Approvals">
                 {current.length === 0 ? (

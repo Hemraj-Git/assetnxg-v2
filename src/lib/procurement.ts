@@ -194,3 +194,51 @@ export function itemsTotal(items: readonly ItemDraft[]): number {
     }, 0) * 100,
   ) / 100;
 }
+
+// ── Urgent (FL10) ─────────────────────────────────────────────────────────
+export type UrgentBasis = "critical_item" | "dean_or_director";
+
+export const URGENT_BASIS_LABEL: Record<UrgentBasis, string> = {
+  critical_item: "A critical item",
+  dean_or_director: "Asked for by the Dean or Director",
+};
+
+/** Hours since it was sent, for the 48-hour aim on urgent requests. */
+export function hoursSince(iso: string, now: Date): number {
+  return Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 3_600_000));
+}
+
+// ── Quotations ────────────────────────────────────────────────────────────
+export type QuoteLineDraft = { requisitionItemId: string; unitPrice: string; taxPercent: string };
+
+/** What's wrong with one quotation line, or null. */
+export function quoteLineProblem(line: QuoteLineDraft): string | null {
+  const price = parseAmount(line.unitPrice);
+  if (price === null) return "Enter the price per unit.";
+  if (price === "bad") return "Enter the price as a number, for example 1,250.50.";
+  const t = line.taxPercent.replace(/[%\s]/g, "");
+  if (t && (!/^\d{1,3}(\.\d{1,2})?$/.test(t) || Number(t) > 100)) return "Tax is a percentage from 0 to 100.";
+  return null;
+}
+
+/** A quotation's totals as the database works them out: each line rounded,
+ *  tax per line. */
+export function quoteTotals(lines: readonly { quantity: number; unitPrice: number; taxPercent: number }[]): { subtotal: number; tax: number; total: number } {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  let subtotal = 0;
+  let tax = 0;
+  for (const l of lines) {
+    const line = r2(l.unitPrice * l.quantity);
+    subtotal += line;
+    tax += r2((line * l.taxPercent) / 100);
+  }
+  return { subtotal: r2(subtotal), tax: r2(tax), total: r2(subtotal + tax) };
+}
+
+/** The lowest total among quotations that match the specification (the
+ *  usual choice; the chooser can pick another with a reason). */
+export function cheapestMatching<T extends { id: string; total: number; matchesSpec: boolean; status: string }>(quotes: readonly T[]): string | null {
+  const live = quotes.filter((q) => q.status === "received" && q.matchesSpec);
+  if (!live.length) return null;
+  return live.reduce((a, b) => (b.total < a.total ? b : a)).id;
+}

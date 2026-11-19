@@ -23,9 +23,11 @@ export const metadata: Metadata = { title: "Requisitions" };
 export default async function RequisitionsPage({ searchParams }: PageProps<"/admin/procurement/requisitions">) {
   const { ctx, supabase } = await requireProcurementDesk();
   const query = await searchParams;
-  const [all, org] = await Promise.all([
+  const handlesQuotations = ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager");
+  const [all, org, vendors] = await Promise.all([
     loadRequisitions(supabase, ctx.brand.id),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
+    handlesQuotations ? supabase.from("vendors").select("id, name").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
   ]);
   const me = ctx.user.id;
   const view = parseRequisitionView(query.view);
@@ -60,6 +62,9 @@ export default async function RequisitionsPage({ searchParams }: PageProps<"/adm
         me={me}
         currency={currencySymbol(org.data?.currency ?? "INR")}
         timeZone={ctx.timeZone}
+        vendors={vendors.data ?? []}
+        handlesQuotations={handlesQuotations}
+        now={new Date().toISOString()}
       />
     </PageBody>
   );
