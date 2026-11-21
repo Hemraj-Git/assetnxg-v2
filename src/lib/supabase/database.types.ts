@@ -218,6 +218,162 @@ export type Database = {
           },
         ]
       }
+      assistant_actions: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          kind: string
+          organization_id: string
+          payload: Json
+          result: Json | null
+          status: string
+          summary: string
+          user_id: string
+        }
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          kind: string
+          organization_id: string
+          payload: Json
+          result?: Json | null
+          status?: string
+          summary: string
+          user_id?: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          kind?: string
+          organization_id?: string
+          payload?: Json
+          result?: Json | null
+          status?: string
+          summary?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assistant_actions_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "assistant_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assistant_conversations: {
+        Row: {
+          created_at: string
+          id: string
+          organization_id: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          organization_id: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          organization_id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+        ]
+      }
+      assistant_messages: {
+        Row: {
+          content: Json
+          conversation_id: string
+          created_at: string
+          id: string
+          organization_id: string
+          role: string
+          seq: number
+        }
+        Insert: {
+          content: Json
+          conversation_id: string
+          created_at?: string
+          id?: string
+          organization_id: string
+          role: string
+          seq: number
+        }
+        Update: {
+          content?: Json
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          organization_id?: string
+          role?: string
+          seq?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assistant_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "assistant_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assistant_usage: {
+        Row: {
+          cache_read_tokens: number
+          cache_write_tokens: number
+          conversation_id: string | null
+          created_at: string
+          id: string
+          input_tokens: number
+          model: string
+          organization_id: string
+          output_tokens: number
+          user_id: string | null
+        }
+        Insert: {
+          cache_read_tokens?: number
+          cache_write_tokens?: number
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          input_tokens?: number
+          model: string
+          organization_id: string
+          output_tokens?: number
+          user_id?: string | null
+        }
+        Update: {
+          cache_read_tokens?: number
+          cache_write_tokens?: number
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          input_tokens?: number
+          model?: string
+          organization_id?: string
+          output_tokens?: number
+          user_id?: string | null
+        }
+        Relationships: [
+        ]
+      }
       assets: {
         Row: {
           assigned_to: string | null

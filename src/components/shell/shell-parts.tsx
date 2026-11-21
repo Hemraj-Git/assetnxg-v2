@@ -14,6 +14,7 @@ import { CheckedInBar } from "./checked-in-bar";
 import { CommandPalette } from "./command-palette";
 import { CreateMenu } from "./create-menu";
 import { ADMIN_HOME } from "./nav-config";
+import { AssistantPanel } from "./assistant-panel";
 import { NotificationBell } from "./notification-bell";
 import { SideNav } from "./side-nav";
 
@@ -125,6 +126,7 @@ export async function HeaderActions() {
     <>
       <CommandPalette modules={ctx.modules} access={access} />
       {access.admin && <CreateMenu modules={ctx.modules} />}
+      {ctx.modules.includes("ai_assistant") && <AssistantPanel timeZone={ctx.timeZone} />}
       <NotificationBell
         userId={ctx.user.id}
         orgId={ctx.brand.id}

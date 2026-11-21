@@ -199,3 +199,5 @@ Roles are per membership and combinable.
   - examples: raise a service request, create / assign a work order, schedule PM, draft a requisition.
 - **Logging:** conversations, messages and actions are stored per organisation and user. Usage (tokens) is logged for cost tracking.
 - `ANTHROPIC_API_KEY` lives in env/Vercel only.
+
+**Built 21-11-2026 (slice 1, read-only):** the chat panel (the sparkle button in the desk header, for desk users with the module), streamed answers with linked record numbers, earlier conversations (open, delete), and the read tools above: find records, work orders, service requests, inspections, one asset in full, contracts ending, stock levels, procurement status, and headline numbers. It says plainly that it can't change anything yet. Usage is logged per turn. Not yet tested against the live model or signed in. **Next (slice 2):** the write tools as proposed actions with Confirm / Edit / Cancel.
