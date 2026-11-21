@@ -14,6 +14,7 @@ import {
   ShoppingCart,
   Stamp,
   QrCode,
+  Receipt,
   Tag,
   Truck,
   Users,
@@ -89,6 +90,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement", built: true },
       { label: "Purchase orders", href: "/admin/procurement/purchase-orders", icon: FileText, phase: 5, module: "procurement", audience: "procurement", built: true },
+      { label: "Invoices", href: "/admin/procurement/invoices", icon: Receipt, phase: 5, module: "procurement", audience: "procurement", built: true },
     ],
   },
   {

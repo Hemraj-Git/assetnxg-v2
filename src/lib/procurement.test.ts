@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  invoiceLineTotal,
   approverText,
   bandPreview,
   bandText,
@@ -132,5 +133,21 @@ describe("quotations", () => {
 
   it("counts hours for the urgent 48-hour aim", () => {
     expect(hoursSince("2026-11-19T00:00:00Z", new Date("2026-11-20T01:30:00Z"))).toBe(25);
+  });
+});
+
+describe("invoiceLineTotal", () => {
+  it("adds tax to the line, each rounded to paise as the database does", () => {
+    expect(invoiceLineTotal(3, 333.33, 18)).toBe(1179.99);
+    expect(invoiceLineTotal(10, 512, 0)).toBe(5120);
+  });
+
+  it("rounds halves up, where floats would round down", () => {
+    expect(invoiceLineTotal(1.5, 99.99, 0)).toBe(149.99);
+    expect(invoiceLineTotal(1, 0.05, 50)).toBe(0.08);
+  });
+
+  it("is 0 for a line not billed", () => {
+    expect(invoiceLineTotal(0, 250, 18)).toBe(0);
   });
 });

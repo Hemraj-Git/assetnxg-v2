@@ -3,6 +3,7 @@ import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireProcurementDesk } from "@/lib/auth";
 import { formatDate, todayIso } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
+import { loadInvoices } from "@/lib/invoices-server";
 import { currencySymbol } from "@/lib/money";
 import { PO_STATUS_LABEL, isOpenPo } from "@/lib/procurement";
 import { loadPurchaseOrder, loadPurchaseOrders, type PoRow } from "@/lib/purchase-orders-server";
@@ -37,7 +38,9 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
   const page = wanted ? pageContaining(filtered, params, fns, (p) => p.id === wanted) : null;
   if (page) params = { ...params, page };
   const result = applyTableParams(filtered, params, fns);
-  const open = wanted ? await loadPurchaseOrder(supabase, ctx.brand.id, wanted) : null;
+  const [open, invoices] = wanted
+    ? await Promise.all([loadPurchaseOrder(supabase, ctx.brand.id, wanted), loadInvoices(supabase, ctx.brand.id, { poId: wanted })])
+    : [null, []];
   const openCount = all.filter((p) => isOpenPo(p.status)).length;
 
   return (
@@ -53,6 +56,7 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
         view={view}
         counts={{ open: openCount, all: all.length }}
         open={open}
+        invoices={invoices}
         currency={currencySymbol(org.data?.currency ?? "INR")}
         timeZone={ctx.timeZone}
         canAct={ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager")}

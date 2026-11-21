@@ -270,3 +270,46 @@ export const PO_STATUS_TONE: Record<PoStatus, Tone> = {
 
 /** Still going ahead (not received in full, closed or cancelled). */
 export const isOpenPo = (s: PoStatus) => s === "draft" || s === "issued" || s === "acknowledged" || s === "part_received";
+
+// ── Invoices and payments (5.10) ─────────────────────────────────────────
+export type InvoiceStatus = "received" | "mismatch" | "verified" | "forwarded" | "paid" | "cancelled";
+
+export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
+  received: "Received",
+  mismatch: "Doesn't match",
+  verified: "Verified",
+  forwarded: "With Accounts",
+  paid: "Paid",
+  cancelled: "Cancelled",
+};
+
+export const INVOICE_STATUS_TONE: Record<InvoiceStatus, Tone> = {
+  received: "neutral",
+  mismatch: "warning",
+  verified: "info",
+  forwarded: "info",
+  paid: "success",
+  cancelled: "neutral",
+};
+
+export type PaymentMode = "neft" | "rtgs" | "imps" | "upi" | "cheque" | "cash" | "other";
+
+export const PAYMENT_MODE_LABEL: Record<PaymentMode, string> = {
+  neft: "NEFT",
+  rtgs: "RTGS",
+  imps: "IMPS",
+  upi: "UPI",
+  cheque: "Cheque",
+  cash: "Cash",
+  other: "Other",
+};
+
+/** An invoice line's amount with tax, as the database works it out. */
+// Worked in whole numbers (thousandths of a unit, paise, hundredths of a
+// percent) so halves round up as Postgres numeric does: 1.5 × 99.99 is
+// 149.985, which floats would round down to 149.98.
+export function invoiceLineTotal(quantity: number, unitPrice: number, taxPercent: number): number {
+  const linePaise = Math.round((Math.round(quantity * 1000) * Math.round(unitPrice * 100)) / 1000);
+  const taxPaise = Math.round((linePaise * Math.round(taxPercent * 100)) / 10000);
+  return (linePaise + taxPaise) / 100;
+}

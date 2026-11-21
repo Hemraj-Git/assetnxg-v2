@@ -33,6 +33,7 @@ const ROUTES: Record<string, string> = {
   requisitions: "/admin/procurement/requisitions",
   approval_steps: "/admin/procurement/approval-steps",
   purchase_orders: "/admin/procurement/purchase-orders",
+  invoices: "/admin/procurement/invoices",
 };
 
 // Roles that use the desk for procurement (as src/lib/procurement.ts).
@@ -113,8 +114,8 @@ async function sendNotification(config: Config, id: string) {
       ? procurementDesk
         ? `/admin/procurement/requisitions?open=${n.ref_id}`
         : `/mobile/purchases/${n.ref_id}`
-      : n.ref_table === "purchase_orders" && n.ref_id && procurementDesk
-        ? `/admin/procurement/purchase-orders?open=${n.ref_id}`
+      : (n.ref_table === "purchase_orders" || n.ref_table === "invoices") && n.ref_id && procurementDesk
+        ? `${ROUTES[n.ref_table]}?open=${n.ref_id}`
         : n.ref_table === "goods_receipt_items" && n.ref_id && admin
           ? `/admin/assets/new?receipt_line=${n.ref_id}`
           : admin

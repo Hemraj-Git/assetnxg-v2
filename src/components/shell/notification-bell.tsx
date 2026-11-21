@@ -14,6 +14,7 @@ import {
   Inbox,
   LogOut,
   OctagonAlert,
+  Receipt,
   PackageCheck,
   ShieldAlert,
   Stamp,
@@ -77,6 +78,8 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   po_issued: { icon: PackageCheck, tone: "text-success" },
   goods_received: { icon: PackageCheck, tone: "text-success" },
   asset_to_register: { icon: Box, tone: "text-primary-ink" },
+  invoice_forwarded: { icon: Receipt, tone: "text-primary-ink" },
+  invoice_paid: { icon: CircleCheck, tone: "text-success" },
 };
 
 const FILTERS: { value: NotificationFilter; label: string }[] = [

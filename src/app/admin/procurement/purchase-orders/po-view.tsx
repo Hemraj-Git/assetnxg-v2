@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CircleCheck, CircleX, Download, FileText, Mail, PackageCheck, Pencil, Send, Truck, X, type LucideIcon } from "lucide-react";
+import { CircleCheck, CircleX, Download, FileText, Mail, PackageCheck, Pencil, Receipt, Send, Truck, X, type LucideIcon } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,8 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { cancelPurchaseOrder, issuePurchaseOrder, recordAcknowledgement, updatePurchaseOrder } from "@/lib/po-actions";
-import { PO_STATUS_LABEL, PO_STATUS_TONE, type PoStatus } from "@/lib/procurement";
+import type { InvoiceRow } from "@/lib/invoices-server";
+import { INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE, PO_STATUS_LABEL, PO_STATUS_TONE, type PoStatus } from "@/lib/procurement";
 import type { PoDetail, PoRow } from "@/lib/purchase-orders-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
@@ -50,6 +51,7 @@ export function PoView({
   view,
   counts,
   open,
+  invoices,
   currency,
   timeZone,
   canAct,
@@ -62,6 +64,8 @@ export function PoView({
   view: "open" | "all";
   counts: { open: number; all: number };
   open: PoDetail | null;
+  /** The open purchase order's invoices. */
+  invoices: InvoiceRow[];
   currency: string;
   timeZone: string;
   /** The Procurement Executive or Manager. */
@@ -272,6 +276,36 @@ export function PoView({
                   <ReceiptsSection key={open.id} po={open} access={receiptAccess} today={today} timeZone={timeZone} onNotice={setNotice} />
                 </DrawerSection>
               )}
+              {open.status !== "draft" && open.status !== "cancelled" && (
+                <DrawerSection title="Invoices">
+                  {invoices.length === 0 ? (
+                    <p className="text-small text-text-2">No invoice recorded yet.</p>
+                  ) : (
+                    <ul className="flex flex-col divide-y divide-border text-[13.5px]">
+                      {invoices.map((i) => (
+                        <li key={i.id} className="flex items-center justify-between gap-3 py-1.5">
+                          <Link href={`/admin/procurement/invoices?open=${i.id}&view=all`} className="min-w-0">
+                            <span className="id">{i.code}</span> · their no. {i.vendorInvoiceNo}
+                          </Link>
+                          <span className="flex flex-none items-center gap-2">
+                            <span className="tabular-nums">{formatAmount(i.total)}</span>
+                            <StatusChip tone={INVOICE_STATUS_TONE[i.status]} icon={Receipt}>
+                              {INVOICE_STATUS_LABEL[i.status]}
+                            </StatusChip>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {canAct && open.status !== "closed" && (
+                    <Button variant="secondary" className="self-start" asChild>
+                      <Link href={`/admin/procurement/invoices?new=${open.id}`}>
+                        <Receipt aria-hidden /> Record an invoice
+                      </Link>
+                    </Button>
+                  )}
+                </DrawerSection>
+              )}
               <DrawerSection title="Files">
                 <ProcurementFilesPanel table="purchase_orders" recordId={open.id} files={open.files} kinds={["acknowledgement", "invoice", "other"]} canAdd={canAct} />
               </DrawerSection>
@@ -389,7 +423,8 @@ function Area({ id, label, value, onChange, max, rows }: { id: string; label: st
 
 type Field = { key: string; label: string; initial: string; required?: boolean; placeholder?: string; multiline?: boolean };
 
-function SimpleDialog({
+/** A short confirm-with-a-few-fields dialog (also used by invoices). */
+export function SimpleDialog({
   title,
   description,
   fields,
