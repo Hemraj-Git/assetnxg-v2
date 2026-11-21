@@ -1289,6 +1289,107 @@ export type Database = {
           },
         ]
       }
+      material_request_items: {
+        Row: {
+          id: string
+          issued_qty: number
+          line_no: number
+          organization_id: string
+          quantity: number
+          request_id: string
+          spare_id: string
+        }
+        Insert: {
+          id?: string
+          issued_qty?: number
+          line_no: number
+          organization_id: string
+          quantity: number
+          request_id: string
+          spare_id: string
+        }
+        Update: {
+          id?: string
+          issued_qty?: number
+          line_no?: number
+          organization_id?: string
+          quantity?: number
+          request_id?: string
+          spare_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_request_items_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "material_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "material_request_items_spare_id_fkey"
+            columns: ["spare_id"]
+            isOneToOne: false
+            referencedRelation: "spares"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      material_requests: {
+        Row: {
+          closed_at: string | null
+          closed_by: string | null
+          closed_note: string | null
+          code: string
+          created_at: string
+          department_id: string
+          id: string
+          needed_by: string | null
+          organization_id: string
+          purpose: string
+          requester_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          closed_at?: string | null
+          closed_by?: string | null
+          closed_note?: string | null
+          code?: string
+          created_at?: string
+          department_id: string
+          id?: string
+          needed_by?: string | null
+          organization_id: string
+          purpose: string
+          requester_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string | null
+          closed_by?: string | null
+          closed_note?: string | null
+          code?: string
+          created_at?: string
+          department_id?: string
+          id?: string
+          needed_by?: string | null
+          organization_id?: string
+          purpose?: string
+          requester_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_requests_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       memberships: {
         Row: {
           created_at: string
@@ -2950,6 +3051,103 @@ export type Database = {
           },
         ]
       }
+      stock_count_lines: {
+        Row: {
+          count_id: string
+          counted: number | null
+          counted_at: string | null
+          counted_by: string | null
+          difference: number | null
+          id: string
+          organization_id: string
+          reason: string | null
+          spare_id: string
+          system_qty: number
+        }
+        Insert: {
+          count_id: string
+          counted?: number | null
+          counted_at?: string | null
+          counted_by?: string | null
+          difference?: number | null
+          id?: string
+          organization_id: string
+          reason?: string | null
+          spare_id: string
+          system_qty: number
+        }
+        Update: {
+          count_id?: string
+          counted?: number | null
+          counted_at?: string | null
+          counted_by?: string | null
+          difference?: number | null
+          id?: string
+          organization_id?: string
+          reason?: string | null
+          spare_id?: string
+          system_qty?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_count_lines_count_id_fkey"
+            columns: ["count_id"]
+            isOneToOne: false
+            referencedRelation: "stock_counts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_count_lines_spare_id_fkey"
+            columns: ["spare_id"]
+            isOneToOne: false
+            referencedRelation: "spares"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_counts: {
+        Row: {
+          code: string
+          created_at: string
+          differences: number
+          finished_at: string | null
+          finished_by: string | null
+          id: string
+          month: string
+          organization_id: string
+          started_by: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          code?: string
+          created_at?: string
+          differences?: number
+          finished_at?: string | null
+          finished_by?: string | null
+          id?: string
+          month: string
+          organization_id: string
+          started_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          differences?: number
+          finished_at?: string | null
+          finished_by?: string | null
+          id?: string
+          month?: string
+          organization_id?: string
+          started_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+        ]
+      }
       stock_movements: {
         Row: {
           asset_id: string | null
@@ -3348,12 +3546,20 @@ export type Database = {
         Args: { p_id: string; p_org: string; p_reason: string }
         Returns: undefined
       }
+      cancel_material_request: {
+        Args: { p_id: string; p_org: string; p_reason: string }
+        Returns: undefined
+      }
       cancel_purchase_order: {
         Args: { p_org: string; p_po: string; p_reason: string }
         Returns: undefined
       }
       cancel_requisition: {
         Args: { p_id: string; p_org: string; p_reason: string | null }
+        Returns: undefined
+      }
+      close_material_request: {
+        Args: { p_id: string; p_note: string; p_org: string }
         Returns: undefined
       }
       create_purchase_order: {
@@ -3422,9 +3628,17 @@ export type Database = {
         Args: { p_ids: string[]; p_kind: string; p_org: string }
         Returns: number
       }
+      finish_stock_count: {
+        Args: { p_id: string; p_org: string }
+        Returns: number
+      }
       forward_invoice: {
         Args: { p_id: string; p_org: string }
         Returns: undefined
+      }
+      issue_material_request: {
+        Args: { p_id: string; p_lines: Json; p_org: string }
+        Returns: string
       }
       issue_purchase_order: {
         Args: { p_org: string; p_po: string; p_sent_to: string }
@@ -3570,6 +3784,10 @@ export type Database = {
         }
         Returns: string
       }
+      requisition_from_material_request: {
+        Args: { p_id: string; p_org: string }
+        Returns: string
+      }
       room_check_in: {
         Args: { p_org: string; p_purpose: string; p_room: string }
         Returns: string
@@ -3597,6 +3815,10 @@ export type Database = {
       submit_requisition: {
         Args: { p_id: string; p_org: string }
         Returns: Database['public']['Enums']['requisition_status']
+      }
+      raise_material_request: {
+        Args: { p_lines: Json; p_needed_by: string | null; p_org: string; p_purpose: string }
+        Returns: string
       }
       receipt_line_for_asset: {
         Args: { p_line: string; p_org: string }
@@ -3630,6 +3852,10 @@ export type Database = {
         Args: { p_delivery_days: number | null; p_id: string | null; p_lines: Json; p_matches_spec: boolean; p_notes: string | null; p_org: string; p_quoted_on: string | null; p_requisition: string; p_terms: string | null; p_valid_until: string | null; p_vendor: string; p_vendor_ref: string | null }
         Returns: string
       }
+      save_stock_count: {
+        Args: { p_id: string; p_lines: Json; p_org: string }
+        Returns: number
+      }
       set_contract_reminder_days: {
         Args: { p_days: number[]; p_org: string }
         Returns: number[]
@@ -3656,6 +3882,10 @@ export type Database = {
           job_id: string
           result: string
         }[]
+      }
+      start_stock_count: {
+        Args: { p_org: string }
+        Returns: string
       }
       stop_schedule: {
         Args: { p_org: string; p_reason: string; p_schedule: string }
@@ -3722,6 +3952,10 @@ export type Database = {
         | "asset_to_register"
         | "invoice_forwarded"
         | "invoice_paid"
+        | "material_requested"
+        | "material_issued"
+        | "stock_count_due"
+        | "stock_count_finished"
       requisition_status: "draft" | "submitted" | "returned" | "need_approved" | "spend_pending" | "approved" | "rejected" | "cancelled" | "ordered"
       po_status: "draft" | "issued" | "acknowledged" | "part_received" | "received" | "closed" | "cancelled"
       repair_outcome: "repaired" | "replaced" | "not_repairable"
@@ -3927,6 +4161,10 @@ export const Constants = {
         "asset_to_register",
         "invoice_forwarded",
         "invoice_paid",
+        "material_requested",
+        "material_issued",
+        "stock_count_due",
+        "stock_count_finished",
       ],
       requisition_status: ["draft", "submitted", "returned", "need_approved", "spend_pending", "approved", "rejected", "cancelled", "ordered"],
       po_status: ["draft", "issued", "acknowledged", "part_received", "received", "closed", "cancelled"],

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
-import { ChevronRight, KeyRound, LogOut, ShoppingCart, Smartphone, Volume2 } from "lucide-react";
+import { ChevronRight, KeyRound, LogOut, Package, ShoppingCart, Smartphone, Volume2 } from "lucide-react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
 import { BottomSheet, Button, Card, CardTitle, ConfirmSheet, ROLE_ACCENT, SettingRow, Toast, Toggle, type FieldRole } from "@/components/field";
 import { useInstalledApp } from "@/components/field/use-device";
@@ -27,7 +27,7 @@ function DetailRow({ label, value }: { label: string; value: string | null }) {
 
 /** `purchases`: with procurement on (not for guests), how many purchase
  *  requests wait for my decision. */
-export function ProfileView({ role, person, purchases }: { role: FieldRole; person: Person; purchases: { waiting: number } | null }) {
+export function ProfileView({ role, person, purchases, store }: { role: FieldRole; person: Person; purchases: { waiting: number } | null; store: boolean }) {
   const guest = role === "Guest";
   const push = usePushAlerts();
   const [soundOn, setSoundOn] = useSoundPreference();
@@ -64,6 +64,21 @@ export function ProfileView({ role, person, purchases }: { role: FieldRole; pers
               <span className={cn("text-sm", purchases.waiting ? "font-semibold text-primary-ink" : "text-text-2")}>
                 {purchases.waiting ? `${purchases.waiting} waiting for your approval` : "Ask for something to be bought, and approve"}
               </span>
+            </span>
+            <ChevronRight className="h-5 w-5 text-text-2" strokeWidth={2} aria-hidden />
+          </Card>
+        </Link>
+      ) : null}
+
+      {store ? (
+        <Link href="/mobile/store" className="no-underline">
+          <Card className="flex-row items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-sunken">
+              <Package className="h-5 w-5 text-text" strokeWidth={2} aria-hidden />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-base font-semibold text-text">Store requests</span>
+              <span className="text-sm text-text-2">Ask the store for items it keeps</span>
             </span>
             <ChevronRight className="h-5 w-5 text-text-2" strokeWidth={2} aria-hidden />
           </Card>

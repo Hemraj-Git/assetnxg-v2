@@ -34,6 +34,8 @@ const ROUTES: Record<string, string> = {
   approval_steps: "/admin/procurement/approval-steps",
   purchase_orders: "/admin/procurement/purchase-orders",
   invoices: "/admin/procurement/invoices",
+  material_requests: "/admin/procurement/store-requests",
+  stock_counts: "/admin/procurement/stock-counts",
 };
 
 // Roles that use the desk for procurement (as src/lib/procurement.ts).
@@ -106,21 +108,25 @@ async function sendNotification(config: Config, id: string) {
   const admin = roles.includes("admin");
   const base = n.ref_table ? ROUTES[n.ref_table] : undefined;
   // Desk links for Admins; the field app's screens for everyone else.
-  // Requisitions: procurement roles use the desk, HODs and staff the phone
-  // (owner, 19-11-2026).
+  // Procurement roles use the desk for procurement (owner, 19-11-2026).
   const procurementDesk = roles.some((r) => PROCUREMENT_DESK_ROLES.includes(r));
-  const url =
-    n.ref_table === "requisitions" && n.ref_id
-      ? procurementDesk
-        ? `/admin/procurement/requisitions?open=${n.ref_id}`
-        : `/mobile/purchases/${n.ref_id}`
-      : (n.ref_table === "purchase_orders" || n.ref_table === "invoices") && n.ref_id && procurementDesk
-        ? `${ROUTES[n.ref_table]}?open=${n.ref_id}`
-        : n.ref_table === "goods_receipt_items" && n.ref_id && admin
-          ? `/admin/assets/new?receipt_line=${n.ref_id}`
-          : admin
-        ? base ? (n.ref_id ? `${base}?open=${n.ref_id}` : base) : "/admin"
-        : fieldHref(n, roles);
+  // Requisitions and store requests are on the desk for the procurement
+  // roles and Admins (owner, 21-11-2026), on the phone for everyone else.
+  const desk = (table: string) => (n.ref_id ? `${ROUTES[table]}?open=${n.ref_id}` : ROUTES[table]);
+  let url: string;
+  if (n.ref_table === "requisitions" && n.ref_id) {
+    url = procurementDesk || admin ? desk("requisitions") : `/mobile/purchases/${n.ref_id}`;
+  } else if (n.ref_table === "material_requests" && n.ref_id) {
+    url = procurementDesk || admin ? desk("material_requests") : `/mobile/store/${n.ref_id}`;
+  } else if ((n.ref_table === "purchase_orders" || n.ref_table === "invoices" || n.ref_table === "stock_counts") && procurementDesk) {
+    url = desk(n.ref_table);
+  } else if (n.ref_table === "goods_receipt_items" && n.ref_id && admin) {
+    url = `/admin/assets/new?receipt_line=${n.ref_id}`;
+  } else if (admin) {
+    url = base ? (n.ref_id ? `${base}?open=${n.ref_id}` : base) : "/admin";
+  } else {
+    url = fieldHref(n, roles);
+  }
   const message = { title: n.title, body: n.body ?? "", url, tag: n.type };
 
   let sent = 0;

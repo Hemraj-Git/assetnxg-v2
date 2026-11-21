@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  canGiveNow,
+  monthLabel,
+  shortOf,
   invoiceLineTotal,
   approverText,
   bandPreview,
@@ -149,5 +152,26 @@ describe("invoiceLineTotal", () => {
 
   it("is 0 for a line not billed", () => {
     expect(invoiceLineTotal(0, 250, 18)).toBe(0);
+  });
+});
+
+describe("the store", () => {
+  it("gives what is left, up to what is in stock", () => {
+    expect(canGiveNow(5, 0, 3)).toBe(3);
+    expect(canGiveNow(5, 3, 10)).toBe(2);
+    expect(canGiveNow(4, 4, 10)).toBe(0);
+    expect(canGiveNow(2, 0, 0)).toBe(0);
+  });
+
+  it("is short of what is left beyond the stock, as the database works it", () => {
+    expect(shortOf(5, 3, 0)).toBe(2);
+    expect(shortOf(4, 4, 0)).toBe(0);
+    expect(shortOf(2, 0, 1)).toBe(1);
+    expect(shortOf(2, 0, -3)).toBe(2);
+  });
+
+  it("names a count's month", () => {
+    expect(monthLabel("2026-11-01")).toBe("November 2026");
+    expect(monthLabel("bad")).toBe("bad");
   });
 });

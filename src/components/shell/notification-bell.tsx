@@ -10,11 +10,13 @@ import {
   CircleCheck,
   CircleX,
   ClipboardCheck,
+  ClipboardList,
   Clock,
   Inbox,
   LogOut,
   OctagonAlert,
   Receipt,
+  Package,
   PackageCheck,
   ShieldAlert,
   Stamp,
@@ -80,6 +82,10 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   asset_to_register: { icon: Box, tone: "text-primary-ink" },
   invoice_forwarded: { icon: Receipt, tone: "text-primary-ink" },
   invoice_paid: { icon: CircleCheck, tone: "text-success" },
+  material_requested: { icon: Package, tone: "text-primary-ink" },
+  material_issued: { icon: PackageCheck, tone: "text-success" },
+  stock_count_due: { icon: ClipboardList, tone: "text-warning" },
+  stock_count_finished: { icon: ClipboardCheck, tone: "text-success" },
 };
 
 const FILTERS: { value: NotificationFilter; label: string }[] = [

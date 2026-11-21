@@ -84,6 +84,15 @@
 - **The SoMS purchase-order number** follows its file-naming rule (§7.1, `[Document Reference]-[Category]-[Year]-[Version]`) with the running number before the version: `SOMSQP-PRO-01-FL5-PO-2026-0001-v1`. Set on "Who approves what" → Rules: number prefix `SOMSQP-PRO-01-FL5-PO`, number ends with `v1`. Other clients keep `PO-2026-0001` unless they set their own.
 - **Email:** Resend is the likely provider, after a later discussion. Until then the purchase order is emailed by hand (download the PDF, then record who it was sent to), and alerts are in-app and push only.
 
+### Built 21-11-2026: the store (5.11, 5.9), with defaults for the owner to confirm
+
+- **Store requests** (FL7, "material request") are raised on the phone (Profile → Store requests) by staff with a department, for items on the store's list (the spares list; both modules on). No approval step: the procedure has none.
+- **The store gives** (Store In-charge, or the Procurement Executive or Manager) on the desk: Procurement → Store requests. Giving everything closes it; otherwise the store closes it with a reason. The requester is told each time.
+- **Not in stock:** the **requester** raises a draft purchase request from the store request for what the store can't give, then checks and sends it as usual. Its lines point to the spares, so the receipt adds to stock.
+- **Monthly stock count** (FL8) on the desk: Procurement → Stock counts. One per month, every item, a reason for each difference; finishing corrects the stock and tells the Procurement Manager and Admins. Reminders on the 1st and the 25th.
+- **Admins** see store requests and counts (they keep the spares list); the other procurement roles see the pages.
+- **Not built** (not in the owner's list of 19-11): a draft requisition when stock falls below its minimum, and a consumption report.
+
 ### Roles
 
 Roles are per membership and combinable.

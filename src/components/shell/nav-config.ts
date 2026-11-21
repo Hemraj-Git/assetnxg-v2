@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChartColumn,
   ClipboardCheck,
+  ClipboardList,
   FileText,
   Inbox,
   LayoutDashboard,
@@ -37,6 +38,8 @@ export type NavLeaf = {
   phase: 1 | 2 | 3 | 4 | 5;
   /** Module(s) the client needs switched on; none = core, always shown. */
   module?: ModuleRequirement;
+  /** A second module needed as well (module lists are "any of"). */
+  alsoNeeds?: AppModule;
   /** The page has its own route, so the "arrives in phase N" placeholder
    *  doesn't generate it. */
   built?: true;
@@ -92,6 +95,9 @@ export const NAV: NavGroup[] = [
       { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "Purchase orders", href: "/admin/procurement/purchase-orders", icon: FileText, phase: 5, module: "procurement", audience: "procurement", built: true },
       { label: "Invoices", href: "/admin/procurement/invoices", icon: Receipt, phase: 5, module: "procurement", audience: "procurement", built: true },
+      // The store's stock is the spares list, so these need both modules.
+      { label: "Store requests", href: "/admin/procurement/store-requests", icon: Package, phase: 5, module: "procurement", alsoNeeds: "spares", audience: "procurement_and_admin", built: true },
+      { label: "Stock counts", href: "/admin/procurement/stock-counts", icon: ClipboardList, phase: 5, module: "procurement", alsoNeeds: "spares", audience: "procurement_and_admin", built: true },
     ],
   },
   {
@@ -134,7 +140,7 @@ export function navForModules(enabled: readonly AppModule[], nav: NavGroup[] = N
     .map((group) => ({
       ...group,
       items: group.items
-        .filter((item) => moduleEnabled(item.module, enabled) && seen(item, access))
+        .filter((item) => moduleEnabled(item.module, enabled) && (!item.alsoNeeds || enabled.includes(item.alsoNeeds)) && seen(item, access))
         .map((item) =>
           item.children
             ? { ...item, children: item.children.filter((c) => moduleEnabled(c.module, enabled)) }

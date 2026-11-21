@@ -148,3 +148,20 @@ describe("who sees the procurement pages", () => {
     expect(labels(navForModules(["procurement"], NAV, { admin: false, procurement: true }))).not.toContain("Assets");
   });
 });
+
+describe("pages that need two modules", () => {
+  const store = (enabled: Parameters<typeof navForModules>[0]) =>
+    labels(navForModules(enabled, NAV, { admin: true, procurement: true })).filter((l) => l === "Store requests" || l === "Stock counts");
+
+  it("shows the store pages only with procurement and spares both on", () => {
+    expect(store(["procurement", "spares"])).toEqual(["Store requests", "Stock counts"]);
+    expect(store(["procurement"])).toEqual([]);
+    expect(store(["spares"])).toEqual([]);
+  });
+
+  it("shows them to Admins as well as the procurement roles", () => {
+    expect(labels(navForModules(["procurement", "spares"], NAV, { admin: true, procurement: false }))).toEqual(
+      expect.arrayContaining(["Requisitions", "Store requests", "Stock counts"]),
+    );
+  });
+});

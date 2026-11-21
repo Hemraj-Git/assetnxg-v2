@@ -6,7 +6,8 @@ export const metadata: Metadata = { title: "Profile" };
 
 // Profile (v1 field app, canvas "Profile · Technician" / "Profile · Guest").
 // With procurement on, staff also find their purchase requests here (owner,
-// 19-11-2026: HODs and staff raise and approve them on the phone).
+// 19-11-2026: HODs and staff raise and approve them on the phone), and,
+// with the spares module too, their store requests.
 export default async function ProfilePage() {
   const { ctx, supabase, role } = await requireField({ tab: "Profile", next: "/mobile/profile" });
   const purchasesOn = role !== "Guest" && ctx.modules.includes("procurement");
@@ -29,6 +30,7 @@ export default async function ProfilePage() {
         org: ctx.brand.name,
       }}
       purchases={purchasesOn ? { waiting: (waiting.data ?? []).length } : null}
+      store={purchasesOn && ctx.modules.includes("spares")}
     />
   );
 }

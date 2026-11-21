@@ -40,6 +40,7 @@ describe("fieldNotificationHref", () => {
     expect(fieldNotificationHref({ type: "due_today", refTable: null, refId: null }, "Faculty")).toBe("/mobile/inspections");
     expect(fieldNotificationHref({ type: "auto_checkout", refTable: "room_access_logs", refId: id }, "Guest")).toBe("/mobile/scan");
     expect(fieldNotificationHref({ type: "approval_requested", refTable: "requisitions", refId: id }, "Faculty")).toBe(`/mobile/purchases/${id}`);
+    expect(fieldNotificationHref({ type: "material_issued", refTable: "material_requests", refId: id }, "Technician")).toBe(`/mobile/store/${id}`);
     // A tab the role doesn't have falls back to its home tab.
     expect(fieldNotificationHref({ type: "wo_assigned", refTable: null, refId: null }, "Faculty")).toBe("/mobile/inspections");
   });
