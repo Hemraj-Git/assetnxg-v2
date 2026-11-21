@@ -20,7 +20,7 @@ import {
   type ResponseType,
 } from "@/lib/templates";
 import { cn } from "cn";
-import { deleteTemplate, saveTemplate } from "./actions";
+import { createTemplateInline, deleteTemplate, saveTemplate } from "./actions";
 
 // Canvas "Checklist templates" editor: details, the item builder (reorder
 // with arrows; keyboard friendly) and a phone preview of the selected item.
@@ -52,6 +52,7 @@ export function TemplateEditor({
   kind,
   template,
   usedBy,
+  inline,
 }: {
   kind: ChecklistKind;
   /** null = new; `id: null` with values = a duplicate to save as new. */
@@ -63,6 +64,9 @@ export function TemplateEditor({
     items: ChecklistItem[];
   } | null;
   usedBy: string[];
+  /** Opened in a modal from another form (the asset wizard): a new template
+   *  is created there and handed back; no page change, no preview. */
+  inline?: { onSaved: (t: { id: string; title: string; kind: ChecklistKind }) => void; onCancel: () => void };
 }) {
   const [items, setItems] = useState<Draft[]>(
     template?.items.length ? template.items.map((i) => ({ ...i, key: template.id ? i.key : newItemKey() })) : [blankItem()],
@@ -73,10 +77,12 @@ export function TemplateEditor({
   const [busy, startTransition] = useTransition();
   const id = template?.id ?? null;
 
-  const [state, action, pending] = useActionState(
-    async (prev: ActionState, formData: FormData) => saveTemplate(id, kind, prev, formData),
-    initialActionState,
-  );
+  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
+    if (!inline) return saveTemplate(id, kind, prev, formData);
+    const r = await createTemplateInline(kind, prev, formData);
+    if (r.template) inline.onSaved(r.template);
+    return r;
+  }, initialActionState);
 
   const update = (i: number, change: Partial<Draft>) => setItems((list) => list.map((it, j) => (j === i ? { ...it, ...change } : it)));
   const move = (i: number, by: -1 | 1) => {
@@ -91,7 +97,12 @@ export function TemplateEditor({
   const preview = items[Math.min(selected, items.length - 1)];
 
   return (
-    <form action={action} noValidate className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <form
+      action={action}
+      noValidate
+      onSubmit={inline ? (e) => e.stopPropagation() : undefined}
+      className={cn("grid items-start gap-5", !inline && "xl:grid-cols-[minmax(0,1fr)_340px]")}
+    >
       <div className="flex min-w-0 flex-col gap-4">
         {usedBy.length > 0 && (
           <div role="status" className="flex gap-2 rounded-sm border border-info/40 bg-info-tint px-3 py-2 text-small text-info-ink">
@@ -248,10 +259,16 @@ export function TemplateEditor({
         {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
 
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-          <Button type="button" variant="secondary" asChild>
-            <Link href={`/admin/templates?kind=${kind}`}>Cancel</Link>
-          </Button>
-          {id && (
+          {inline ? (
+            <Button type="button" variant="secondary" disabled={pending} onClick={inline.onCancel}>
+              Cancel
+            </Button>
+          ) : (
+            <Button type="button" variant="secondary" asChild>
+              <Link href={`/admin/templates?kind=${kind}`}>Cancel</Link>
+            </Button>
+          )}
+          {id && !inline && (
             <>
               <Button type="button" variant="ghost" asChild>
                 <Link href={`/admin/templates/new?kind=${kind}&from=${id}`}>
@@ -271,7 +288,7 @@ export function TemplateEditor({
         {deleteError && <FormMessage tone="error">{deleteError}</FormMessage>}
       </div>
 
-      <section aria-label="Phone preview" className="flex flex-col items-center gap-2 xl:sticky xl:top-4">
+      <section aria-label="Phone preview" hidden={Boolean(inline)} className="flex flex-col items-center gap-2 xl:sticky xl:top-4">
         <span className="text-small text-text-3">How the technician sees step {Math.min(selected, items.length - 1) + 1}</span>
         <div className="w-[300px] overflow-hidden rounded-[28px] border-[6px] border-text bg-white text-[#0F172A] shadow-2">
           <div className="flex flex-col gap-0.5 bg-[#1D4ED8] px-4 pt-5 pb-3 text-white">

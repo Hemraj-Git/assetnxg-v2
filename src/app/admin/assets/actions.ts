@@ -6,9 +6,13 @@ import { z } from "zod";
 import { ASSET_STATUSES, parseSpecInputs, type AssetStatus } from "@/lib/assets";
 import { requireAdmin } from "@/lib/auth";
 import { SLA_PRIORITIES, storedAssetFields, type SlaPriority } from "@/lib/categories";
-import { daysBetween, parseDisplayDate } from "@/lib/dates";
+import { saveContract } from "@/app/admin/contracts/actions";
+import { linkDocuments, saveDocument } from "@/app/admin/documents/actions";
+import { startSchedules } from "@/app/admin/work-orders/schedule-actions";
+import { NO_EXTRAS, readExtras, type AssetExtras } from "@/lib/asset-extras";
+import { daysBetween, parseDisplayDate, todayIso } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, isId, ok, optionalId, optionalNumber, text, type ActionState } from "@/lib/form-actions";
+import { TRY_AGAIN, fail, initialActionState, isId, ok, optionalId, optionalNumber, text, type ActionState } from "@/lib/form-actions";
 
 // Assets (Admins only). The database numbers them (AST-), checks the
 // specifications against the sub-category, locks the installation date,
@@ -84,8 +88,18 @@ export async function saveAsset(id: string | null, _prev: ActionState, formData:
   const specs = parseSpecInputs(storedAssetFields(sub.data.asset_fields), (key) => text(formData, `spec:${key}`));
   if (!specs.ok) return fail(specs.error);
 
+  // The main photo: uploaded to this client's folder ("" removes it on edit).
+  const photo = text(formData, "photo_path");
+  if (photo && !photo.startsWith(`${ctx.brand.id}/assets/`)) return fail("Upload the photo again.");
+
+  // A new asset's warranty, AMC, schedules and documents, checked before it
+  // is created (the database and the normal actions check them again).
+  const extras = id === null ? readExtras(formData.get("extras"), todayIso(ctx.timeZone)) : { extras: NO_EXTRAS };
+  if ("error" in extras) return fail(extras.error);
+
   const values = {
     name: parsed.data.name,
+    photo_path: photo || null,
     sub_category_id: subCategoryId,
     room_id: roomId,
     sla_priority: priority,
@@ -111,11 +125,13 @@ export async function saveAsset(id: string | null, _prev: ActionState, formData:
     // Registered from equipment received on a purchase order: link it, and
     // its warranty becomes a warranty contract (procurement, 5.8).
     const line = text(formData, "receipt_line");
+    let receipt = "";
     if (line && isId(line)) {
       const linked = await supabase.rpc("link_receipt_asset", { p_org: ctx.brand.id, p_line: line, p_asset: data.id });
-      if (linked.error) redirect(`/admin/assets/${data.code}?added=1&receipt=not-linked`);
+      if (linked.error) receipt = "&receipt=not-linked";
     }
-    redirect(`/admin/assets/${data.code}?added=1`);
+    const notDone = await addExtras(ctx.brand.id, data.id, extras.extras);
+    redirect(`/admin/assets/${data.code}?added=1${receipt}${notDone.length ? `&notdone=${encodeURIComponent(notDone.join(" · ").slice(0, 900))}` : ""}`);
   }
 
   // The installation date is locked once set (the database keeps the old
@@ -129,6 +145,75 @@ export async function saveAsset(id: string | null, _prev: ActionState, formData:
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   if (!data?.length) return fail(GONE);
   redirect(`/admin/assets/${data[0].code}?saved=1`);
+}
+
+/** After a new asset is created: its warranty and AMC, schedules and
+ *  documents, each through the action its own screen uses. Returns what
+ *  didn't go through, in plain words, for the asset's page. */
+async function addExtras(orgId: string, assetId: string, x: AssetExtras): Promise<string[]> {
+  const { supabase } = await requireAdmin();
+  const notDone: string[] = [];
+  const contract = async (label: string, fields: Record<string, string>) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    fd.append("asset_ids", assetId);
+    const r = await saveContract(null, null, initialActionState, fd);
+    if (r.error) notDone.push(`${label}: ${r.error}`);
+  };
+  if (x.warranty) {
+    const w = x.warranty;
+    await contract("Warranty", { kind: w.kind, vendor_id: w.vendorId ?? "", contract_no: w.contractNo, starts_on: w.startsOn, ends_on: w.endsOn, cost: "", visits_per_year: "", coverage: "" });
+  }
+  if (x.amc?.mode === "new") {
+    const a = x.amc;
+    await contract("AMC", { kind: a.kind, vendor_id: a.vendorId, contract_no: a.contractNo, starts_on: a.startsOn, ends_on: a.endsOn, cost: a.cost, visits_per_year: a.visits, coverage: "" });
+  } else if (x.amc?.mode === "existing") {
+    const { data: c } = await supabase.from("contracts").select("id, code, kind, asset_ids").eq("organization_id", orgId).eq("id", x.amc.contractId).maybeSingle();
+    if (!c || (c.kind !== "amc" && c.kind !== "camc")) notDone.push("AMC: that contract isn't there any more. Add it from Warranty & AMC.");
+    else {
+      const { error } = await supabase.from("contracts").update({ asset_ids: [...new Set([...c.asset_ids, assetId])] }).eq("id", c.id).eq("organization_id", orgId);
+      if (error) notDone.push(`AMC ${c.code}: ${plainDbError(error, TRY_AGAIN)}`);
+    }
+  }
+  for (const templateId of x.schedules.templateIds) {
+    const r = await startSchedules(templateId, [assetId], x.schedules.firstDue);
+    if (r.error) notDone.push(`Schedule: ${r.error}`);
+    else if (r.lines[0] && r.lines[0].result !== "Scheduled") notDone.push(`Schedule: ${r.lines[0].result}`);
+  }
+  if (x.documents.libraryIds.length) {
+    const r = await linkDocuments("asset", assetId, x.documents.libraryIds, true);
+    if (r.error) notDone.push(`Documents from the library: ${r.error}`);
+  }
+  for (const u of x.documents.uploads) {
+    const fd = new FormData();
+    fd.set("title", u.title);
+    fd.set("doc_type", u.docType);
+    fd.set("file_path", u.path);
+    fd.set("file_name", u.fileName);
+    fd.append("asset_ids", assetId);
+    const r = await saveDocument(null, initialActionState, fd);
+    if (r.error) notDone.push(`${u.title}: ${r.error}`);
+  }
+  return notDone;
+}
+
+export type PhotoTicket = { error: string | null; path: string | null; url: string | null; contentType: string | null };
+
+const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+/** Step 1 of a photo upload: where to put it, and a one-time signed link
+ *  (the file goes straight from the browser to the private bucket). */
+export async function prepareAssetPhoto(file: { name: string; type: string; size: number }): Promise<PhotoTicket> {
+  const { ctx, supabase } = await requireAdmin();
+  const type = typeof file?.type === "string" ? file.type : "";
+  const size = typeof file?.size === "number" ? file.size : 0;
+  const none = { path: null, url: null, contentType: null };
+  if (!PHOTO_TYPES[type]) return { error: "Choose a photo (JPEG, PNG or WebP).", ...none };
+  if (size <= 0 || size > 10 * 1024 * 1024) return { error: "The photo can be up to 10 MB.", ...none };
+  const path = `${ctx.brand.id}/assets/${crypto.randomUUID()}.${PHOTO_TYPES[type]}`;
+  const { data, error } = await supabase.storage.from("asset-photos").createSignedUploadUrl(path);
+  if (error || !data) return { error: "Couldn't start the upload. Try again in a moment.", ...none };
+  return { error: null, path, url: data.signedUrl, contentType: type };
 }
 
 /** Change the status of one or many assets. Retiring takes a reason. */

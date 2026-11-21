@@ -1,0 +1,94 @@
+import { z } from "zod";
+import { daysBetween, parseDisplayDate } from "@/lib/dates";
+import { DOC_TYPES } from "@/lib/documents";
+
+// What the asset wizard adds with a new asset (owner, 21-11-2026): its
+// warranty, its AMC (new, or added to one that exists), preventive and
+// inspection schedules, and documents (uploaded or from the library). The
+// wizard sends them as one JSON field; the server checks them here before
+// the asset is created, then runs the same actions the normal screens use.
+
+const ddmmyyyy = z.string().regex(/^\d{2}-\d{2}-\d{4}$/, "Enter dates as DD-MM-YYYY.");
+
+export const AssetExtras = z.object({
+  warranty: z
+    .object({
+      kind: z.enum(["warranty", "extended_warranty"]),
+      vendorId: z.uuid().nullable(),
+      contractNo: z.string().trim().max(60, "Keep the warranty number under 60 characters."),
+      startsOn: ddmmyyyy,
+      endsOn: ddmmyyyy,
+    })
+    .nullable(),
+  amc: z
+    .discriminatedUnion("mode", [
+      z.object({ mode: z.literal("existing"), contractId: z.uuid("Choose the AMC from the list.") }),
+      z.object({
+        mode: z.literal("new"),
+        kind: z.enum(["amc", "camc"]),
+        vendorId: z.uuid("Choose the vendor who services it under the AMC."),
+        contractNo: z.string().trim().max(60, "Keep the AMC number under 60 characters."),
+        startsOn: ddmmyyyy,
+        endsOn: ddmmyyyy,
+        cost: z.string().trim().regex(/^(\d{1,12}(\.\d{1,2})?)?$/, "Enter the AMC cost as a number."),
+        visits: z.string().trim().regex(/^(\d{1,3})?$/, "Enter the visits a year as a whole number."),
+      }),
+    ])
+    .nullable(),
+  schedules: z.object({
+    templateIds: z.array(z.uuid()).max(20, "Choose up to 20 checklists."),
+    firstDue: z.union([ddmmyyyy, z.literal("")]),
+  }),
+  documents: z.object({
+    libraryIds: z.array(z.uuid()).max(50, "Choose up to 50 documents."),
+    uploads: z
+      .array(
+        z.object({
+          path: z.string().min(1).max(300),
+          fileName: z.string().min(1).max(200),
+          title: z.string().trim().min(1, "Give each uploaded document a title.").max(120, "Keep document titles under 120 characters."),
+          docType: z.enum(DOC_TYPES),
+        }),
+      )
+      .max(20, "Upload up to 20 documents here; add more from the asset's page."),
+  }),
+});
+
+export type AssetExtras = z.infer<typeof AssetExtras>;
+
+export const NO_EXTRAS: AssetExtras = { warranty: null, amc: null, schedules: { templateIds: [], firstDue: "" }, documents: { libraryIds: [], uploads: [] } };
+
+/** Read and check the wizard's extras; the first problem in plain words. */
+export function readExtras(raw: unknown, today: string): { extras: AssetExtras } | { error: string } {
+  if (raw === null || raw === undefined || raw === "") return { extras: NO_EXTRAS };
+  let data: unknown;
+  try {
+    data = typeof raw === "string" ? JSON.parse(raw) : raw;
+  } catch {
+    return { error: "Something went wrong with the form. Refresh the page and try again." };
+  }
+  const parsed = AssetExtras.safeParse(data);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the warranty, AMC, schedules and documents." };
+  const x = parsed.data;
+  const span = (what: string, from: string, to: string) => {
+    const a = parseDisplayDate(from);
+    const b = parseDisplayDate(to);
+    if (!a || !b) return `Enter the ${what} dates as DD-MM-YYYY.`;
+    if (daysBetween(a, b) < 0) return `The ${what} ends before it starts.`;
+    return null;
+  };
+  if (x.warranty) {
+    const p = span("warranty", x.warranty.startsOn, x.warranty.endsOn);
+    if (p) return { error: p };
+  }
+  if (x.amc?.mode === "new") {
+    const p = span("AMC", x.amc.startsOn, x.amc.endsOn);
+    if (p) return { error: p };
+  }
+  if (x.schedules.templateIds.length) {
+    const due = parseDisplayDate(x.schedules.firstDue);
+    if (!due) return { error: "Enter the first due date for the schedules as DD-MM-YYYY." };
+    if (daysBetween(today, due) < 0) return { error: "The schedules' first due date can't be in the past." };
+  }
+  return { extras: x };
+}

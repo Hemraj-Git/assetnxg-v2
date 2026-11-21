@@ -3,10 +3,10 @@ import Link from "next/link";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { FormMessage } from "@/components/ui/field";
 import { requireAdmin } from "@/lib/auth";
-import { formatDate } from "@/lib/dates";
+import { formatDate, todayIso } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { AssetForm, type AssetPrefill } from "../asset-form";
-import { loadAssetRefs } from "../data";
+import { loadAssetRefs, loadWizardOptions } from "../data";
 
 export const metadata: Metadata = { title: "Add asset" };
 
@@ -29,9 +29,11 @@ export default async function NewAssetPage({ searchParams }: PageProps<"/admin/a
   const { ctx, supabase } = await requireAdmin();
   const query = await searchParams;
   const lineId = typeof query.receipt_line === "string" && isId(query.receipt_line) ? query.receipt_line : null;
-  const [refs, line] = await Promise.all([
+  const today = todayIso(ctx.timeZone);
+  const [refs, line, options] = await Promise.all([
     loadAssetRefs(supabase, ctx.brand.id),
     lineId ? supabase.rpc("receipt_line_for_asset", { p_org: ctx.brand.id, p_line: lineId }) : Promise.resolve({ data: null }),
+    loadWizardOptions(supabase, ctx.brand.id, today),
   ]);
   const ready = refs.rooms.length > 0 && refs.subCategories.length > 0;
   const received = (line.data as ReceiptLine | null) ?? null;
@@ -48,7 +50,7 @@ export default async function NewAssetPage({ searchParams }: PageProps<"/admin/a
 
   return (
     <PageBody>
-      <PageHeader title="Add asset" description="Four short steps. Nothing is saved until you create it." />
+      <PageHeader title="Add asset" description="Short steps: what, where, specifications, then its warranty, maintenance and documents. Nothing is saved until you create it." />
       {lineId && !received && (
         <FormMessage tone="error">That received item can&apos;t be registered from here (it may already be done). You can still add the asset by hand.</FormMessage>
       )}
@@ -62,7 +64,16 @@ export default async function NewAssetPage({ searchParams }: PageProps<"/admin/a
         </FormMessage>
       )}
       {ready ? (
-        <AssetForm refs={refs} asset={null} prefill={received && received.remaining > 0 ? prefill : undefined} receiptLine={received && received.remaining > 0 ? lineId! : undefined} />
+        <AssetForm
+          refs={refs}
+          asset={null}
+          prefill={received && received.remaining > 0 ? prefill : undefined}
+          receiptLine={received && received.remaining > 0 ? lineId! : undefined}
+          options={options}
+          modules={ctx.modules}
+          today={formatDate(today)}
+          timeZone={ctx.timeZone}
+        />
       ) : (
         <FormMessage tone="error">
           Add at least one room (<Link href="/admin/locations">Locations</Link>) and one sub-category (

@@ -288,19 +288,24 @@ export function VendorsView({
   );
 }
 
-function VendorDialog({
+/** Add or edit a vendor. Also opened from the asset wizard, which gets the
+ *  new vendor back (onCreated) to select it without leaving the wizard. */
+export function VendorDialog({
   vendor,
   categories,
   onClose,
   onDone,
+  onCreated,
 }: {
   vendor: VendorRow | null;
   categories: CategoryOption[];
   onClose: () => void;
   onDone: (message: string) => void;
+  onCreated?: (vendor: { id: string; code: string; name: string }) => void;
 }) {
   const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
     const result = await saveVendor(vendor?.id ?? null, prev, formData);
+    if (result.vendor) onCreated?.(result.vendor);
     if (result.success) onDone(result.success);
     return result;
   }, initialActionState);
@@ -308,7 +313,8 @@ function VendorDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
-        <form action={action} noValidate className="contents">
+        {/* Opened inside another form (the asset wizard): keep the submit to this one. */}
+        <form action={action} noValidate className="contents" onSubmit={(e) => e.stopPropagation()}>
           <DialogHeader>
             <DialogTitle className="text-card-title">{vendor ? `Edit ${vendor.name}` : "Add vendor"}</DialogTitle>
             <DialogDescription>{vendor ? vendor.code : "The number (VND-…) is given when you save."}</DialogDescription>

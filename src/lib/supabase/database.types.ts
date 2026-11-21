@@ -388,6 +388,7 @@ export type Database = {
           model: string | null
           name: string
           notes: string | null
+          photo_path: string | null
           organization_id: string
           price: number | null
           purchase_date: string | null
@@ -416,6 +417,7 @@ export type Database = {
           model?: string | null
           name: string
           notes?: string | null
+          photo_path?: string | null
           organization_id: string
           price?: number | null
           purchase_date?: string | null
@@ -444,6 +446,7 @@ export type Database = {
           model?: string | null
           name?: string
           notes?: string | null
+          photo_path?: string | null
           organization_id?: string
           price?: number | null
           purchase_date?: string | null

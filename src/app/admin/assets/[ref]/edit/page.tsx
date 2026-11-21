@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireAdmin } from "@/lib/auth";
+import { formatDate, todayIso } from "@/lib/dates";
 import { AssetForm } from "../../asset-form";
 import { loadAsset, loadAssetRefs } from "../../data";
 
@@ -13,11 +14,19 @@ export default async function EditAssetPage({ params }: PageProps<"/admin/assets
   const { ctx, supabase } = await requireAdmin();
   const [asset, refs] = await Promise.all([loadAsset(supabase, ctx.brand.id, ref), loadAssetRefs(supabase, ctx.brand.id)]);
   if (!asset) notFound();
+  const photo = asset.photoPath ? await supabase.storage.from("asset-photos").createSignedUrl(asset.photoPath, 3600) : null;
 
   return (
     <PageBody>
       <PageHeader title={`Edit ${asset.name}`} description={`${asset.code} · the number and QR code stay the same`} />
-      <AssetForm refs={refs} asset={asset} />
+      <AssetForm
+        refs={refs}
+        asset={asset}
+        photoUrl={photo?.data?.signedUrl ?? null}
+        modules={ctx.modules}
+        today={formatDate(todayIso(ctx.timeZone))}
+        timeZone={ctx.timeZone}
+      />
     </PageBody>
   );
 }

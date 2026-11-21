@@ -26,7 +26,11 @@ const schema = z.object({
 });
 
 /** Add (id = null) or edit a vendor. */
-export async function saveVendor(id: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function saveVendor(
+  id: string | null,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState & { vendor?: { id: string; code: string; name: string } }> {
   const { ctx, supabase } = await requireAdmin();
   if (id !== null && !isId(id)) return fail(TRY_AGAIN);
 
@@ -56,11 +60,12 @@ export async function saveVendor(id: string | null, _prev: ActionState, formData
     const { data, error } = await supabase
       .from("vendors")
       .insert({ ...values, organization_id: ctx.brand.id })
-      .select("code")
+      .select("id, code")
       .single();
     if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
     refresh();
-    return ok(`${parsed.data.name} added as ${data.code}.`);
+    // The new vendor, so a form that added it (the asset wizard) can select it.
+    return { ...ok(`${parsed.data.name} added as ${data.code}.`), vendor: { id: data.id, code: data.code, name: parsed.data.name } };
   }
   const { data, error } = await supabase
     .from("vendors")

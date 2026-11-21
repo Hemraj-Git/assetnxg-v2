@@ -17,6 +17,8 @@ export type SubCategoryRef = RefOption & {
   categoryId: string;
   slaPriority: SlaPriority | null;
   fields: AssetField[];
+  /** The checklists linked to this sub-category (PM and inspection). */
+  templateIds: string[];
 };
 export type PersonRef = RefOption & { email: string };
 
@@ -40,7 +42,7 @@ export async function loadAssetRefs(supabase: Supabase, orgId: string): Promise<
     supabase.from("buildings").select("id, name, campus_id").eq("organization_id", orgId),
     supabase.from("rooms").select("id, code, name, building_id").eq("organization_id", orgId),
     supabase.from("categories").select("id, code, name").eq("organization_id", orgId),
-    supabase.from("sub_categories").select("id, code, name, category_id, sla_priority, asset_fields").eq("organization_id", orgId),
+    supabase.from("sub_categories").select("id, code, name, category_id, sla_priority, asset_fields, template_ids").eq("organization_id", orgId),
     supabase.from("vendors").select("id, code, name").eq("organization_id", orgId),
     supabase
       .from("memberships")
@@ -64,6 +66,7 @@ export async function loadAssetRefs(supabase: Supabase, orgId: string): Promise<
         categoryId: x.category_id,
         slaPriority: x.sla_priority,
         fields: storedAssetFields(x.asset_fields),
+        templateIds: x.template_ids ?? [],
       }))
       .sort(byName),
     vendors: (v.data ?? []).map((x) => ({ id: x.id, code: x.code, name: x.name })).sort(byName),
@@ -95,11 +98,12 @@ export type AssetRecord = {
   notes: string | null;
   retiredOn: string | null;
   retireReason: string | null;
+  photoPath: string | null;
   createdAt: string;
 };
 
 const RECORD_COLUMNS =
-  "id, code, name, status, sub_category_id, room_id, sla_priority, manufacturer, model, serial_no, price, purchase_date, installation_date, last_serviced_on, purchased_from_id, assigned_to, spec_values, notes, retired_on, retire_reason, created_at";
+  "id, code, name, status, sub_category_id, room_id, sla_priority, manufacturer, model, serial_no, price, purchase_date, installation_date, last_serviced_on, purchased_from_id, assigned_to, spec_values, notes, retired_on, retire_reason, photo_path, created_at";
 
 type RecordRow = {
   id: string;
@@ -122,6 +126,7 @@ type RecordRow = {
   notes: string | null;
   retired_on: string | null;
   retire_reason: string | null;
+  photo_path: string | null;
   created_at: string;
 };
 
@@ -147,6 +152,7 @@ function toRecord(x: RecordRow): AssetRecord {
     notes: x.notes,
     retiredOn: x.retired_on,
     retireReason: x.retire_reason,
+    photoPath: x.photo_path,
     createdAt: x.created_at,
   };
 }
@@ -194,4 +200,41 @@ export async function loadAssetActivity(supabase: Supabase, orgId: string, asset
     const status = (after.status as AssetStatus | undefined) ?? null;
     return { at: row.at, action: row.action as ActivityEntry["action"], actorId: row.actor_id, changed, status };
   });
+}
+
+/** What the asset wizard offers besides the asset itself: checklists to
+ *  schedule, AMCs it can join, and the document library. */
+export type WizardOptions = {
+  templates: { id: string; title: string; kind: "pm" | "inspection"; repeats: string }[];
+  amcs: { id: string; code: string; kind: "amc" | "camc"; vendorName: string; startsOn: string; endsOn: string; assets: number }[];
+  library: { id: string; code: string; title: string; docType: string; fileName: string }[];
+};
+
+export async function loadWizardOptions(supabase: Supabase, orgId: string, today: string): Promise<WizardOptions> {
+  const [t, c, d, v] = await Promise.all([
+    supabase.from("checklist_templates").select("id, title, kind, repeats").eq("organization_id", orgId).order("title"),
+    supabase
+      .from("contracts")
+      .select("id, code, kind, vendor_id, starts_on, ends_on, asset_ids")
+      .eq("organization_id", orgId)
+      .in("kind", ["amc", "camc"])
+      .gte("ends_on", today)
+      .order("ends_on"),
+    supabase.from("documents").select("id, code, title, doc_type, file_name").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(1000),
+    supabase.from("vendors").select("id, name").eq("organization_id", orgId),
+  ]);
+  const vendor = new Map((v.data ?? []).map((x) => [x.id, x.name]));
+  return {
+    templates: (t.data ?? []).filter((x) => x.kind === "pm" || x.kind === "inspection").map((x) => ({ id: x.id, title: x.title, kind: x.kind as "pm" | "inspection", repeats: x.repeats })),
+    amcs: (c.data ?? []).map((x) => ({
+      id: x.id,
+      code: x.code,
+      kind: x.kind as "amc" | "camc",
+      vendorName: (x.vendor_id && vendor.get(x.vendor_id)) || "No vendor",
+      startsOn: x.starts_on,
+      endsOn: x.ends_on,
+      assets: x.asset_ids.length,
+    })),
+    library: (d.data ?? []).map((x) => ({ id: x.id, code: x.code, title: x.title, docType: x.doc_type, fileName: x.file_name })),
+  };
 }

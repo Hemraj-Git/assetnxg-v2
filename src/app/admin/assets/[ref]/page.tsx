@@ -109,10 +109,19 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
   const age = assetAge(asset.installationDate ?? asset.purchaseDate, today);
 
   const specs = (sub?.fields ?? []).map((f) => ({ k: f.label, v: specDisplay(f, asset.specValues[f.key]) || "—" }));
+  const photo = asset.photoPath ? await supabase.storage.from("asset-photos").createSignedUrl(asset.photoPath, 3600) : null;
+  // Set up with the asset in the wizard but not done (each with its reason).
+  const notDone = typeof query.notdone === "string" ? query.notdone.slice(0, 900).split(" · ").filter(Boolean) : [];
 
   return (
     <PageBody>
       {query.added === "1" && <FormMessage tone="success">{asset.code} created.</FormMessage>}
+      {notDone.length > 0 && (
+        <FormMessage tone="error">
+          The asset is saved, but {notDone.length === 1 ? "this wasn't" : "these weren't"} done. Add {notDone.length === 1 ? "it" : "them"} below:{" "}
+          {notDone.join(" · ")}
+        </FormMessage>
+      )}
       {query.saved === "1" && <FormMessage tone="success">Saved.</FormMessage>}
       {asset.status === "retired" && (
         <FormMessage tone="error">
@@ -122,7 +131,11 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
       )}
 
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1.5">
+        {photo?.data?.signedUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- a private, short-lived signed link
+          <img src={photo.data.signedUrl} alt={`${asset.name}`} className="size-24 flex-none rounded-md border border-border object-cover" />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="id text-[13px] text-text-2">{asset.code}</span>
             <AssetStatusChip status={asset.status} />
