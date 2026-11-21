@@ -188,6 +188,15 @@ export async function requireProcurementDesk() {
   return member;
 }
 
+/** Requisitions on the desk: the procurement roles, and Admins, who see
+ *  them too (owner, 21-11-2026). RLS decides which rows. */
+export async function requireRequisitionsDesk() {
+  const member = await requireModule("procurement");
+  const access = deskAccess(member.ctx.roles, member.ctx.modules);
+  if (!access.procurement && !access.admin) notFound();
+  return { ...member, access };
+}
+
 // ───────────── Super-admin console ─────────────
 
 export type PlatformAdmin = { id: string; email: string | null; fullName: string | null };

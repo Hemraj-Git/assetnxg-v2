@@ -48,6 +48,7 @@ export function RequisitionsView({
   timeZone,
   vendors,
   handlesQuotations,
+  poDesk,
   now,
 }: {
   rows: RequisitionRow[];
@@ -62,6 +63,8 @@ export function RequisitionsView({
   vendors: { id: string; name: string }[];
   /** The Procurement Executive or Manager: records and chooses quotations. */
   handlesQuotations: boolean;
+  /** Uses the purchase-order page (the procurement roles; not Admins only). */
+  poDesk: boolean;
   /** When the page was made (ISO), for the urgent clock. */
   now: string;
 }) {
@@ -289,9 +292,13 @@ export function RequisitionsView({
                 <DrawerSection title="Purchase order">
                   {open.purchaseOrder ? (
                     <p className="text-cell">
-                      <Link href={`/admin/procurement/purchase-orders?open=${open.purchaseOrder.id}&view=all`} className="id">
-                        {open.purchaseOrder.code}
-                      </Link>{" "}
+                      {poDesk ? (
+                        <Link href={`/admin/procurement/purchase-orders?open=${open.purchaseOrder.id}&view=all`} className="id">
+                          {open.purchaseOrder.code}
+                        </Link>
+                      ) : (
+                        <span className="id">{open.purchaseOrder.code}</span>
+                      )}{" "}
                       · {PO_STATUS_LABEL[open.purchaseOrder.status]}
                     </p>
                   ) : (

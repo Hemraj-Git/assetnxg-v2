@@ -94,18 +94,20 @@ begin
   ok := ok and (select count(*) from public.requisitions where id = q1) = 1;
   perform set_config('request.jwt.claims', json_build_object('sub', u_acc, 'role', 'authenticated')::text, true);
   ok := ok and (select count(*) from public.requisitions where id = q1) = 1;
-  label := 'the requester, heads above, the Executive and Accounts see it';
+  -- Admins too (owner, 21-11-2026), with the items and approvals.
+  perform set_config('request.jwt.claims', json_build_object('sub', u_adm, 'role', 'authenticated')::text, true);
+  ok := ok and (select count(*) from public.requisitions where id = q1) = 1 and (select count(*) from public.requisition_items where requisition_id = q1) = 1
+        and (select count(*) from public.approvals where entity_id = q1) = 2;
+  label := 'the requester, heads above, the Executive, Accounts and Admins see it';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', u_oth, 'role', 'authenticated')::text, true);
   ok := (select count(*) from public.requisitions where id = q1) = 0 and (select count(*) from public.requisition_items where requisition_id = q1) = 0;
-  perform set_config('request.jwt.claims', json_build_object('sub', u_adm, 'role', 'authenticated')::text, true);
-  ok := ok and (select count(*) from public.requisitions where id = q1) = 0;
   perform set_config('request.jwt.claims', json_build_object('sub', u_b, 'role', 'authenticated')::text, true);
   perform set_config('request.headers', json_build_object('x-org-id', org_b)::text, true);
   ok := ok and (select count(*) from public.requisitions) = 0;
   perform set_config('request.headers', json_build_object('x-org-id', org_a)::text, true);
-  label := 'staff of another department, Admins and other clients don''t';
+  label := 'staff of another department and other clients don''t';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   -- ── Deciding ────────────────────────────────────────────────────────────

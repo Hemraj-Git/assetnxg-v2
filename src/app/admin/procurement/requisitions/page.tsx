@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
-import { requireProcurementDesk } from "@/lib/auth";
+import { requireRequisitionsDesk } from "@/lib/auth";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol } from "@/lib/money";
 import { loadRequisition, loadRequisitions } from "@/lib/requisitions-server";
@@ -19,9 +19,9 @@ export const metadata: Metadata = { title: "Requisitions" };
 
 // Requisitions (06 §B 5.1, 5.5): what departments need, and the approvals
 // waiting for me. For the procurement roles on the desk (owner,
-// 19-11-2026); RLS shows each person only what they may see.
+// 19-11-2026) and Admins (21-11-2026); RLS shows each person only what they may see.
 export default async function RequisitionsPage({ searchParams }: PageProps<"/admin/procurement/requisitions">) {
-  const { ctx, supabase } = await requireProcurementDesk();
+  const { ctx, supabase, access } = await requireRequisitionsDesk();
   const query = await searchParams;
   const handlesQuotations = ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager");
   const [all, org, vendors] = await Promise.all([
@@ -64,6 +64,7 @@ export default async function RequisitionsPage({ searchParams }: PageProps<"/adm
         timeZone={ctx.timeZone}
         vendors={vendors.data ?? []}
         handlesQuotations={handlesQuotations}
+        poDesk={access.procurement}
         now={new Date().toISOString()}
       />
     </PageBody>

@@ -78,6 +78,12 @@
   - KPIs (§8), the monthly urgent review and CASE-log alerts (5.6.3);
   - automatic non-conformity flags (§9.2) and retention periods (§7).
 
+### Decisions (owner, 21-11-2026)
+
+- **Admins see requisitions** on the desk (Procurement → Requisitions), with their items, approvals and quotations. They raise or approve one only where they could anyway (their own department, or a step that is theirs). The purchase-order and invoice pages stay with the procurement roles.
+- **The SoMS purchase-order number** follows its file-naming rule (§7.1, `[Document Reference]-[Category]-[Year]-[Version]`) with the running number before the version: `SOMSQP-PRO-01-FL5-PO-2026-0001-v1`. Set on "Who approves what" → Rules: number prefix `SOMSQP-PRO-01-FL5-PO`, number ends with `v1`. Other clients keep `PO-2026-0001` unless they set their own.
+- **Email:** Resend is the likely provider, after a later discussion. Until then the purchase order is emailed by hand (download the PDF, then record who it was sent to), and alerts are in-app and push only.
+
 ### Roles
 
 Roles are per membership and combinable.

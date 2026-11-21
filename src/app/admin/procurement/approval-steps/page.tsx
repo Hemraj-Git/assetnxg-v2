@@ -64,6 +64,7 @@ export default async function ApprovalStepsPage() {
           poAddress: s?.po_delivery_address ?? "",
           poCopies: s?.po_copy_user_ids ?? [],
           poPrefix: (s?.number_prefixes as Record<string, string> | null)?.purchase_order ?? "",
+          poEnding: s?.po_number_ending ?? "",
         }}
         copyChoices={copyChoices}
       />

@@ -132,3 +132,19 @@ describe("destinationsFor", () => {
     expect(destinationsFor(ALL_MODULES)).toHaveLength(pages.length);
   });
 });
+
+describe("who sees the procurement pages", () => {
+  const procurementPages = (access: { admin: boolean; procurement: boolean }) =>
+    navForModules(["procurement"], NAV, access)
+      .find((g) => g.label === "Procurement")
+      ?.items.map((i) => i.label) ?? [];
+
+  it("Admins see requisitions only (owner, 21-11-2026)", () => {
+    expect(procurementPages({ admin: true, procurement: false })).toEqual(["Requisitions"]);
+  });
+
+  it("procurement roles see the whole flow, and no Admin pages", () => {
+    expect(procurementPages({ admin: false, procurement: true })).toEqual(["Requisitions", "Purchase orders", "Invoices"]);
+    expect(labels(navForModules(["procurement"], NAV, { admin: false, procurement: true }))).not.toContain("Assets");
+  });
+});

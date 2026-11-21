@@ -23,6 +23,7 @@ type Rules = {
   poAddress: string;
   poCopies: string[];
   poPrefix: string;
+  poEnding: string;
 };
 type CopyChoice = { id: string; name: string; roles: string };
 
@@ -270,7 +271,16 @@ function RulesPanel({ rules, copyChoices }: { rules: Rules; copyChoices: CopyCho
           maxLength={40}
           defaultValue={rules.poPrefix}
           placeholder="PO"
-          help="Numbers read <prefix>-<year>-0001, e.g. SOMSQP-PRO-01-FL5-PO-2026-0001. Blank: PO."
+          help="Numbers read <prefix>-<year>-0001. Blank: PO. SoMS: SOMSQP-PRO-01-FL5-PO."
+        />
+        <TextField
+          label="Number ends with"
+          name="po_ending"
+          optional
+          maxLength={20}
+          defaultValue={rules.poEnding}
+          placeholder="v1"
+          help="Added after the running number. SoMS: v1, so numbers read SOMSQP-PRO-01-FL5-PO-2026-0001-v1. Changes apply to new purchase orders."
         />
         <div className="flex flex-col gap-1.5">
           <label htmlFor="po_delivery_address" className="text-[13px] font-medium">

@@ -3,7 +3,7 @@
 -- quotation locked, issuing (requester and copy recipients told), the
 -- vendor's acknowledgement, cancelling, who sees and who may write.
 --
--- Leaves NOTHING behind. "RESULT: n passed, 0 failed" = good. (19-11-2026: 13 passed.)
+-- Leaves NOTHING behind. "RESULT: n passed, 0 failed" = good. (21-11-2026: 15 passed.)
 
 do $test$
 declare
@@ -146,12 +146,24 @@ begin
   perform public.choose_quotation(org_a, quo2, 'Alpha can''t supply');
   execute 'reset role';
   update public.requisitions set status = 'approved' where id = q1;  -- as if Accounts approved again
+  -- The SoMS number (owner, 21-11-2026): prefix, year, running number, then the version.
+  update public.procurement_settings
+  set number_prefixes = number_prefixes || '{"purchase_order": "SOMSQP-PRO-01-FL5-PO"}', po_number_ending = 'v1'
+  where organization_id = org_a;
   execute 'set local role authenticated';
   po2 := public.create_purchase_order(org_a, q1);
   execute 'reset role';
   ok := exists (select 1 from public.purchase_orders where id = po and status = 'cancelled' and cancelled_reason = 'Vendor can''t supply')
     and exists (select 1 from public.purchase_orders where id = po2 and status = 'draft' and vendor_id = v2 and total = 3000);
   label := 'cancelled: the quotation can be changed and a new purchase order raised';
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
+  ok := (select code from public.purchase_orders where id = po2) = 'SOMSQP-PRO-01-FL5-PO-' || extract(year from private.org_today(org_a)) || '-0002-v1';
+  label := 'the SoMS format: SOMSQP-PRO-01-FL5-PO-<year>-0002-v1 (the running number carries on)';
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
+  label := 'an ending with spaces or symbols is refused';
+  begin update public.procurement_settings set po_number_ending = 'v 1/' where organization_id = org_a; ok := false; exception when check_violation then ok := true; end;
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   raise exception E'\n%RESULT: % passed, % failed', report, passed, failed;

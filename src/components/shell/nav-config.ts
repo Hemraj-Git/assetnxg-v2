@@ -40,9 +40,10 @@ export type NavLeaf = {
   /** The page has its own route, so the "arrives in phase N" placeholder
    *  doesn't generate it. */
   built?: true;
-  /** Who sees it: Admins (default), or the procurement roles that use the
-   *  desk for procurement only (owner, 19-11-2026). */
-  audience?: "procurement";
+  /** Who sees it: Admins (default), the procurement roles that use the
+   *  desk for procurement only (owner, 19-11-2026), or both (requisitions,
+   *  owner 21-11-2026). */
+  audience?: "procurement" | "procurement_and_admin";
 };
 
 export type NavItem = NavLeaf & {
@@ -88,7 +89,7 @@ export const NAV: NavGroup[] = [
   {
     label: "Procurement",
     items: [
-      { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement", built: true },
+      { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "Purchase orders", href: "/admin/procurement/purchase-orders", icon: FileText, phase: 5, module: "procurement", audience: "procurement", built: true },
       { label: "Invoices", href: "/admin/procurement/invoices", icon: Receipt, phase: 5, module: "procurement", audience: "procurement", built: true },
     ],
@@ -122,7 +123,8 @@ export const NAV: NavGroup[] = [
 /** Everything on the desk (an Admin who also has a procurement role). */
 export const FULL_DESK: DeskAccess = { admin: true, procurement: true };
 
-const seen = (leaf: NavLeaf, access: DeskAccess) => (leaf.audience === "procurement" ? access.procurement : access.admin);
+const seen = (leaf: NavLeaf, access: DeskAccess) =>
+  leaf.audience === "procurement" ? access.procurement : leaf.audience === "procurement_and_admin" ? access.procurement || access.admin : access.admin;
 
 /** The navigation for a client and a person: entries whose module is off,
  *  or that aren't for this person, are left out; a parent keeps only the

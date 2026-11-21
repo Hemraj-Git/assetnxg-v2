@@ -1836,6 +1836,7 @@ export type Database = {
           updated_at: string
           po_delivery_address: string | null
           po_terms: string | null
+          po_number_ending: string | null
         }
         Insert: {
           amount_includes_tax?: boolean
@@ -1849,6 +1850,7 @@ export type Database = {
           updated_at?: string
           po_delivery_address?: string | null
           po_terms?: string | null
+          po_number_ending?: string | null
         }
         Update: {
           amount_includes_tax?: boolean
@@ -1862,6 +1864,7 @@ export type Database = {
           updated_at?: string
           po_delivery_address?: string | null
           po_terms?: string | null
+          po_number_ending?: string | null
         }
         Relationships: [
           {

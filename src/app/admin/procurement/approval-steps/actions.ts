@@ -126,6 +126,9 @@ export async function saveRules(_prev: ActionState, formData: FormData): Promise
   const prefix = text(formData, "po_prefix").toUpperCase();
   if (prefix && !/^[A-Z0-9]+(-[A-Z0-9]+)*$/.test(prefix)) return fail("The number prefix: letters, digits and single hyphens, e.g. SOMSQP-PRO-01-FL5-PO.");
   if (prefix.length > 40) return fail("Keep the number prefix under 40 characters.");
+  const ending = text(formData, "po_ending");
+  if (ending && !/^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$/.test(ending)) return fail("The number ending: letters, digits and single hyphens, e.g. v1.");
+  if (ending.length > 20) return fail("Keep the number ending under 20 characters.");
   const terms = text(formData, "po_terms");
   const address = text(formData, "po_delivery_address");
   if (terms.length > 5000) return fail("Keep the terms under 5,000 characters.");
@@ -145,6 +148,7 @@ export async function saveRules(_prev: ActionState, formData: FormData): Promise
       one_approval_per_person: formData.get("one_approval_per_person") === "on",
       amount_includes_tax: formData.get("amount_includes_tax") === "on",
       number_prefixes: prefixes,
+      po_number_ending: ending || null,
       po_terms: terms || null,
       po_delivery_address: address || null,
       po_copy_user_ids: copies,
