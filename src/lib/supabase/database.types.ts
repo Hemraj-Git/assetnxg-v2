@@ -3694,6 +3694,10 @@ export type Database = {
         Args: { p_id: string; p_kind: string; p_name: string; p_org: string; p_path: string; p_size: number; p_table: string; p_type: string }
         Returns: string
       }
+      cancel_assistant_action: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
       cancel_goods_receipt: {
         Args: { p_id: string; p_org: string; p_reason: string }
         Returns: undefined
@@ -3713,6 +3717,10 @@ export type Database = {
       cancel_requisition: {
         Args: { p_id: string; p_org: string; p_reason: string | null }
         Returns: undefined
+      }
+      claim_assistant_action: {
+        Args: { p_id: string; p_payload: Json | null }
+        Returns: Json
       }
       close_material_request: {
         Args: { p_id: string; p_note: string; p_org: string }
@@ -4011,6 +4019,10 @@ export type Database = {
       save_stock_count: {
         Args: { p_id: string; p_lines: Json; p_org: string }
         Returns: number
+      }
+      settle_assistant_action: {
+        Args: { p_done: boolean; p_id: string; p_result: Json | null }
+        Returns: undefined
       }
       set_contract_reminder_days: {
         Args: { p_days: number[]; p_org: string }

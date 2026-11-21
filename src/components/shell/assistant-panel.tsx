@@ -2,19 +2,30 @@
 
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
-import { ArrowUp, History, Loader2, MessageSquarePlus, Sparkles, Square, Trash2 } from "lucide-react";
+import { ArrowUp, Check, CircleCheck, History, Loader2, MessageSquarePlus, Pencil, Sparkles, Square, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DetailDrawer, DrawerHeader } from "@/components/ui/detail-drawer";
 import { inputClass } from "@/components/ui/field";
-import { deleteConversation, listConversations, loadConversation, type ChatLine, type ConversationItem } from "@/lib/assistant-actions";
+import {
+  cancelAssistantAction,
+  confirmAssistantAction,
+  deleteConversation,
+  listConversations,
+  loadConversation,
+  type ChatAction,
+  type ChatLine,
+  type ConversationItem,
+} from "@/lib/assistant-actions";
+import { ACTION_TITLE, EDITABLE, actionLines } from "@/lib/assistant/catalog";
 import { parseMarkdown, type Inline } from "@/lib/assistant/markdown";
+import { PRIORITY_LABEL, SLA_PRIORITIES } from "@/lib/categories";
 import type { AssistantEvent } from "@/app/api/assistant/route";
 import { formatDate } from "@/lib/dates";
 import { cn } from "cn";
 
 // "Ask AssetNXG" (06 §C): a chat panel on the desk. Answers stream in; record
-// numbers link to the record. It only reads for now; proposed actions with
-// Confirm come next.
+// numbers link to the record. A suggested change shows as a card with
+// Confirm / Edit / Cancel; Confirm runs the normal screen's action.
 
 const EXAMPLES = ["Which jobs are overdue?", "What warranties or AMCs end in the next 60 days?", "Which store items are low?", "Give me last month's numbers."];
 
@@ -88,7 +99,14 @@ export function AssistantPanel({ timeZone }: { timeZone: string }) {
             setWorking(null);
             append(e.v);
           } else if (e.t === "tool") setWorking(e.label);
-          else if (e.t === "error") setError(e.message);
+          else if (e.t === "action") {
+            // The card goes where it happened; the rest of the answer follows it.
+            const card: ChatLine = { role: "action", action: { ...e.action, result: null } };
+            setLines((l) => {
+              const lastLine = l.at(-1);
+              return lastLine?.role === "assistant" && !lastLine.text ? [...l.slice(0, -1), card, lastLine] : [...l, card, { role: "assistant", text: "" }];
+            });
+          } else if (e.t === "error") setError(e.message);
         }
       }
     } catch (err) {
@@ -96,8 +114,8 @@ export function AssistantPanel({ timeZone }: { timeZone: string }) {
     } finally {
       setWorking(null);
       abort.current = null;
-      // Drop an empty reply bubble (stopped, or an error before any text).
-      setLines((l) => (l.at(-1)?.role === "assistant" && !l.at(-1)?.text ? l.slice(0, -1) : l));
+      // Drop empty reply bubbles (stopped, an error before any text, or nothing after a card).
+      setLines((l) => l.filter((x) => x.role !== "assistant" || x.text));
     }
   };
 
@@ -161,7 +179,7 @@ export function AssistantPanel({ timeZone }: { timeZone: string }) {
           ) : lines.length === 0 ? (
             <div className="flex flex-col gap-3">
               <p className="text-[13.5px] text-text-2">
-                Ask about your jobs, requests, inspections, assets, contracts, stock or purchases. Answers use only what you can see in AssetNXG. It can&apos;t change anything yet.
+                Ask about your jobs, requests, inspections, assets, contracts, stock or purchases. Answers use only what you can see in AssetNXG. It can also prepare a request, job, assignment, preventive schedule or purchase request for you to confirm.
               </p>
               <div className="flex flex-col gap-1.5">
                 {EXAMPLES.map((x) => (
@@ -178,6 +196,13 @@ export function AssistantPanel({ timeZone }: { timeZone: string }) {
                   <p key={i} className="ml-8 self-end rounded-md bg-primary-weak px-3 py-2 text-[13.5px] whitespace-pre-wrap">
                     {l.text}
                   </p>
+                ) : l.role === "action" ? (
+                  <ActionCard
+                    key={l.action.id}
+                    action={l.action}
+                    onNavigate={() => setOpen(false)}
+                    onChange={(next) => setLines((all) => all.map((x) => (x.role === "action" && x.action.id === next.id ? { role: "action", action: next } : x)))}
+                  />
                 ) : (
                   <Answer key={i} text={l.text} onNavigate={() => setOpen(false)} />
                 ),
@@ -264,6 +289,112 @@ function Answer({ text, onNavigate }: { text: string; onNavigate: () => void }) 
         ) : (
           <p key={i}>{inline(b.parts)}</p>
         ),
+      )}
+    </div>
+  );
+}
+
+/** A suggested change: what will be made, then Confirm / Edit / Cancel. */
+function ActionCard({ action, onChange, onNavigate }: { action: ChatAction; onChange: (a: ChatAction) => void; onNavigate: () => void }) {
+  const fields = EDITABLE[action.kind];
+  const [editing, setEditing] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [problem, setProblem] = useState<string | null>(action.status === "proposed" ? (action.result?.error ?? null) : null);
+  const [busy, start] = useTransition();
+  const payload = (action.payload ?? {}) as Record<string, unknown>;
+  const lines = actionLines(action.kind, editing ? { ...payload, ...values } : payload);
+
+  const openEdit = () => {
+    setValues(Object.fromEntries(fields.map((f) => [f.key, typeof payload[f.key] === "string" ? (payload[f.key] as string) : ""])));
+    setEditing(true);
+  };
+  const confirm = () =>
+    start(async () => {
+      const r = await confirmAssistantAction(action.id, editing ? values : null);
+      if (r.action) onChange(r.action);
+      setProblem(r.error);
+      if (!r.error) setEditing(false);
+    });
+  const cancel = () =>
+    start(async () => {
+      const r = await cancelAssistantAction(action.id);
+      if (r.error) setProblem(r.error);
+      else onChange({ ...action, status: "cancelled" });
+    });
+
+  const done = action.status === "confirmed";
+  const closed = done || action.status === "cancelled" || action.status === "failed";
+  return (
+    <div className={cn("flex flex-col gap-2 rounded-md border px-3 py-2.5 text-[13.5px]", done ? "border-success/40 bg-success-tint" : "border-border-strong bg-raised")}>
+      <p className="flex items-center gap-1.5 font-semibold">
+        {done ? <CircleCheck aria-hidden className="size-4 text-success" /> : <Sparkles aria-hidden className="size-4 text-primary-ink" />}
+        {ACTION_TITLE[action.kind]}
+        {action.status === "cancelled" && <span className="font-normal text-text-3">· cancelled</span>}
+      </p>
+      {editing ? (
+        <div className="flex flex-col gap-2">
+          {fields.map((f) => (
+            <label key={f.key} className="flex flex-col gap-1">
+              <span className="text-xs text-text-2">
+                {f.label}
+                {f.type === "date" ? " (DD-MM-YYYY)" : ""}
+              </span>
+              {f.type === "textarea" ? (
+                <textarea rows={3} value={values[f.key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} className={cn(inputClass, "h-auto py-1.5")} />
+              ) : f.type === "priority" ? (
+                <select value={values[f.key] ?? "medium"} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} className={cn(inputClass, "h-8")}>
+                  {SLA_PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {PRIORITY_LABEL[p]}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input value={values[f.key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} className={cn(inputClass, "h-8")} />
+              )}
+            </label>
+          ))}
+          <p className="text-xs text-text-3">To change the room, asset or person, ask the assistant.</p>
+        </div>
+      ) : (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          {lines.map((l) => (
+            <Fragment key={l.label}>
+              <dt className="text-text-2">{l.label}</dt>
+              <dd className="min-w-0 break-words whitespace-pre-line">{l.value}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+      {done && action.result?.message && (
+        <p className="text-success-ink">
+          {action.result.message}{" "}
+          {action.result.link && (
+            <Link href={action.result.link} onClick={onNavigate} className="font-medium">
+              Open
+            </Link>
+          )}
+        </p>
+      )}
+      {problem && !closed && (
+        <p role="alert" className="text-danger-ink">
+          {problem}
+        </p>
+      )}
+      {!closed && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" loading={busy} disabled={action.status === "confirming"} onClick={confirm}>
+            <Check aria-hidden /> Confirm
+          </Button>
+          {fields.length > 0 && !editing && (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={openEdit}>
+              <Pencil aria-hidden /> Edit
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" disabled={busy || action.status === "confirming"} onClick={editing ? () => setEditing(false) : cancel}>
+            <X aria-hidden /> {editing ? "Back" : "Cancel"}
+          </Button>
+        </div>
       )}
     </div>
   );

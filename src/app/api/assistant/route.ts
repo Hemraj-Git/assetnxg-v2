@@ -1,8 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { ASSISTANT_MODEL, SYSTEM_PROMPT, factsFor, titleFrom } from "@/lib/assistant/prompt";
+import { PROPOSE_LABEL, proposalTools, type ProposedAction } from "@/lib/assistant/propose";
 import { TOOL_LABEL, assistantTools } from "@/lib/assistant/tools";
-import { getOrgContext } from "@/lib/auth";
+import { getOrgContext, isAdmin } from "@/lib/auth";
 import { formatDate, todayIso } from "@/lib/dates";
 import { MODULE_INFO } from "@/lib/modules";
 import { currencySymbol } from "@/lib/money";
@@ -28,6 +29,7 @@ export type AssistantEvent =
   | { t: "conversation"; id: string; title: string }
   | { t: "text"; v: string }
   | { t: "tool"; label: string }
+  | { t: "action"; action: ProposedAction }
   | { t: "done" }
   | { t: "error"; message: string };
 
@@ -95,8 +97,6 @@ export async function POST(request: Request) {
     currency: currencySymbol(org.data?.currency ?? "INR"),
     modules: ctx.modules.map((m) => MODULE_INFO[m].label).join(", ") || "core features only",
   });
-  const tools = assistantTools({ supabase, orgId: ctx.brand.id, modules: ctx.modules, timeZone: ctx.timeZone, today });
-
   const client = new Anthropic();
   const encoder = new TextEncoder();
 
@@ -104,6 +104,12 @@ export async function POST(request: Request) {
     async start(controller) {
       const send = (e: AssistantEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
       send({ t: "conversation", id: conversation.id, title: conversation.title });
+      const toolCtx = { supabase, orgId: ctx.brand.id, modules: ctx.modules, timeZone: ctx.timeZone, today };
+      // Read tools, then the suggestion tools; a fixed list, so it stays cached.
+      const tools = [
+        ...assistantTools(toolCtx),
+        ...proposalTools({ ...toolCtx, conversationId: conversation.id, isAdmin: isAdmin(ctx.roles), onProposal: (action) => send({ t: "action", action }) }),
+      ];
 
       const usage = new Map<string, { input: number; output: number; cacheRead: number; cacheWrite: number }>();
       let last: Anthropic.Beta.BetaMessage | null = null;
@@ -141,7 +147,7 @@ export async function POST(request: Request) {
                   wroteText = true;
                   send({ t: "text", v: event.delta.text });
                 } else if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
-                  send({ t: "tool", label: TOOL_LABEL[event.content_block.name] ?? "Looking it up" });
+                  send({ t: "tool", label: TOOL_LABEL[event.content_block.name] ?? PROPOSE_LABEL[event.content_block.name] ?? "Looking it up" });
                 }
               }
               const m = await turn.finalMessage();
