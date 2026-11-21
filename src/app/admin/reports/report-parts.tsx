@@ -57,7 +57,7 @@ export function ReportLibrary({ reports }: { reports: Pick<ReportDef, "key" | "t
     <div className="flex flex-col gap-6">
       {groups.map((g) => (
         <section key={g.name} className="flex flex-col gap-2">
-          <h2 className="text-card">{g.name}</h2>
+          <h2 className="text-card-title">{g.name}</h2>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {g.items.map((r) => {
               const fav = favs.includes(r.key);

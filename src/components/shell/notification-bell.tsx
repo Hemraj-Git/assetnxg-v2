@@ -217,7 +217,7 @@ export function NotificationBell({ userId, orgId, timeZone, items, unread }: Bel
         className="w-[380px] max-w-[calc(100vw-1rem)]"
       >
         <div className="flex items-center justify-between gap-2 pt-3 pr-3 pb-2 pl-4">
-          <h2 className="text-card">Notifications</h2>
+          <h2 className="text-card-title">Notifications</h2>
           <Button
             variant="ghost"
             size="sm"

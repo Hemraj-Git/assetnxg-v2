@@ -17,7 +17,7 @@ export function NewClientForm() {
       {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
 
       <section className="flex flex-col gap-4 rounded-md border border-border bg-surface p-6">
-        <h2 className="text-card">Client</h2>
+        <h2 className="text-card-title">Client</h2>
         <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
           <TextField label="Name" name="name" required placeholder="School of Maritime Studies" />
           <TextField label="Short name" name="short_name" required placeholder="SoMS" help="Shown where space is tight." />
@@ -43,7 +43,7 @@ export function NewClientForm() {
 
       <section className="flex flex-col gap-4 rounded-md border border-border bg-surface p-6">
         <div className="flex flex-col gap-1">
-          <h2 className="text-card">Modules</h2>
+          <h2 className="text-card-title">Modules</h2>
           <p className="text-small text-text-2">
             Always included: dashboard, locations, categories, assets, documents, vendors, people, QR codes and reports.
           </p>
@@ -63,7 +63,7 @@ export function NewClientForm() {
       </section>
 
       <section className="flex flex-col gap-4 rounded-md border border-border bg-surface p-6">
-        <h2 className="text-card">First Admin</h2>
+        <h2 className="text-card-title">First Admin</h2>
         <TextField
           label="Email"
           name="admin_email"

@@ -380,7 +380,7 @@ function InviteDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Invite a person</DialogTitle>
+            <DialogTitle className="text-card-title">Invite a person</DialogTitle>
             <DialogDescription>
               They get an email to choose a password. Someone who already uses AssetNXG can sign in straight away.
             </DialogDescription>
@@ -438,7 +438,7 @@ function EditDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Edit {person.name}</DialogTitle>
+            <DialogTitle className="text-card-title">Edit {person.name}</DialogTitle>
             <DialogDescription>{person.email}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
@@ -584,7 +584,7 @@ function StandInDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Stand-in for {person.name}</DialogTitle>
+            <DialogTitle className="text-card-title">Stand-in for {person.name}</DialogTitle>
             <DialogDescription>
               Between these dates, approvals that would go to {person.name} go to the stand-in instead. A
               stand-in never approves their own requisitions, and a head&apos;s own requisitions still go up.

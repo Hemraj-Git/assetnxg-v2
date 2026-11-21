@@ -103,7 +103,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
       )}
 
       <section aria-label="Needs attention" className="flex flex-col gap-2">
-        <h2 className="text-card">Needs attention</h2>
+        <h2 className="text-card-title">Needs attention</h2>
         {attention.length === 0 ? (
           <p className="flex items-center gap-2 text-small text-text-2">
             <CircleCheck aria-hidden className="size-4 text-success" /> Nothing overdue or waiting.

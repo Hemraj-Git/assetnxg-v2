@@ -164,7 +164,7 @@ function ChooseDocuments({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle className="text-card">Choose from library</DialogTitle>
+          <DialogTitle className="text-card-title">Choose from library</DialogTitle>
           <DialogDescription>Attach documents already in the library to {target.label}.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">

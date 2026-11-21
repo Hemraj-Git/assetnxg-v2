@@ -332,7 +332,7 @@ function CategoryDialog({
       <DialogContent size="sm">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">{category ? `Edit ${category.name}` : "Add category"}</DialogTitle>
+            <DialogTitle className="text-card-title">{category ? `Edit ${category.name}` : "Add category"}</DialogTitle>
             <DialogDescription>
               {category ? `${category.code} (the code stays the same)` : "The code is made from the name, e.g. Electrical → ELEC."}
             </DialogDescription>
@@ -397,7 +397,7 @@ function SubCategoryDialog({
       <DialogContent size="lg">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">{sub ? `Edit ${sub.name}` : `Add a sub-category to ${category.name}`}</DialogTitle>
+            <DialogTitle className="text-card-title">{sub ? `Edit ${sub.name}` : `Add a sub-category to ${category.name}`}</DialogTitle>
             <DialogDescription>
               {sub ? `${sub.code} (the code stays the same)` : `The code is made from the name, e.g. ${category.code}-LIGH.`}
             </DialogDescription>

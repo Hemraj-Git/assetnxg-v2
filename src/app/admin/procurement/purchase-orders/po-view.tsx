@@ -388,7 +388,7 @@ function ChangeDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle className="text-card">Change {po.code}</DialogTitle>
+          <DialogTitle className="text-card-title">Change {po.code}</DialogTitle>
           <DialogDescription>Items and prices come from the chosen quotation and don&apos;t change here.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
@@ -452,7 +452,7 @@ export function SimpleDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">{title}</DialogTitle>
+          <DialogTitle className="text-card-title">{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">

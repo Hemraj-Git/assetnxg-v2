@@ -68,7 +68,7 @@ export function BookDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Book a room</DialogTitle>
+            <DialogTitle className="text-card-title">Book a room</DialogTitle>
             <DialogDescription>One or many dates and hours. If any of them is taken, nothing is booked and you&apos;re told which.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
@@ -171,7 +171,7 @@ export function CancelBookingDialog({ booking, groupSize, onClose, onDone }: { b
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">Cancel {booking.code}?</DialogTitle>
+          <DialogTitle className="text-card-title">Cancel {booking.code}?</DialogTitle>
           <DialogDescription>
             {booking.roomName}, {formatDate(booking.bookedOn)} at {slotStart(booking.slotHour)}. It stays on record with your reason, and the slot is free again.
           </DialogDescription>
@@ -219,7 +219,7 @@ export function DeleteBookingDialog({ booking, groupSize, onClose, onDone }: { b
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">Delete {booking.code}?</DialogTitle>
+          <DialogTitle className="text-card-title">Delete {booking.code}?</DialogTitle>
           <DialogDescription>It is removed from the record and can&apos;t be brought back. To keep a record, cancel it instead.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">

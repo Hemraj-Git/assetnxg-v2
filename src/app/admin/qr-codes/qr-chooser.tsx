@@ -64,7 +64,7 @@ export function QrChooser({
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <section className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-surface p-5 max-sm:p-4">
-        <h2 className="text-card">1 · Choose {noun}</h2>
+        <h2 className="text-card-title">1 · Choose {noun}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <span className="relative min-w-48 flex-1">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-3" />
@@ -162,7 +162,7 @@ export function QrChooser({
 
       <aside className="flex flex-col gap-4">
         <section className="flex flex-col gap-3 rounded-md border border-border bg-surface p-5 max-sm:p-4">
-          <h2 className="text-card">2 · Layout</h2>
+          <h2 className="text-card-title">2 · Layout</h2>
           <div className="flex items-start gap-4">
             <SheetDiagram kind={kind} filled={Math.min(chosen.length, perSheet(kind))} />
             <div className="flex flex-col gap-1 text-small">
@@ -178,7 +178,7 @@ export function QrChooser({
         </section>
 
         <section className="flex flex-col gap-3 rounded-md border border-border bg-surface p-5 max-sm:p-4">
-          <h2 className="text-card">3 · Preview and print</h2>
+          <h2 className="text-card-title">3 · Preview and print</h2>
           <p className="text-small text-text-2">
             {chosen.length === 0
               ? `Choose the ${noun} to print.`

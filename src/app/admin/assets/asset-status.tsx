@@ -66,7 +66,7 @@ export function StatusDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle className="text-card">{many ? `Change status of ${ids.length} assets` : "Change status"}</DialogTitle>
+            <DialogTitle className="text-card-title">{many ? `Change status of ${ids.length} assets` : "Change status"}</DialogTitle>
             <DialogDescription>
               Work orders will also set this when jobs start and finish (they never change Retired or In storage assets).
             </DialogDescription>

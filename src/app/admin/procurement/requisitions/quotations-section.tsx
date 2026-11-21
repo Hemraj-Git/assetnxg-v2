@@ -310,7 +310,7 @@ function QuotationDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle className="text-card">{quote ? `Change ${quote.code}` : `Add a quotation for ${req.code}`}</DialogTitle>
+          <DialogTitle className="text-card-title">{quote ? `Change ${quote.code}` : `Add a quotation for ${req.code}`}</DialogTitle>
           <DialogDescription>
             {quote && quote.id === req.chosenQuotationId
               ? "This is the chosen quotation: if its total changes, the spend is approved again."
@@ -447,7 +447,7 @@ function ReasonDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">{title}</DialogTitle>
+          <DialogTitle className="text-card-title">{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-1.5">

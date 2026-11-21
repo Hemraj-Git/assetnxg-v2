@@ -129,7 +129,7 @@ function StopDialog({ schedule, onClose, onDone }: { schedule: ScheduleRow; onCl
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">Stop “{schedule.templateTitle}”?</DialogTitle>
+          <DialogTitle className="text-card-title">Stop “{schedule.templateTitle}”?</DialogTitle>
           <DialogDescription>
             Its next job {schedule.nextJob?.status === "in_progress" ? "is already under way and finishes, but no new job follows" : "is cancelled and no new job follows"}. You can start it again later.
           </DialogDescription>

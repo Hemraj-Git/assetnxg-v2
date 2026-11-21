@@ -247,7 +247,7 @@ function ReceiptDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle className="text-card">{receipt ? `Change ${receipt.code}` : `Goods received against ${po.code}`}</DialogTitle>
+          <DialogTitle className="text-card-title">{receipt ? `Change ${receipt.code}` : `Goods received against ${po.code}`}</DialogTitle>
           <DialogDescription>
             What arrived, checked against the purchase order and the delivery note. The requester and the Building Security Supervisor check it, then the Executive signs it off.
           </DialogDescription>
@@ -338,7 +338,7 @@ function CheckDialog({ title, pending, onClose, onConfirm }: { title: string; pe
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">{title}</DialogTitle>
+          <DialogTitle className="text-card-title">{title}</DialogTitle>
           <DialogDescription>Checked against the purchase order and the delivery note.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
@@ -385,7 +385,7 @@ function CancelDialog({ code, pending, onClose, onConfirm }: { code: string; pen
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">Cancel {code}?</DialogTitle>
+          <DialogTitle className="text-card-title">Cancel {code}?</DialogTitle>
           <DialogDescription>Nothing is added to the order or the stock. Record it again if needed.</DialogDescription>
         </DialogHeader>
         <textarea aria-label="Why?" rows={3} maxLength={300} value={reason} placeholder="Why?" onChange={(e) => setReason(e.target.value)} className={cn(inputClass, "h-auto min-h-20 py-2")} />

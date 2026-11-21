@@ -113,7 +113,7 @@ export function CreateWorkDialog({
       <DialogContent size="lg">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Create work order</DialogTitle>
+            <DialogTitle className="text-card-title">Create work order</DialogTitle>
             <DialogDescription>It gets its number (WO-…) when someone is assigned.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
@@ -226,7 +226,7 @@ export function AssignDialog({ job, people, onClose, onDone }: { job: WorkOrderR
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">{job.assignedTo ? "Reassign" : "Assign"} · {displayCode(job.code)}</DialogTitle>
+          <DialogTitle className="text-card-title">{job.assignedTo ? "Reassign" : "Assign"} · {displayCode(job.code)}</DialogTitle>
           <DialogDescription>
             {job.title}
             {job.code ? "" : ". Assigning gives the job its number."} They are notified.
@@ -282,7 +282,7 @@ export function EditWorkDialog({ job, onClose, onDone }: { job: WorkOrderRow; on
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Edit {displayCode(job.code)}</DialogTitle>
+            <DialogTitle className="text-card-title">Edit {displayCode(job.code)}</DialogTitle>
             <DialogDescription>The number, type and checklist stay as they are.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
@@ -322,7 +322,7 @@ export function ResolveDialog({ job, onClose, onDone }: { job: WorkOrderRow; onC
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Log breakdown resolution · {displayCode(job.code)}</DialogTitle>
+            <DialogTitle className="text-card-title">Log breakdown resolution · {displayCode(job.code)}</DialogTitle>
             <DialogDescription>
               {job.title}
               {job.assetName ? ` · ${job.assetCode} ${job.assetName}` : ""}. Completing returns the asset to service.
@@ -363,7 +363,7 @@ export function CancelWorkDialog({ job, onClose, onDone }: { job: WorkOrderRow; 
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">Cancel {displayCode(job.code)}?</DialogTitle>
+          <DialogTitle className="text-card-title">Cancel {displayCode(job.code)}?</DialogTitle>
           <DialogDescription>Jobs are never deleted; a cancelled job stays on record with your reason.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">

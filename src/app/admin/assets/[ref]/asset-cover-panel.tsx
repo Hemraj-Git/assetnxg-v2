@@ -35,7 +35,7 @@ export function AssetCoverPanel({
   return (
     <section className="flex flex-col gap-3 rounded-md border border-border bg-surface p-5 max-sm:p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-card">Warranty and AMC</h2>
+        <h2 className="text-card-title">Warranty and AMC</h2>
         <Button variant="secondary" size="sm" onClick={() => setDialog({ mode: "new", assetIds: [assetId] })}>
           <Plus aria-hidden /> Add
         </Button>

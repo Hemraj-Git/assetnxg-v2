@@ -61,7 +61,7 @@ export function StartScheduleDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle className="text-card">{single ? `Start schedule · ${group.assets[0].code}` : "Start PM schedules"}</DialogTitle>
+          <DialogTitle className="text-card-title">{single ? `Start schedule · ${group.assets[0].code}` : "Start PM schedules"}</DialogTitle>
           <DialogDescription>
             Each asset gets its first job now; the next one is made each time a job is completed.
           </DialogDescription>

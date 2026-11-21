@@ -48,7 +48,7 @@ function Panel({ title, description, children }: { title: string; description?: 
   return (
     <section className="flex flex-col gap-4 rounded-md border border-border bg-surface p-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-card">{title}</h2>
+        <h2 className="text-card-title">{title}</h2>
         {description && <p className="text-small text-text-2">{description}</p>}
       </div>
       {children}
@@ -304,7 +304,7 @@ export function StatusPanel({ client }: { client: ConsoleClient }) {
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-card">Pause {client.name}?</DialogTitle>
+            <DialogTitle className="text-card-title">Pause {client.name}?</DialogTitle>
             <DialogDescription>
               Everyone at {client.shortName} loses access until you resume. Their data stays as it is.
             </DialogDescription>

@@ -21,7 +21,7 @@ export function RemindersDialog({ days, onClose, onDone }: { days: number[]; onC
       <DialogContent size="sm">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Reminders</DialogTitle>
+            <DialogTitle className="text-card-title">Reminders</DialogTitle>
             <DialogDescription>
               At 08:00, Admins and the people the covered assets are assigned to are told when a warranty or AMC is about to end. Now: {reminderDaysText(days).toLowerCase()}.
             </DialogDescription>

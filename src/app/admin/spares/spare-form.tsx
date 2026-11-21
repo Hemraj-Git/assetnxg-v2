@@ -201,7 +201,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-4 rounded-md border border-border bg-surface p-5 max-sm:p-4">
       <legend className="sr-only">{title}</legend>
-      <h2 className="text-card">{title}</h2>
+      <h2 className="text-card-title">{title}</h2>
       {children}
     </fieldset>
   );

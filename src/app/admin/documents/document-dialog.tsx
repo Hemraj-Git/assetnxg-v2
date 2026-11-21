@@ -111,7 +111,7 @@ export function DocumentDialog({
       <DialogContent size={refs && !attachTo ? "lg" : "md"}>
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">{editing ? `Edit ${editing.code}` : "Upload document"}</DialogTitle>
+            <DialogTitle className="text-card-title">{editing ? `Edit ${editing.code}` : "Upload document"}</DialogTitle>
             <DialogDescription>
               {editing
                 ? `The file (${editing.fileName}) stays as it is. To change it, upload the new one as a document.`

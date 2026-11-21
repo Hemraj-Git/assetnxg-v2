@@ -310,7 +310,7 @@ function VendorDialog({
       <DialogContent size="lg">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">{vendor ? `Edit ${vendor.name}` : "Add vendor"}</DialogTitle>
+            <DialogTitle className="text-card-title">{vendor ? `Edit ${vendor.name}` : "Add vendor"}</DialogTitle>
             <DialogDescription>{vendor ? vendor.code : "The number (VND-…) is given when you save."}</DialogDescription>
           </DialogHeader>
 

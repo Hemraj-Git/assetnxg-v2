@@ -280,7 +280,7 @@ function GiveDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle className="text-card">Give items for {request.code}</DialogTitle>
+          <DialogTitle className="text-card-title">Give items for {request.code}</DialogTitle>
           <DialogDescription>Filled in with what is left to give, up to what is in stock. Change any number to what you are handing over now.</DialogDescription>
         </DialogHeader>
         <table className="w-full text-cell">

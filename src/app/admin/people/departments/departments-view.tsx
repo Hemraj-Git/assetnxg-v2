@@ -211,7 +211,7 @@ function DepartmentDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">{department ? `Edit ${department.name}` : "Add department"}</DialogTitle>
+            <DialogTitle className="text-card-title">{department ? `Edit ${department.name}` : "Add department"}</DialogTitle>
             <DialogDescription>
               {department ? department.code : "The number (DEP-…) is given when you save."}
             </DialogDescription>

@@ -352,7 +352,7 @@ function RoomDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">{room ? `Edit ${room.name}` : "Add room"}</DialogTitle>
+            <DialogTitle className="text-card-title">{room ? `Edit ${room.name}` : "Add room"}</DialogTitle>
             <DialogDescription>
               {room ? room.code : "A room or an area (corridor, lawn, plant room). The number (ROM-…) is given when you save."}
             </DialogDescription>

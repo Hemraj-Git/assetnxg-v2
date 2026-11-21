@@ -86,7 +86,7 @@
   --text-page: clamp(20px, .6vw + 14px, 24px);
   --text-page--line-height: 1.33; --text-page--font-weight: 600; --text-page--letter-spacing: -.01em;
   --text-section: 18px; --text-section--line-height: 26px; --text-section--font-weight: 600;
-  --text-card: 15px;    --text-card--line-height: 22px;    --text-card--font-weight: 600;
+  --text-card-title: 15px;    --text-card-title--line-height: 22px;    --text-card-title--font-weight: 600;
   --text-body: 14px;    --text-body--line-height: 22px;
   --text-cell: 13px;    --text-cell--line-height: 20px;
   --text-small: 13px;   --text-small--line-height: 20px;

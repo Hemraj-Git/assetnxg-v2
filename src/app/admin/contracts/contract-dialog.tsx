@@ -75,7 +75,7 @@ export function ContractDialog({
       <DialogContent size="lg">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">{title}</DialogTitle>
+            <DialogTitle className="text-card-title">{title}</DialogTitle>
             <DialogDescription>
               {renewing
                 ? `A new contract for the next period, carrying the vendor and assets forward. ${base!.code} stays on record as renewed.`

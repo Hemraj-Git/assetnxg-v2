@@ -128,7 +128,7 @@ function RenameDialog({
       <DialogContent size="sm">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Rename {type.name}</DialogTitle>
+            <DialogTitle className="text-card-title">Rename {type.name}</DialogTitle>
             <DialogDescription>
               {type.rooms > 0 ? `The ${formatCount(type.rooms)} rooms of this type show the new name.` : "Not used by any room yet."}
             </DialogDescription>

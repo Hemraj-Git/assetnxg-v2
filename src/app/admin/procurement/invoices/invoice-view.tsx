@@ -485,7 +485,7 @@ function InvoiceForm({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle className="text-card">{invoice ? `Change ${invoice.code}` : `Record an invoice for ${po.code}`}</DialogTitle>
+          <DialogTitle className="text-card-title">{invoice ? `Change ${invoice.code}` : `Record an invoice for ${po.code}`}</DialogTitle>
           <DialogDescription>
             {po.vendorName}. Enter what the invoice bills, as printed. It is checked against the purchase order and what was accepted on receipt.
           </DialogDescription>
@@ -630,7 +630,7 @@ function PaymentDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">Payment for {code}</DialogTitle>
+          <DialogTitle className="text-card-title">Payment for {code}</DialogTitle>
           <DialogDescription>
             {currency} {formatAmount(due)} is due. Record a part payment by changing the amount.
           </DialogDescription>

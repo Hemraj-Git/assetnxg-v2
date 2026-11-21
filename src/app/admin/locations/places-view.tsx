@@ -285,7 +285,7 @@ function CampusDialog({
       <DialogContent size="sm">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">{campus ? `Edit ${campus.name}` : "Add campus"}</DialogTitle>
+            <DialogTitle className="text-card-title">{campus ? `Edit ${campus.name}` : "Add campus"}</DialogTitle>
             <DialogDescription>{campus ? campus.code : "The number (CAM-…) is given when you save."}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
@@ -334,7 +334,7 @@ function BuildingDialog({
       <DialogContent size="sm">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">{building ? `Edit ${building.name}` : "Add building"}</DialogTitle>
+            <DialogTitle className="text-card-title">{building ? `Edit ${building.name}` : "Add building"}</DialogTitle>
             <DialogDescription>
               {building ? building.code : "A building or block. The number (BLD-…) is given when you save."}
             </DialogDescription>

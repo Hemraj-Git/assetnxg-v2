@@ -442,7 +442,7 @@ function DecideDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">
+          <DialogTitle className="text-card-title">
             {t.title} {code}
           </DialogTitle>
           <DialogDescription>

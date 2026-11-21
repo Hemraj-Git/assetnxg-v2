@@ -125,7 +125,7 @@ function StockDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Adjust stock · {spare.code}</DialogTitle>
+            <DialogTitle className="text-card-title">Adjust stock · {spare.code}</DialogTitle>
             <DialogDescription>
               {spare.name} · {spare.quantity.toLocaleString("en-IN")} in stock now. Every change is kept in the stock history.
             </DialogDescription>
@@ -208,7 +208,7 @@ function DeployDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Deploy as asset · {spare.code}</DialogTitle>
+            <DialogTitle className="text-card-title">Deploy as asset · {spare.code}</DialogTitle>
             <DialogDescription>
               {`Makes a new asset with this spare's details, specifications and documents, and takes 1 from stock (${spare.quantity.toLocaleString("en-IN")} → ${(spare.quantity - 1).toLocaleString("en-IN")}). A warranty still running is added to the asset.`}
             </DialogDescription>

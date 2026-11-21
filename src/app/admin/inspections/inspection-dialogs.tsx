@@ -74,7 +74,7 @@ export function CreateInspectionDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">New inspection</DialogTitle>
+            <DialogTitle className="text-card-title">New inspection</DialogTitle>
             <DialogDescription>A one-off inspection. For regular ones, start a schedule from the asset or the banner above.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
@@ -160,7 +160,7 @@ export function AssignInspectionDialog({ inspection, people, onClose, onDone }: 
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">
+          <DialogTitle className="text-card-title">
             {inspection.assignedTo ? "Reassign" : "Assign"} · {inspection.code}
           </DialogTitle>
           <DialogDescription>Any staff member can inspect. They are notified.</DialogDescription>
@@ -221,7 +221,7 @@ export function ConductDialog({ inspection, onClose, onDone }: { inspection: Ins
       <DialogContent size="lg">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Conduct {inspection.code}</DialogTitle>
+            <DialogTitle className="text-card-title">Conduct {inspection.code}</DialogTitle>
             <DialogDescription>
               {inspection.title}
               {inspection.assetCode ? ` · ${inspection.assetCode} ${inspection.assetName}` : ` · ${inspection.place}`}
@@ -321,7 +321,7 @@ export function CancelInspectionDialog({ inspection, onClose, onDone }: { inspec
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">Cancel {inspection.code}?</DialogTitle>
+          <DialogTitle className="text-card-title">Cancel {inspection.code}?</DialogTitle>
           <DialogDescription>It stays on record with your reason.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">

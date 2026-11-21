@@ -258,7 +258,7 @@ function Kpi({ label, value, note }: { label: string; value: string; note: strin
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3 rounded-md border border-border bg-surface p-5 max-sm:p-4">
-      <h2 className="text-card">{title}</h2>
+      <h2 className="text-card-title">{title}</h2>
       {children}
     </section>
   );

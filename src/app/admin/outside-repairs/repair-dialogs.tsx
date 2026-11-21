@@ -73,7 +73,7 @@ export function SendRepairDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Send outside for repair{job ? ` · ${displayCode(job.code)}` : ""}</DialogTitle>
+            <DialogTitle className="text-card-title">Send outside for repair{job ? ` · ${displayCode(job.code)}` : ""}</DialogTitle>
             <DialogDescription>
               The job stays open, and can&apos;t be completed, until you record the return. Other Admins are told.
             </DialogDescription>
@@ -172,7 +172,7 @@ export function EditRepairDialog({ repair, onClose, onDone }: { repair: RepairRo
       <DialogContent size="sm">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Edit {repair.code}</DialogTitle>
+            <DialogTitle className="text-card-title">Edit {repair.code}</DialogTitle>
             <DialogDescription>
               {repairWhat(repair)} at {repair.vendorName}, sent {formatDate(repair.sentOn)}.
             </DialogDescription>
@@ -217,7 +217,7 @@ export function ReturnDialog({ repair, today, onClose, onDone }: { repair: Repai
       <DialogContent size="sm">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Record return · {repair.code}</DialogTitle>
+            <DialogTitle className="text-card-title">Record return · {repair.code}</DialogTitle>
             <DialogDescription>
               {repairWhat(repair)} from {repair.vendorName}. Once recorded it can&apos;t be changed.
             </DialogDescription>

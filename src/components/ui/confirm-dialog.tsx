@@ -53,7 +53,7 @@ export function ConfirmDialog({
         <AlertDialog.Overlay className="fixed inset-0 z-(--z-scrim) bg-scrim duration-(--dur-3) data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
         <AlertDialog.Content className="fixed top-1/2 left-1/2 z-(--z-dialog) flex w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-md border border-border bg-popover p-6 text-body shadow-3 duration-(--dur-3) outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-98 data-closed:animate-out data-closed:fade-out-0">
           <div className="flex flex-col gap-1.5">
-            <AlertDialog.Title className="text-card">{title}</AlertDialog.Title>
+            <AlertDialog.Title className="text-card-title">{title}</AlertDialog.Title>
             {description && (
               <AlertDialog.Description className="text-small text-text-2">{description}</AlertDialog.Description>
             )}

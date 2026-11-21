@@ -7,7 +7,7 @@ export function Panel({ title, action, children }: { title: string; action?: Rea
   return (
     <section className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-surface p-5 max-sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-card">{title}</h2>
+        <h2 className="text-card-title">{title}</h2>
         {action}
       </div>
       {children}

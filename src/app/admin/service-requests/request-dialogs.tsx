@@ -74,7 +74,7 @@ export function RaiseRequestDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">Raise a request</DialogTitle>
+            <DialogTitle className="text-card-title">Raise a request</DialogTitle>
             <DialogDescription>Raised from the desk, in your name. The number (SR-…) is given when you save.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
@@ -199,7 +199,7 @@ export function MakeJobDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">
+            <DialogTitle className="text-card-title">
               {cleaning ? "Create cleaning job" : "Create corrective job"} · {request.code}
             </DialogTitle>
             <DialogDescription>
@@ -255,7 +255,7 @@ export function DismissDialog({ request, onClose, onDone }: { request: RequestRo
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle className="text-card">Close {request.code} without a job?</DialogTitle>
+          <DialogTitle className="text-card-title">Close {request.code} without a job?</DialogTitle>
           <DialogDescription>{request.requesterName} is told it was closed, with your reason.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
@@ -298,7 +298,7 @@ export function SlaDialog({ sla, onClose, onDone }: { sla: SlaHours; onClose: ()
       <DialogContent size="sm">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card">SLA hours</DialogTitle>
+            <DialogTitle className="text-card-title">SLA hours</DialogTitle>
             <DialogDescription>How long each priority has to be resolved. Changes apply to new requests only.</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4">

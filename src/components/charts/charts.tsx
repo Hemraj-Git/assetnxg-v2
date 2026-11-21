@@ -86,7 +86,7 @@ export function ChartCard({
     <section className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-surface p-5 max-sm:p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col">
-          <h2 className="text-card">{title}</h2>
+          <h2 className="text-card-title">{title}</h2>
           {subtitle && <span className="text-small text-text-3">{subtitle}</span>}
         </div>
         <div role="group" aria-label={`${title}: view`} className="inline-flex flex-none gap-0.5 rounded-sm border border-border bg-sunken p-0.5">

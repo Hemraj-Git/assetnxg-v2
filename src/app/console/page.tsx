@@ -32,7 +32,7 @@ export default async function ClientsPage() {
 
       {clients.length === 0 ? (
         <section className="rounded-md border border-border bg-surface p-8 text-center">
-          <h2 className="text-card">No clients yet</h2>
+          <h2 className="text-card-title">No clients yet</h2>
           <p className="mt-1 text-small text-text-2">Create the first one to give it its own portal.</p>
         </section>
       ) : (

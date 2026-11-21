@@ -164,7 +164,7 @@ function ChangePasswordDialog({ account, onClose }: { account: AccountSummary; o
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-card">Change password</DialogTitle>
+          <DialogTitle className="text-card-title">Change password</DialogTitle>
           <DialogDescription>For {account.email ?? account.name}.</DialogDescription>
         </DialogHeader>
 
@@ -226,7 +226,7 @@ function HelpAboutDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-card">Help and About</DialogTitle>
+          <DialogTitle className="text-card-title">Help and About</DialogTitle>
           <DialogDescription>
             AssetNXG for {orgName}. For help, write to the support team.
           </DialogDescription>

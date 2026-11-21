@@ -254,7 +254,7 @@ function AssignDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle className="text-card">Assign technician</DialogTitle>
+          <DialogTitle className="text-card-title">Assign technician</DialogTitle>
           <DialogDescription>WO-CM-2026-0118 · Compressor tripping repeatedly</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
@@ -374,7 +374,7 @@ export function ChartsDemo() {
         </ChartCard>
         <section className="flex flex-col gap-6 rounded-md border border-border bg-surface p-5 max-sm:p-4">
           <div className="flex flex-col gap-3">
-            <h2 className="text-card">Asset status</h2>
+            <h2 className="text-card-title">Asset status</h2>
             <SegmentedBar
               label="Asset status"
               parts={[

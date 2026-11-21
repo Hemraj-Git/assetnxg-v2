@@ -35,7 +35,7 @@ export function ComingInPhase({ phase, what }: { phase: number; what: string }) 
   return (
     <section className="flex max-w-2xl flex-col gap-2 rounded-md border border-border bg-surface p-6">
       <span className="eyebrow">Phase {phase}</span>
-      <h2 className="text-card">{what} arrives in phase {phase}</h2>
+      <h2 className="text-card-title">{what} arrives in phase {phase}</h2>
       <p className="text-small text-text-2">
         The navigation and page frame are in place. The screens for this section are built with
         the rest of phase {phase}.

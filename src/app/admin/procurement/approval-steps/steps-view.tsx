@@ -47,7 +47,7 @@ export function StepsView({ steps, currency, rules, copyChoices }: { steps: Step
         const preview = bandPreview(steps, route, currency);
         return (
           <section key={route} aria-label={`${ROUTE_LABEL[route]} requests`} className="flex flex-col gap-3">
-            <h2 className="text-card">{route === "standard" ? "Standard requests" : "Urgent requests"}</h2>
+            <h2 className="text-card-title">{route === "standard" ? "Standard requests" : "Urgent requests"}</h2>
             <div className="rounded-md border border-border bg-sunken px-4 py-3">
               <p className="mb-1 text-xs font-semibold tracking-[.03em] text-text-3 uppercase">Who approves, by amount</p>
               <ul className="flex flex-col gap-1">
@@ -176,7 +176,7 @@ function StepDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle className="text-card">{s ? `Change "${s.label}"` : "Add a step"}</DialogTitle>
+          <DialogTitle className="text-card-title">{s ? `Change "${s.label}"` : "Add a step"}</DialogTitle>
           <DialogDescription>
             {ROUTE_LABEL[editing.route]} requests · {STAGE_LABEL[editing.stage].toLowerCase()}. New steps go last; move them with the arrows.
           </DialogDescription>

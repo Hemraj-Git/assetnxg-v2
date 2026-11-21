@@ -120,7 +120,7 @@ export function TemplateEditor({
 
         <section className="flex flex-col gap-3 rounded-md border border-border bg-surface p-5 max-sm:p-4">
           <div className="flex flex-col">
-            <h2 className="text-card">Checklist items</h2>
+            <h2 className="text-card-title">Checklist items</h2>
             <span className="text-small text-text-3">
               {items.length} {items.length === 1 ? "item" : "items"} · in the order the technician sees them
             </span>
