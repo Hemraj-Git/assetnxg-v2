@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildingLabel, buildingOptions, formatArea, placeTree } from "./locations";
+import { buildingLabel, buildingOptions, floorOptions, formatArea, ordinal, placeTree } from "./locations";
 
 const campuses = [
   { id: "n", code: "CAM-0002", name: "North campus", address: null },
@@ -42,5 +42,21 @@ describe("labels", () => {
     expect(formatArea(125000)).toBe("1,25,000 sq ft");
     expect(formatArea(650.5)).toBe("650.5 sq ft");
     expect(formatArea(null)).toBe("");
+  });
+});
+
+describe("floorOptions", () => {
+  it("lists a block's floors from the ground up", () => {
+    expect(floorOptions(2)).toEqual(["Ground floor", "1st floor"]);
+    expect(floorOptions(5)).toEqual(["Ground floor", "1st floor", "2nd floor", "3rd floor", "4th floor"]);
+  });
+
+  it("has none when the floors aren't set", () => {
+    expect(floorOptions(null)).toEqual([]);
+    expect(floorOptions(0)).toEqual([]);
+  });
+
+  it("names floors in plain English", () => {
+    expect([11, 12, 13, 21, 22, 23, 101].map(ordinal)).toEqual(["11th", "12th", "13th", "21st", "22nd", "23rd", "101st"]);
   });
 });

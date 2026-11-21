@@ -34,6 +34,7 @@ export default async function RoomsPage({ searchParams }: PageProps<"/admin/loca
         everyone={data.rooms.length}
         building={building}
         buildings={buildingOptions(data.campuses, data.buildings)}
+        floorsByBuilding={Object.fromEntries(data.buildings.map((b) => [b.id, b.totalFloors]))}
         roomTypes={data.roomTypes.map((t) => ({ value: t.id, label: t.name }))}
         showReservable={moduleEnabled("reservations", ctx.modules)}
         timeZone={ctx.timeZone}

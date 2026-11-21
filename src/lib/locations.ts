@@ -54,3 +54,17 @@ export function formatArea(sqft: number | null): string {
   if (sqft === null) return "";
   return `${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(sqft)} sq ft`;
 }
+
+/** "1st", "2nd", "3rd", "4th", "11th", "21st". */
+export function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
+/** A building's floors for the room picker: a block with 2 floors has
+ *  "Ground floor" and "1st floor". None when the count isn't set. */
+export function floorOptions(totalFloors: number | null | undefined): string[] {
+  if (!totalFloors || totalFloors < 1) return [];
+  return Array.from({ length: Math.min(totalFloors, 200) }, (_, i) => (i === 0 ? "Ground floor" : `${ordinal(i)} floor`));
+}

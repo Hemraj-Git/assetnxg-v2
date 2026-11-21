@@ -30,7 +30,7 @@ import { CheckboxRow, FormMessage, SelectField, TextField, inputClass } from "@/
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
-import { formatArea } from "@/lib/locations";
+import { floorOptions, formatArea } from "@/lib/locations";
 import type { TableParams } from "@/lib/table-params";
 import { deleteLocation, saveRoom } from "../actions";
 import type { RoomRow } from "../data";
@@ -64,6 +64,7 @@ export function RoomsView({
   everyone,
   building,
   buildings,
+  floorsByBuilding,
   roomTypes,
   showReservable,
   timeZone,
@@ -76,6 +77,8 @@ export function RoomsView({
   /** The building filter, if any. */
   building: string | null;
   buildings: Option[];
+  /** Each building's number of floors (null when not set). */
+  floorsByBuilding: Record<string, number | null>;
   roomTypes: Option[];
   /** The client has room bookings (Reservations module). */
   showReservable: boolean;
@@ -289,6 +292,7 @@ export function RoomsView({
           room={editing.room}
           defaultBuilding={building}
           buildings={buildings}
+          floorsByBuilding={floorsByBuilding}
           roomTypes={roomTypes}
           showReservable={showReservable}
           onClose={() => setEditing(null)}
@@ -326,6 +330,7 @@ function RoomDialog({
   room,
   defaultBuilding,
   buildings,
+  floorsByBuilding,
   roomTypes,
   showReservable,
   onClose,
@@ -334,6 +339,7 @@ function RoomDialog({
   room: RoomRow | null;
   defaultBuilding: string | null;
   buildings: Option[];
+  floorsByBuilding: Record<string, number | null>;
   roomTypes: Option[];
   showReservable: boolean;
   onClose: () => void;
@@ -346,6 +352,12 @@ function RoomDialog({
   }, initialActionState);
 
   const buildingValue = room?.buildingId ?? defaultBuilding ?? (buildings.length === 1 ? buildings[0].value : "");
+  // The floor list follows the chosen building's floors; a room's older
+  // value that isn't in the list stays selectable.
+  const [buildingId, setBuildingId] = useState(buildingValue);
+  const floors = floorOptions(floorsByBuilding[buildingId]);
+  const current = room?.floor ?? "";
+  const floorChoices = current && !floors.includes(current) ? [...floors, current] : floors;
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
@@ -362,7 +374,8 @@ function RoomDialog({
             <SelectField
               label="Building"
               name="building_id"
-              defaultValue={buildingValue}
+              value={buildingId}
+              onChange={(e) => setBuildingId(e.target.value)}
               options={[...(buildingValue ? [] : [{ value: "", label: "Choose a building" }]), ...buildings]}
               help={room ? "Changing the building moves the room; its number stays." : undefined}
             />
@@ -373,7 +386,27 @@ function RoomDialog({
                 defaultValue={room?.roomTypeId ?? ""}
                 options={[{ value: "", label: "No type" }, ...roomTypes]}
               />
-              <TextField label="Floor" name="floor" optional maxLength={30} defaultValue={room?.floor ?? ""} placeholder="e.g. Ground, 2" />
+              {floors.length > 0 ? (
+                <SelectField
+                  key={buildingId}
+                  label="Floor"
+                  name="floor"
+                  optional
+                  defaultValue={current}
+                  options={[{ value: "", label: "Not set" }, ...floorChoices.map((f) => ({ value: f, label: f }))]}
+                />
+              ) : (
+                <TextField
+                  key={buildingId}
+                  label="Floor"
+                  name="floor"
+                  optional
+                  maxLength={30}
+                  defaultValue={current}
+                  placeholder="e.g. Ground floor"
+                  help={buildingId ? "Set the building's floors on Campuses & buildings to choose from a list." : undefined}
+                />
+              )}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField

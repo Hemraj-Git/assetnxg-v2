@@ -357,7 +357,7 @@ function BuildingDialog({
               optional
               inputMode="numeric"
               defaultValue={building?.totalFloors ?? ""}
-              className="max-w-40"
+              help="Counting the ground floor: 2 means Ground floor and 1st floor. Rooms then choose from these."
             />
             {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
           </div>
