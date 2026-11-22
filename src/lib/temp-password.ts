@@ -49,3 +49,36 @@ export function tempPasswordState(profile: { mustSetPassword: boolean; tempPassw
   if (profile.tempPasswordUntil && new Date(profile.tempPasswordUntil).getTime() < now.getTime()) return "expired";
   return "must_set";
 }
+
+/** What the Admin sees once, in a modal, after an account is made or given
+ *  a new temporary password (owner, 22-11-2026). */
+export type AccountDetails = {
+  kind: "created" | "renewed";
+  orgName: string;
+  name: string | null;
+  email: string;
+  phone: string | null;
+  /** Plain role names, e.g. "Admin, Technician". */
+  roles: string | null;
+  department: string | null;
+  tempPassword: string;
+  /** DD-MM-YYYY, in the client's time zone. */
+  validUntil: string;
+  signInUrl: string;
+  emailed: boolean;
+};
+
+/** The details as plain text, for "Copy all" (to paste in a private message). */
+export function accountDetailsText(a: AccountDetails): string {
+  return [
+    `${a.orgName}: your AssetNXG sign-in details`,
+    a.name ? `Name: ${a.name}` : null,
+    `Sign in at: ${a.signInUrl}`,
+    `Email: ${a.email}`,
+    `Temporary password: ${a.tempPassword}`,
+    `Works until: ${a.validUntil}`,
+    "You'll choose your own password when you first sign in.",
+  ]
+    .filter((line): line is string => line !== null)
+    .join("\n");
+}

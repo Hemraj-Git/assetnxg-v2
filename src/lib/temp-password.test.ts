@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { signInDetailsEmail } from "./emails/sign-in-details";
 import { passwordAcceptable } from "./password-rules";
-import { makeTempPassword, tempPasswordState } from "./temp-password";
+import { accountDetailsText, makeTempPassword, tempPasswordState, type AccountDetails } from "./temp-password";
 
 describe("makeTempPassword", () => {
   it("meets every password rule, without look-alike characters", () => {
@@ -46,5 +46,37 @@ describe("signInDetailsEmail", () => {
     expect(m.text).toContain("Temporary password: Ab3#xyZ9&k2?mN");
     expect(m.text).toContain("works until 29-11-2026");
     expect(m.html).toContain('href="https://soms.assetnxg.app/sign-in"');
+  });
+});
+
+describe("accountDetailsText", () => {
+  const account: AccountDetails = {
+    kind: "created",
+    orgName: "School of Maritime Studies",
+    name: "Asha Rao",
+    email: "asha@example.edu",
+    phone: null,
+    roles: "Technician",
+    department: null,
+    tempPassword: "Kp7#mQ2x$Rt9Ab",
+    validUntil: "29-11-2026",
+    signInUrl: "https://soms.assetnxg.app/sign-in",
+    emailed: false,
+  };
+
+  it("has what the person needs to sign in, one per line", () => {
+    expect(accountDetailsText(account).split("\n")).toEqual([
+      "School of Maritime Studies: your AssetNXG sign-in details",
+      "Name: Asha Rao",
+      "Sign in at: https://soms.assetnxg.app/sign-in",
+      "Email: asha@example.edu",
+      "Temporary password: Kp7#mQ2x$Rt9Ab",
+      "Works until: 29-11-2026",
+      "You'll choose your own password when you first sign in.",
+    ]);
+  });
+
+  it("leaves out the name when there isn't one", () => {
+    expect(accountDetailsText({ ...account, name: null })).not.toContain("Name:");
   });
 });

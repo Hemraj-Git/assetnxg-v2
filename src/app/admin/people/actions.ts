@@ -2,15 +2,15 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, type AppRole } from "@/lib/auth";
 import { daysBetween, parseDisplayDate, todayIso } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, fail, ok, optionalId, text, type ActionState } from "@/lib/form-actions";
-import { parseAssignableRoles, roleGroupsFor } from "@/lib/roles";
+import { parseAssignableRoles, roleGroupsFor, roleSummary } from "@/lib/roles";
 import { requestOrigin } from "@/lib/request-origin";
 import { deliverSignInDetails, noticeAddedToOrg } from "@/lib/sign-in-details";
 import { createWithPassword, setTemporaryPassword } from "@/lib/supabase/auth-admin";
-import { makeTempPassword } from "@/lib/temp-password";
+import { makeTempPassword, type AccountDetails } from "@/lib/temp-password";
 import { mergeRoles } from "./people-table";
 
 // People & departments (Admins only). Each action re-checks the Admin on the
@@ -30,13 +30,14 @@ const inviteSchema = z.object({
     .regex(/^[+\d\s()-]*$/, "Use digits, spaces and + ( ) - only."),
 });
 
-export type PersonResult = ActionState & { tempPassword?: string; email?: string };
+/** `account`: the new sign-in details, shown once in a modal. */
+export type PersonResult = ActionState & { account?: AccountDetails };
 
 /**
  * Add a person (owner, 22-11-2026): an existing AssetNXG account joins
  * straight away; otherwise the account is made with a temporary password,
- * the sign-in details are emailed (or shown once here when email can't be
- * sent), and they choose their own password at the first sign-in.
+ * the sign-in details are emailed and shown once to the Admin in a modal,
+ * and they choose their own password at the first sign-in.
  */
 export async function invitePerson(_prev: PersonResult, formData: FormData): Promise<PersonResult> {
   const { ctx, supabase } = await requireAdmin();
@@ -89,26 +90,57 @@ export async function invitePerson(_prev: PersonResult, formData: FormData): Pro
   refresh();
   if (!created.ok) return ok(`${parsed.data.email} already had an AssetNXG account and can sign in now with their own password.`);
 
-  return deliver(ctx, supabase, origin, created.userId, parsed.data.email, parsed.data.full_name, password, "Account created");
+  return deliver(ctx, supabase, origin, {
+    kind: "created",
+    userId: created.userId,
+    email: parsed.data.email,
+    name: parsed.data.full_name,
+    phone: parsed.data.phone || null,
+    roles,
+    departmentId: department ?? null,
+    password,
+  });
 }
 
-/** Mark the temporary password, email it, or hand it back to show once. */
+/** Mark the temporary password, email it, and hand the details back to
+ *  show once. */
 async function deliver(
   ctx: { brand: { id: string; name: string }; timeZone: string },
   supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"],
   origin: string,
-  userId: string,
-  email: string,
-  name: string | null,
-  password: string,
-  what: string,
+  who: {
+    kind: AccountDetails["kind"];
+    userId: string;
+    email: string;
+    name: string | null;
+    phone: string | null;
+    roles: readonly AppRole[];
+    departmentId: string | null;
+    password: string;
+  },
 ): Promise<PersonResult> {
-  const d = await deliverSignInDetails({ supabase, orgId: ctx.brand.id, orgName: ctx.brand.name, userId, email, personName: name, password, origin, timeZone: ctx.timeZone });
-  if (d.emailed) return ok(`${what} for ${email}. Their sign-in details were emailed; they choose their own password when they first sign in.`);
+  const [d, dept] = await Promise.all([
+    deliverSignInDetails({ supabase, orgId: ctx.brand.id, orgName: ctx.brand.name, userId: who.userId, email: who.email, personName: who.name, password: who.password, origin, timeZone: ctx.timeZone }),
+    who.departmentId
+      ? supabase.from("departments").select("name").eq("organization_id", ctx.brand.id).eq("id", who.departmentId).maybeSingle()
+      : Promise.resolve(null),
+  ]);
+  const what = who.kind === "created" ? "Account created" : "New temporary password";
   return {
-    ...ok(`${what} for ${email}, but the email couldn't be sent. Share the temporary password below privately; it works for 7 days.`),
-    tempPassword: d.tempPassword,
-    email,
+    ...ok(d.emailed ? `${what} for ${who.email}; sign-in details emailed.` : `${what} for ${who.email}; the email couldn't be sent.`),
+    account: {
+      kind: who.kind,
+      orgName: ctx.brand.name,
+      name: who.name,
+      email: who.email,
+      phone: who.phone,
+      roles: who.roles.length ? roleSummary(who.roles) : null,
+      department: dept?.data?.name ?? null,
+      tempPassword: who.password,
+      validUntil: d.validUntil,
+      signInUrl: d.signInUrl,
+      emailed: d.emailed,
+    },
   };
 }
 
@@ -176,7 +208,7 @@ export async function resendInvite(userId: string): Promise<PersonResult> {
   // own password (the database checks again when marking).
   const member = await supabase
     .from("memberships")
-    .select("profile:profiles!memberships_user_id_fkey(email, full_name, first_signed_in_at, is_support, must_set_password)")
+    .select("roles, department_id, profile:profiles!memberships_user_id_fkey(email, full_name, phone, first_signed_in_at, is_support, must_set_password)")
     .eq("organization_id", ctx.brand.id)
     .eq("user_id", userId)
     .eq("support_access", false)
@@ -193,7 +225,16 @@ export async function resendInvite(userId: string): Promise<PersonResult> {
     console.error("temporary password not set", reset.message);
     return fail("A new temporary password couldn't be set. Try again in a moment.");
   }
-  return deliver(ctx, supabase, await requestOrigin(), userId, profile.email, profile.full_name, password, "New temporary password");
+  return deliver(ctx, supabase, await requestOrigin(), {
+    kind: "renewed",
+    userId,
+    email: profile.email,
+    name: profile.full_name,
+    phone: profile.phone,
+    roles: member.data?.roles ?? [],
+    departmentId: member.data?.department_id ?? null,
+    password,
+  });
 }
 
 // ───────────── Stand-ins (approvers on leave) ─────────────

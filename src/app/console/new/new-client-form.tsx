@@ -1,20 +1,26 @@
 "use client";
 
 import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { AccountDetailsDialog } from "@/components/ui/account-details-dialog";
 import { Button } from "@/components/ui/button";
 import { CheckboxRow, FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { ALL_MODULES, MODULE_INFO } from "@/lib/modules";
-import { createOrganization, type ActionState } from "../actions";
+import { createOrganization, type CreateResult } from "../actions";
 import { CURRENCIES, LOCALES, TIME_ZONES } from "../options";
 
-const initial: ActionState = { error: null, success: null };
+const initial: CreateResult = { error: null, success: null };
 
 export function NewClientForm() {
   const [state, action, pending] = useActionState(createOrganization, initial);
+  const router = useRouter();
+  const next = state.next;
 
   return (
     <form action={action} className="flex max-w-3xl flex-col gap-6" noValidate>
       {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
+      {/* The first Admin's new sign-in details, once; Done goes on to the client. */}
+      {state.account && next && <AccountDetailsDialog account={state.account} onClose={() => router.push(next)} />}
 
       <section className="flex flex-col gap-4 rounded-md border border-border bg-surface p-6">
         <h2 className="text-card-title">Client</h2>

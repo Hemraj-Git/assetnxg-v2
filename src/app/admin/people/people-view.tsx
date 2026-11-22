@@ -6,6 +6,7 @@ import { CalendarClock, CircleCheck, Clock, Eye, Mail, Pencil, TriangleAlert, Us
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Avatar } from "@/components/shell/avatar";
+import { AccountDetailsDialog } from "@/components/ui/account-details-dialog";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -26,7 +27,6 @@ import {
 } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { CheckboxRow, FormMessage, SelectField, TextField } from "@/components/ui/field";
-import { TempPasswordNotice } from "@/components/ui/temp-password-notice";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
 import { ROLE_LABELS, roleSummary, type RoleGroup } from "@/lib/roles";
@@ -156,7 +156,8 @@ export function PeopleView({
       {(notice.error || notice.success) && (
         <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
       )}
-      {notice.tempPassword && <TempPasswordNotice email={notice.email} password={notice.tempPassword} />}
+      {/* The new sign-in details, once (owner, 22-11-2026). */}
+      {notice.account && <AccountDetailsDialog account={notice.account} onClose={() => setNotice({ ...notice, account: undefined })} />}
 
       <DataTable
         id="people"
@@ -239,7 +240,7 @@ export function PeopleView({
                     <Pencil aria-hidden /> Edit
                   </Button>
                   {open.pending && (
-                    <Button variant="secondary" loading={busy} onClick={() => run(() => resendInvite(open.userId))}>
+                    <Button variant="secondary" loading={busy} onClick={() => run(() => resendInvite(open.userId), () => setOpenId(null))}>
                       <Mail aria-hidden /> Send a new temporary password
                     </Button>
                   )}

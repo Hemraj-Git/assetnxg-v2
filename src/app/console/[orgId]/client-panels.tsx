@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CheckboxRow, FormMessage, SelectField, TextField } from "@/components/ui/field";
-import { TempPasswordNotice } from "@/components/ui/temp-password-notice";
+import { AccountDetailsDialog } from "@/components/ui/account-details-dialog";
 import { initials } from "@/lib/initials";
 import { ALL_MODULES, MODULE_INFO, type AppModule } from "@/lib/modules";
 import {
@@ -204,6 +204,8 @@ function LogoSlot({
 
 export function AdminsPanel({ client }: { client: ConsoleClient }) {
   const [state, action, pending] = useActionState(inviteAdmin.bind(null, client.id, client.slug), initial as AdminResult);
+  // The modal closes on Done; the next result (a new object) opens it again.
+  const [shown, setShown] = useState<AdminResult | null>(null);
   return (
     <Panel
       title="Admins"
@@ -226,11 +228,11 @@ export function AdminsPanel({ client }: { client: ConsoleClient }) {
           help="With an AssetNXG account already, they get access straight away. Otherwise their account is made with a temporary password, sent by email; they choose their own when they first sign in. Enter someone again to send a new temporary password."
         />
         <Result state={state} />
-        {state.tempPassword && <TempPasswordNotice password={state.tempPassword} />}
         <div>
           <Button type="submit" loading={pending}>Add</Button>
         </div>
       </form>
+      {state.account && shown !== state && <AccountDetailsDialog account={state.account} onClose={() => setShown(state)} />}
     </Panel>
   );
 }

@@ -9,7 +9,7 @@ import { parseModules } from "@/lib/modules";
 import { clientOrigin, isValidOrgSlug } from "@/lib/org-slug";
 import { deliverSignInDetails, noticeAddedToOrg } from "@/lib/sign-in-details";
 import { createWithPassword, setTemporaryPassword } from "@/lib/supabase/auth-admin";
-import { makeTempPassword } from "@/lib/temp-password";
+import { makeTempPassword, type AccountDetails } from "@/lib/temp-password";
 
 // Super-admin console actions. Each one re-checks the platform admin on the
 // server (requirePlatformAdmin) and calls a platform_* database function that
@@ -41,12 +41,13 @@ async function portalOrigin(slug: string): Promise<string> {
   return clientOrigin(host, slug, proto);
 }
 
-export type AdminResult = ActionState & { tempPassword?: string };
+/** `account`: the new sign-in details, shown once in a modal. */
+export type AdminResult = ActionState & { account?: AccountDetails };
 
 /**
  * Give an email Admin access to a client (owner, 22-11-2026): an existing
  * account gets access at once; a new one is made with a temporary password,
- * emailed (or shown once here). Entering someone who hasn't set their own
+ * emailed and shown once in a modal. Entering someone who hasn't set their own
  * password yet again gives them a new temporary password.
  */
 async function inviteOrAddAdmin(orgId: string, slug: string, rawEmail: string): Promise<AdminResult> {
@@ -69,6 +70,7 @@ async function inviteOrAddAdmin(orgId: string, slug: string, rawEmail: string): 
   }
 
   let userId: string;
+  let kind: AccountDetails["kind"] = "created";
   const password = makeTempPassword({ email: email.data });
   if (first.data === "already_member") {
     // Only someone who hasn't set their own password gets a new temporary one
@@ -76,6 +78,7 @@ async function inviteOrAddAdmin(orgId: string, slug: string, rawEmail: string): 
     const { data: members } = await supabase.rpc("platform_member_id", { p_org: orgId, p_email: email.data });
     if (!members) return ok(`${email.data} already has access to this client.`);
     userId = members;
+    kind = "renewed";
     const check = await supabase.rpc("mark_temp_password", { p_org: orgId, p_user: userId });
     if (check.error) return ok(`${email.data} already has access to this client and has set their own password.`);
     const reset = await setTemporaryPassword(userId, password);
@@ -93,16 +96,32 @@ async function inviteOrAddAdmin(orgId: string, slug: string, rawEmail: string): 
   }
 
   const delivered = await deliverSignInDetails({ supabase, orgId, orgName, userId, email: email.data, personName: null, password, origin, timeZone });
-  if (delivered.emailed) return ok(`Sign-in details emailed to ${email.data}. They choose their own password when they first sign in at ${origin}.`);
+  const what = kind === "created" ? "Account created" : "New temporary password";
   return {
-    ...ok(`${email.data}'s account is ready, but the email couldn't be sent. Share this temporary password privately; it works for 7 days.`),
-    tempPassword: delivered.tempPassword,
+    ...ok(delivered.emailed ? `${what} for ${email.data}; sign-in details emailed.` : `${what} for ${email.data}; the email couldn't be sent.`),
+    account: {
+      kind,
+      orgName,
+      name: null,
+      email: email.data,
+      phone: null,
+      roles: "Admin",
+      department: null,
+      tempPassword: password,
+      validUntil: delivered.validUntil,
+      signInUrl: delivered.signInUrl,
+      emailed: delivered.emailed,
+    },
   };
 }
 
 // ───────────── Create a client ─────────────
 
-export async function createOrganization(_prev: ActionState, formData: FormData): Promise<ActionState> {
+/** With `next`: the client was made and its first Admin's details are shown
+ *  in a modal before going on to the client's page. */
+export type CreateResult = AdminResult & { next?: string };
+
+export async function createOrganization(_prev: CreateResult, formData: FormData): Promise<CreateResult> {
   const { supabase } = await requirePlatformAdmin();
 
   const parsed = details.safeParse({
@@ -134,7 +153,8 @@ export async function createOrganization(_prev: ActionState, formData: FormData)
   let note = "created";
   if (adminEmail) {
     const invited = await inviteOrAddAdmin(orgId, slug, adminEmail);
-    note = invited.error ? "created-invite-failed" : invited.tempPassword ? "created-invited-noemail" : "created-invited";
+    if (invited.account) return { ...ok("Client created."), account: invited.account, next: `/console/${orgId}?created-invited` };
+    note = invited.error ? "created-invite-failed" : "created-invited";
   }
 
   redirect(`/console/${orgId}?${note}`);

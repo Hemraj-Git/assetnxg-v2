@@ -8,12 +8,12 @@ import { TEMP_PASSWORD_DAYS } from "@/lib/temp-password";
 
 // After an account gets a temporary password (owner, 22-11-2026): mark it
 // in the database with the Admin's own session (the database checks who may),
-// then email the details. If email isn't set up or fails, the password comes
-// back so the Admin can share it once, privately.
+// then email the details. The details always come back so the Admin sees
+// them once, in a modal; if the email failed they share them privately.
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-export type Delivery = { emailed: true } | { emailed: false; tempPassword: string; marked: boolean };
+export type Delivery = { emailed: boolean; validUntil: string; signInUrl: string };
 
 export async function deliverSignInDetails(input: {
   supabase: Supabase;
@@ -29,6 +29,7 @@ export async function deliverSignInDetails(input: {
 }): Promise<Delivery> {
   const marked = await input.supabase.rpc("mark_temp_password", { p_org: input.orgId, p_user: input.userId });
   if (marked.error) console.error("temporary password not marked", marked.error.code);
+  const signInUrl = `${input.origin}/sign-in`;
   const validUntil = formatDate(new Date(Date.now() + TEMP_PASSWORD_DAYS * 86_400_000).toISOString(), input.timeZone);
   const sent = await sendEmail({
     to: input.email,
@@ -37,12 +38,11 @@ export async function deliverSignInDetails(input: {
       personName: input.personName,
       email: input.email,
       tempPassword: input.password,
-      signInUrl: `${input.origin}/sign-in`,
+      signInUrl,
       validUntil,
     }),
   });
-  if (sent.ok && !marked.error) return { emailed: true };
-  return { emailed: false, tempPassword: input.password, marked: !marked.error };
+  return { emailed: sent.ok, validUntil, signInUrl };
 }
 
 /** Someone with an AssetNXG account added to another client: a short notice
