@@ -77,6 +77,12 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
           Client created. The first Admin was added, or invited by email if they had no account yet.
         </FormMessage>
       )}
+      {"created-invited-noemail" in flags && (
+        <FormMessage tone="error">
+          Client created and the first Admin&apos;s account is ready, but the email with their sign-in details couldn&apos;t be sent. Enter their email under
+          Admins below to get a temporary password to share.
+        </FormMessage>
+      )}
       {"created-invite-failed" in flags && (
         <FormMessage tone="error">
           Client created, but the Admin invite failed. Invite them again under Admins below.

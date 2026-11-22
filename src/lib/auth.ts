@@ -111,7 +111,7 @@ export const getOrgContext = cache(async (): Promise<OrgContext> => {
       .eq("organization_id", brand.id)
       .eq("user_id", userId)
       .maybeSingle(),
-    supabase.from("profiles").select("email, full_name").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select("email, full_name, must_set_password").eq("id", userId).maybeSingle(),
     supabase.from("organizations").select("time_zone").eq("id", brand.id).maybeSingle(),
     supabase
       .from("organization_modules")
@@ -124,6 +124,8 @@ export const getOrgContext = cache(async (): Promise<OrgContext> => {
   if (failed) throw new Error(`Could not load your account: ${failed.message}`);
 
   if (!membership.data || !org.data) return { status: "not-a-member", brand, userId };
+  // Signed in with a temporary password: choose your own first (owner, 22-11-2026).
+  if (profile.data?.must_set_password) redirect("/set-password");
 
   return {
     status: "ok",
@@ -222,10 +224,11 @@ export const getPlatformAdmin = cache(async (): Promise<PlatformAdmin | null> =>
   const supabase = await createClient();
   const [admin, profile] = await Promise.all([
     supabase.from("platform_admins").select("user_id").eq("user_id", userId).maybeSingle(),
-    supabase.from("profiles").select("email, full_name").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select("email, full_name, must_set_password").eq("id", userId).maybeSingle(),
   ]);
   if (admin.error) throw new Error(`Could not check console access: ${admin.error.message}`);
   if (!admin.data) return null;
+  if (profile.data?.must_set_password) redirect("/set-password");
 
   return { id: userId, email: profile.data?.email ?? null, fullName: profile.data?.full_name ?? null };
 });

@@ -153,10 +153,13 @@ A work order is overdue when its due date is past and it is not Completed or Can
 
 ## 11. People, accounts and security
 
-- **Invite only:**
-  - the invite and reset links last as set in Supabase (`EMAIL_LINK_VALID_HOURS`);
-  - until a password is set, the person can only reach the set-password page;
-  - "Invite pending" = invited and never signed in (`accountState.ts`).
+- **Added by an Admin only** (v2, owner 22-11-2026; v1 sent invite links):
+  - a new account is created with the email and a **temporary password**, and the sign-in details are emailed; if email isn't set up or fails, the Admin sees the password once to share privately;
+  - the temporary password works for **7 days**; after that sign-in is refused and the Admin sends a new one ("Send a new temporary password");
+  - at the first sign-in the person must choose their own password before anything else (every page sends them back to it);
+  - someone who already has an AssetNXG account (another client) joins straight away and gets a short notice;
+  - "Hasn't signed in yet" = never signed in, or still on a temporary password;
+  - guests are unchanged (anonymous sign-in). Reset links last as set in Supabase (`EMAIL_LINK_VALID_HOURS`).
 - **Password rules:** as set in Supabase Auth (minimum length plus lower, upper, digit and symbol). The screens show a live checklist (`authPolicy.ts`). Changing a password needs the current one, and an old session must re-authenticate.
 - **Roles are never self-chosen** (0028, 0045, 0048, 0049):
   - a trigger blocks changing your own role;

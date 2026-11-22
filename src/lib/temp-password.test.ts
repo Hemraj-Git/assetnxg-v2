@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { signInDetailsEmail } from "./emails/sign-in-details";
+import { passwordAcceptable } from "./password-rules";
+import { makeTempPassword, tempPasswordState } from "./temp-password";
+
+describe("makeTempPassword", () => {
+  it("meets every password rule, without look-alike characters", () => {
+    for (let i = 0; i < 200; i++) {
+      const p = makeTempPassword({ email: "ravi.kumar@college.edu", name: "Ravi Kumar" });
+      expect(p).toHaveLength(14);
+      expect(passwordAcceptable(p, { email: "ravi.kumar@college.edu", name: "Ravi Kumar" })).toBe(true);
+      expect(p).not.toMatch(/[0O1lI]/);
+    }
+  });
+
+  it("is different every time", () => {
+    const seen = new Set(Array.from({ length: 50 }, () => makeTempPassword()));
+    expect(seen.size).toBe(50);
+  });
+});
+
+describe("tempPasswordState", () => {
+  const now = new Date("2026-11-22T10:00:00Z");
+  it("tells whether a temporary password must be replaced or has expired", () => {
+    expect(tempPasswordState(null, now)).toBe("none");
+    expect(tempPasswordState({ mustSetPassword: false, tempPasswordUntil: null }, now)).toBe("none");
+    expect(tempPasswordState({ mustSetPassword: true, tempPasswordUntil: "2026-11-29T10:00:00Z" }, now)).toBe("must_set");
+    expect(tempPasswordState({ mustSetPassword: true, tempPasswordUntil: "2026-11-22T09:59:00Z" }, now)).toBe("expired");
+  });
+});
+
+describe("signInDetailsEmail", () => {
+  it("carries the details, with every value escaped", () => {
+    const m = signInDetailsEmail({
+      orgName: "SoMS <Centurion>",
+      personName: "Ravi",
+      email: "ravi@college.edu",
+      tempPassword: "Ab3#xyZ9&k2?mN",
+      signInUrl: "https://soms.assetnxg.app/sign-in",
+      validUntil: "29-11-2026",
+    });
+    expect(m.subject).toBe("Your SoMS <Centurion> account on AssetNXG");
+    expect(m.html).toContain("SoMS &lt;Centurion&gt;");
+    expect(m.html).not.toContain("<Centurion>");
+    expect(m.html).toContain("Ab3#xyZ9&amp;k2?mN");
+    expect(m.text).toContain("Temporary password: Ab3#xyZ9&k2?mN");
+    expect(m.text).toContain("works until 29-11-2026");
+    expect(m.html).toContain('href="https://soms.assetnxg.app/sign-in"');
+  });
+});

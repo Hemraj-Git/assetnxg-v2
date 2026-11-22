@@ -61,6 +61,8 @@ export async function setPassword(_prev: PasswordState, formData: FormData): Pro
 
   const { error } = await person.supabase.auth.updateUser({ password });
   if (error) return { error: authError(error.code, error.message), success: null };
+  // No longer on a temporary password (owner, 22-11-2026).
+  await person.supabase.rpc("password_set");
 
   redirect((await isConsoleRequest()) ? "/console" : "/admin");
 }

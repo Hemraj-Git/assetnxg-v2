@@ -23,7 +23,7 @@ export async function loadPeopleAndDepartments(
     supabase
       .from("memberships")
       .select(
-        "id, user_id, roles, department_id, created_at, profile:profiles!memberships_user_id_fkey(full_name, email, phone, first_signed_in_at, is_support)",
+        "id, user_id, roles, department_id, created_at, profile:profiles!memberships_user_id_fkey(full_name, email, phone, first_signed_in_at, is_support, must_set_password)",
       )
       .eq("organization_id", orgId)
       .eq("support_access", false),
@@ -88,7 +88,8 @@ export async function loadPeopleAndDepartments(
     heads: depts.data
       .filter((d) => d.head_user_id === m.user_id)
       .map((d) => pathOf.get(d.id) ?? d.name),
-    pending: !m.profile?.first_signed_in_at,
+    // Not yet on their own password: never signed in, or still on the temporary one.
+    pending: !m.profile?.first_signed_in_at || Boolean(m.profile?.must_set_password),
     addedAt: m.created_at,
     firstSignedInAt: m.profile?.first_signed_in_at ?? null,
     isMe: m.user_id === myId,

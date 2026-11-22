@@ -2144,7 +2144,9 @@ export type Database = {
           full_name: string | null
           id: string
           is_support: boolean | null
+          must_set_password: boolean
           phone: string | null
+          temp_password_until: string | null
           updated_at: string
         }
         Insert: {
@@ -2154,7 +2156,9 @@ export type Database = {
           full_name?: string | null
           id: string
           is_support?: boolean | null
+          must_set_password?: boolean
           phone?: string | null
+          temp_password_until?: string | null
           updated_at?: string
         }
         Update: {
@@ -2164,7 +2168,9 @@ export type Database = {
           full_name?: string | null
           id?: string
           is_support?: boolean | null
+          must_set_password?: boolean
           phone?: string | null
+          temp_password_until?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -3791,6 +3797,10 @@ export type Database = {
         }
         Returns: number
       }
+      mark_temp_password: {
+        Args: { p_org: string; p_user: string }
+        Returns: undefined
+      }
       mark_qr_printed: {
         Args: { p_ids: string[]; p_kind: string; p_org: string }
         Returns: number
@@ -3861,6 +3871,10 @@ export type Database = {
           status: string
         }[]
       }
+      password_set: {
+        Args: never
+        Returns: undefined
+      }
       platform_add_member: {
         Args: {
           p_email: string
@@ -3882,6 +3896,10 @@ export type Database = {
         Returns: string
       }
       platform_grant_support: { Args: { p_org: string }; Returns: undefined }
+      platform_member_id: {
+        Args: { p_email: string; p_org: string }
+        Returns: string
+      }
       platform_organizations: {
         Args: { p_org?: string }
         Returns: {

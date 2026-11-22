@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { CheckboxRow, FormMessage, SelectField, TextField } from "@/components/ui/field";
+import { TempPasswordNotice } from "@/components/ui/temp-password-notice";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
 import { ROLE_LABELS, roleSummary, type RoleGroup } from "@/lib/roles";
@@ -38,6 +39,7 @@ import {
   resendInvite,
   updatePerson,
   type ActionState,
+  type PersonResult,
 } from "./actions";
 import { PEOPLE_TABLE, type PersonRow, type StandIn } from "./people-table";
 
@@ -49,7 +51,7 @@ const initial: ActionState = { error: null, success: null };
 function Status({ person }: { person: PersonRow }) {
   return person.pending ? (
     <StatusChip tone="warning" icon={Clock}>
-      Invite pending
+      Hasn&apos;t signed in yet
     </StatusChip>
   ) : (
     <StatusChip tone="success" icon={CircleCheck}>
@@ -87,7 +89,7 @@ export function PeopleView({
   const [editId, setEditId] = useState<string | null>(null);
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [standInFor, setStandInFor] = useState<PersonRow | null>(null);
-  const [notice, setNotice] = useState<ActionState>(initial);
+  const [notice, setNotice] = useState<PersonResult>(initial);
   const [busy, startTransition] = useTransition();
 
   const index = rows.findIndex((r) => r.membershipId === openId);
@@ -141,7 +143,7 @@ export function PeopleView({
     },
   ];
 
-  function run(task: () => Promise<ActionState>, after?: () => void) {
+  function run(task: () => Promise<PersonResult>, after?: () => void) {
     startTransition(async () => {
       const result = await task();
       setNotice(result);
@@ -154,6 +156,7 @@ export function PeopleView({
       {(notice.error || notice.success) && (
         <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
       )}
+      {notice.tempPassword && <TempPasswordNotice email={notice.email} password={notice.tempPassword} />}
 
       <DataTable
         id="people"
@@ -169,7 +172,7 @@ export function PeopleView({
         onOpenRow={(r) => setOpenId((cur) => (cur === r.membershipId ? null : r.membershipId))}
         toolbar={
           <Button onClick={() => setInviteOpen(true)}>
-            <UserPlus aria-hidden /> Invite person
+            <UserPlus aria-hidden /> Add person
           </Button>
         }
         rowMenu={(r) => (
@@ -182,7 +185,7 @@ export function PeopleView({
             </DropdownMenuItem>
             {r.pending && (
               <DropdownMenuItem onSelect={() => run(() => resendInvite(r.userId))}>
-                <Mail aria-hidden /> Resend invite
+                <Mail aria-hidden /> Send a new temporary password
               </DropdownMenuItem>
             )}
             {!r.isMe && (
@@ -214,7 +217,7 @@ export function PeopleView({
               icon={Users}
               actions={
                 <Button onClick={() => setInviteOpen(true)}>
-                  <UserPlus aria-hidden /> Invite person
+                  <UserPlus aria-hidden /> Add person
                 </Button>
               }
             >
@@ -237,7 +240,7 @@ export function PeopleView({
                   </Button>
                   {open.pending && (
                     <Button variant="secondary" loading={busy} onClick={() => run(() => resendInvite(open.userId))}>
-                      <Mail aria-hidden /> Resend invite
+                      <Mail aria-hidden /> Send a new temporary password
                     </Button>
                   )}
                   {!open.isMe && (
@@ -300,9 +303,9 @@ export function PeopleView({
           onOpenChange={setInviteOpen}
           departments={departments}
           roleGroups={roleGroups}
-          onDone={(message) => {
+          onDone={(result) => {
             setInviteOpen(false);
-            setNotice({ error: null, success: message });
+            setNotice(result);
           }}
         />
       )}
@@ -367,11 +370,11 @@ function InviteDialog({
   onOpenChange: (open: boolean) => void;
   departments: DepartmentOption[];
   roleGroups: RoleGroup[];
-  onDone: (message: string) => void;
+  onDone: (result: PersonResult) => void;
 }) {
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
+  const [state, action, pending] = useActionState(async (prev: PersonResult, formData: FormData) => {
     const result = await invitePerson(prev, formData);
-    if (result.success) onDone(result.success);
+    if (result.success) onDone(result);
     return result;
   }, initial);
 
@@ -380,9 +383,9 @@ function InviteDialog({
       <DialogContent size="md">
         <form action={action} noValidate className="contents">
           <DialogHeader>
-            <DialogTitle className="text-card-title">Invite a person</DialogTitle>
+            <DialogTitle className="text-card-title">Add a person</DialogTitle>
             <DialogDescription>
-              They get an email to choose a password. Someone who already uses AssetNXG can sign in straight away.
+              Their account is made with a temporary password, sent to them by email; they choose their own when they first sign in. Someone who already uses AssetNXG can sign in straight away.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
@@ -400,7 +403,7 @@ function InviteDialog({
               Cancel
             </Button>
             <Button type="submit" loading={pending}>
-              Send invite
+              Add person
             </Button>
           </DialogFooter>
         </form>

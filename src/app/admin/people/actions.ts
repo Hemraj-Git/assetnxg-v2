@@ -8,7 +8,9 @@ import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, fail, ok, optionalId, text, type ActionState } from "@/lib/form-actions";
 import { parseAssignableRoles, roleGroupsFor } from "@/lib/roles";
 import { requestOrigin } from "@/lib/request-origin";
-import { sendInvite } from "@/lib/supabase/auth-admin";
+import { deliverSignInDetails, noticeAddedToOrg } from "@/lib/sign-in-details";
+import { createWithPassword, setTemporaryPassword } from "@/lib/supabase/auth-admin";
+import { makeTempPassword } from "@/lib/temp-password";
 import { mergeRoles } from "./people-table";
 
 // People & departments (Admins only). Each action re-checks the Admin on the
@@ -28,12 +30,15 @@ const inviteSchema = z.object({
     .regex(/^[+\d\s()-]*$/, "Use digits, spaces and + ( ) - only."),
 });
 
+export type PersonResult = ActionState & { tempPassword?: string; email?: string };
+
 /**
- * Add a person: an existing account joins straight away; otherwise Supabase
- * sends the invite email (the link opens this client's address to set a
- * password) and the new account joins.
+ * Add a person (owner, 22-11-2026): an existing AssetNXG account joins
+ * straight away; otherwise the account is made with a temporary password,
+ * the sign-in details are emailed (or shown once here when email can't be
+ * sent), and they choose their own password at the first sign-in.
  */
-export async function invitePerson(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function invitePerson(_prev: PersonResult, formData: FormData): Promise<PersonResult> {
   const { ctx, supabase } = await requireAdmin();
 
   const parsed = inviteSchema.safeParse({
@@ -56,30 +61,55 @@ export async function invitePerson(_prev: ActionState, formData: FormData): Prom
       p_department: department ?? undefined,
     });
 
+  const origin = await requestOrigin();
   const first = await add();
   if (first.error) return fail(plainDbError(first.error, TRY_AGAIN));
   if (first.data === "added") {
+    await noticeAddedToOrg({ email: parsed.data.email, personName: parsed.data.full_name, orgName: ctx.brand.name, origin });
     refresh();
-    return ok(`${parsed.data.email} already had an AssetNXG account and can sign in now.`);
+    return ok(`${parsed.data.email} already had an AssetNXG account and can sign in now with their own password.`);
   }
   if (first.data === "already_member") return fail(`${parsed.data.email} is already in ${ctx.brand.name}.`);
 
-  const sent = await sendInvite(parsed.data.email, `${await requestOrigin()}/auth/confirm?next=/set-password`, {
+  const password = makeTempPassword({ email: parsed.data.email, name: parsed.data.full_name });
+  const created = await createWithPassword(parsed.data.email, password, {
     full_name: parsed.data.full_name,
     phone: parsed.data.phone || undefined,
   });
-  if (!sent.ok && sent.reason === "failed") {
-    console.error("invite email failed", sent.message);
-    return fail("The invite email could not be sent. Try again in a moment.");
+  if (!created.ok && created.reason === "failed") {
+    console.error("account not created", created.message);
+    return fail("The account could not be created. Try again in a moment.");
   }
 
   const second = await add();
   if (second.error) return fail(plainDbError(second.error, TRY_AGAIN));
   if (second.data !== "added" && second.data !== "already_member") {
-    return fail("The invite was sent, but the new account wasn't ready yet. Try again in a minute.");
+    return fail("The account was made, but it wasn't ready yet. Try again in a minute.");
   }
   refresh();
-  return ok(`Invite sent to ${parsed.data.email}. They choose a password from the email, then sign in.`);
+  if (!created.ok) return ok(`${parsed.data.email} already had an AssetNXG account and can sign in now with their own password.`);
+
+  return deliver(ctx, supabase, origin, created.userId, parsed.data.email, parsed.data.full_name, password, "Account created");
+}
+
+/** Mark the temporary password, email it, or hand it back to show once. */
+async function deliver(
+  ctx: { brand: { id: string; name: string }; timeZone: string },
+  supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"],
+  origin: string,
+  userId: string,
+  email: string,
+  name: string | null,
+  password: string,
+  what: string,
+): Promise<PersonResult> {
+  const d = await deliverSignInDetails({ supabase, orgId: ctx.brand.id, orgName: ctx.brand.name, userId, email, personName: name, password, origin, timeZone: ctx.timeZone });
+  if (d.emailed) return ok(`${what} for ${email}. Their sign-in details were emailed; they choose their own password when they first sign in.`);
+  return {
+    ...ok(`${what} for ${email}, but the email couldn't be sent. Share the temporary password below privately; it works for 7 days.`),
+    tempPassword: d.tempPassword,
+    email,
+  };
 }
 
 /** Change a person's roles and department. Your own roles can't change. */
@@ -137,33 +167,33 @@ export async function removePerson(membershipId: string): Promise<ActionState> {
   return ok("Removed. Their access to this organisation has ended.");
 }
 
-/** Send the invite email again to someone who hasn't signed in yet. */
-export async function resendInvite(userId: string): Promise<ActionState> {
+/** A new temporary password for someone who hasn't set their own yet. */
+export async function resendInvite(userId: string): Promise<PersonResult> {
   const { ctx, supabase } = await requireAdmin();
   if (!z.uuid().safeParse(userId).success) return fail(TRY_AGAIN);
 
-  // Only someone in this client, never signed in, and not a support login.
+  // Only someone in this client, not a support login, who hasn't chosen their
+  // own password (the database checks again when marking).
   const member = await supabase
     .from("memberships")
-    .select("profile:profiles!memberships_user_id_fkey(email, full_name, first_signed_in_at, is_support)")
+    .select("profile:profiles!memberships_user_id_fkey(email, full_name, first_signed_in_at, is_support, must_set_password)")
     .eq("organization_id", ctx.brand.id)
     .eq("user_id", userId)
     .eq("support_access", false)
     .maybeSingle();
   const profile = member.data?.profile;
   if (member.error || !profile?.email || profile.is_support) return fail(TRY_AGAIN);
-  if (profile.first_signed_in_at) return fail("They have already signed in, so there's no invite to resend.");
-
-  const sent = await sendInvite(profile.email, `${await requestOrigin()}/auth/confirm?next=/set-password`);
-  if (!sent.ok) {
-    console.error("resend invite failed", sent.reason, sent.message);
-    return fail(
-      sent.reason === "exists"
-        ? "They have already set a password. They can sign in, or use Forgot password."
-        : "The invite email could not be sent. Try again in a moment.",
-    );
+  if (profile.first_signed_in_at && !profile.must_set_password) {
+    return fail("They have already set their own password. They can sign in, or use Forgot password.");
   }
-  return ok(`Invite sent again to ${profile.email}.`);
+
+  const password = makeTempPassword({ email: profile.email, name: profile.full_name });
+  const reset = await setTemporaryPassword(userId, password);
+  if (!reset.ok) {
+    console.error("temporary password not set", reset.message);
+    return fail("A new temporary password couldn't be set. Try again in a moment.");
+  }
+  return deliver(ctx, supabase, await requestOrigin(), userId, profile.email, profile.full_name, password, "New temporary password");
 }
 
 // ───────────── Stand-ins (approvers on leave) ─────────────

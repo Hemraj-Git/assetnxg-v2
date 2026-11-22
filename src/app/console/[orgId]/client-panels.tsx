@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CheckboxRow, FormMessage, SelectField, TextField } from "@/components/ui/field";
+import { TempPasswordNotice } from "@/components/ui/temp-password-notice";
 import { initials } from "@/lib/initials";
 import { ALL_MODULES, MODULE_INFO, type AppModule } from "@/lib/modules";
 import {
@@ -22,6 +23,7 @@ import {
   updateOrganization,
   uploadLogo,
   type ActionState,
+  type AdminResult,
 } from "../actions";
 import { CURRENCIES, LOCALES, TIME_ZONES } from "../options";
 
@@ -201,7 +203,7 @@ function LogoSlot({
 // ───────────── Admins ─────────────
 
 export function AdminsPanel({ client }: { client: ConsoleClient }) {
-  const [state, action, pending] = useActionState(inviteAdmin.bind(null, client.id, client.slug), initial);
+  const [state, action, pending] = useActionState(inviteAdmin.bind(null, client.id, client.slug), initial as AdminResult);
   return (
     <Panel
       title="Admins"
@@ -215,17 +217,18 @@ export function AdminsPanel({ client }: { client: ConsoleClient }) {
     >
       <form action={action} className="flex flex-col gap-4" noValidate>
         <TextField
-          label="Invite an Admin"
+          label="Add an Admin"
           name="email"
           type="email"
           required
           autoComplete="off"
           placeholder="name@client.edu"
-          help="If they already have an AssetNXG account they get access straight away; otherwise they get an invite email."
+          help="With an AssetNXG account already, they get access straight away. Otherwise their account is made with a temporary password, sent by email; they choose their own when they first sign in. Enter someone again to send a new temporary password."
         />
         <Result state={state} />
+        {state.tempPassword && <TempPasswordNotice password={state.tempPassword} />}
         <div>
-          <Button type="submit" loading={pending}>Invite</Button>
+          <Button type="submit" loading={pending}>Add</Button>
         </div>
       </form>
     </Panel>

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getBrand, isConsoleRequest } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/safe-next-path";
+import { tempPasswordState } from "@/lib/temp-password";
 
 export type SignInState = { error: string | null; email: string };
 
@@ -18,7 +19,19 @@ export async function signIn(_prev: SignInState, formData: FormData): Promise<Si
   }
 
   const supabase = await createClient({ writeCookies: true });
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+  if (!error && data.user) {
+    // A temporary password (owner, 22-11-2026): it works for 7 days, and the
+    // person chooses their own before anything else.
+    const { data: profile } = await supabase.from("profiles").select("must_set_password, temp_password_until").eq("id", data.user.id).maybeSingle();
+    const temp = tempPasswordState(profile ? { mustSetPassword: profile.must_set_password, tempPasswordUntil: profile.temp_password_until } : null, new Date());
+    if (temp === "expired") {
+      await supabase.auth.signOut();
+      return { error: "Your temporary password has expired. Ask your Admin to send you a new one.", email };
+    }
+    if (temp === "must_set") redirect("/set-password");
+  }
 
   if (error) {
     // Same words for a wrong email or a wrong password: don't reveal which
