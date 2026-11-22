@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AssetNXG Procurement Guide</title>
+<link rel="stylesheet" href="manual.css">
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  /* Text wordmark in place of a logo file. */
+  .wordmark { font-size: 17pt; font-weight: 800; color: var(--ink); letter-spacing: -0.3px; }
+  .wordmark span { color: var(--brand); }
+
+  /* The flow at a glance: one card per stage. */
+  .flow { display: grid; grid-template-columns: 1fr; gap: 0; margin: 10px 0 6px; }
+  .stage { display: grid; grid-template-columns: 30px 1fr 150px; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; page-break-inside: avoid; }
+  .stage .no { width: 26px; height: 26px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 9.5pt; display: flex; align-items: center; justify-content: center; }
+  .stage .what b { display: block; color: var(--ink); font-size: 10.5pt; }
+  .stage .what span { font-size: 9.2pt; color: var(--muted); }
+  .stage .who { font-size: 8.8pt; color: var(--text); text-align: right; }
+  .stage .who .where { display: block; color: var(--muted); }
+  .arrow { text-align: center; color: #94a3b8; font-size: 11pt; line-height: 1; margin: 2px 0; }
+  .stage.store { background: #f8fafc; }
+
+  .status-row { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin: 4px 0 12px; font-size: 9pt; }
+  .status-row .to { color: #94a3b8; }
+  .role { display: inline-block; padding: 0 6px; border-radius: 4px; background: #f1f5f9; color: var(--ink); font-size: 8.8pt; font-weight: 600; }
+  td .role { margin: 1px 0; }
+</style>
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<section class="cover">
+  <div class="top">
+    <div class="wordmark">Asset<span>NXG</span></div>
+    <span class="version">Version 1.0 &middot; 22-11-2026</span>
+  </div>
+  <div class="band">
+    <div class="kicker">User Manual</div>
+    <h1>Procurement Guide</h1>
+    <p class="sub">How a purchase moves through AssetNXG: from a request on the phone, through approvals, quotations and the purchase order, to the goods arriving and the vendor being paid.</p>
+  </div>
+  <div class="for">
+    <div class="label">For</div>
+    <p style="margin:0; color:var(--ink)">Everyone who asks for, approves, buys, receives or pays for things: staff and Heads of Department, the Procurement Manager and Executive, Accounts, the Dean and Director, the Store In-charge, the Building Security Supervisor and Admins.</p>
+  </div>
+  <div class="makers">
+    <div>A product of PMV</div>
+    <div>Powered by HMS - Digital Solutions</div>
+  </div>
+</section>
+
+<!-- ================= CONTENTS ================= -->
+<section class="toc">
+  <h2 style="border:0; font-size:18pt; margin-top:0">Contents</h2>
+  <ol>
+    <li><span class="n">1</span><span class="t">How procurement works</span><span class="d">The flow at a glance, who does what, where, record numbers</span></li>
+    <li><span class="n">2</span><span class="t">Setting up (Admins)</span><span class="d">Who approves what, the rules, departments, vendors, roles</span></li>
+    <li><span class="n">3</span><span class="t">Asking for something to be bought</span><span class="d">A purchase request on the phone; urgent requests</span></li>
+    <li><span class="n">4</span><span class="t">Approving</span><span class="d">Approve, send back or reject; the rules approvers follow</span></li>
+    <li><span class="n">5</span><span class="t">Quotations and the spend approval</span><span class="d">Collecting quotes, choosing one, Accounts and Director</span></li>
+    <li><span class="n">6</span><span class="t">The purchase order</span><span class="d">Raising, sending, the vendor's acknowledgement, cancelling</span></li>
+    <li><span class="n">7</span><span class="t">Goods received</span><span class="d">Recording, the two checks, sign-off, stock and new assets</span></li>
+    <li><span class="n">8</span><span class="t">Invoices and payment</span><span class="d">The three-way match, Accounts, payments, closing the order</span></li>
+    <li><span class="n">9</span><span class="t">The store</span><span class="d">Store requests, giving items, when stock runs out, the monthly count</span></li>
+    <li><span class="n">10</span><span class="t">Alerts, files and quick answers</span><span class="d">Who is told what, attaching files, common questions</span></li>
+  </ol>
+  <div class="box tip" style="margin-top:14mm">
+    <b>How to read this guide</b>
+    <p>Button and menu names are in <span class="ui">bold</span>. A path such as <span class="path">Procurement → Requisitions</span> means: in the left-hand menu of the desktop, under <i>Procurement</i>, click <i>Requisitions</i>. On the phone, <span class="path">Profile → Purchase requests</span> means: tap <i>Profile</i> in the bottom bar, then <i>Purchase requests</i>.</p>
+    <p>Boxes marked <b>Why?</b> explain a rule the app enforces, so you know it is deliberate. The default approval steps follow the procurement procedure SOMSQP-PRO-01; your Admin can change them for your organisation.</p>
+  </div>
+</section>
+
+<!-- ================= 1 HOW IT WORKS ================= -->
+<h1 class="chapter"><span class="num">Chapter 1</span>How procurement works</h1>
+<p class="lead">Every purchase follows the same path. Each step is done by the person whose job it is, the app tells the next person when it is their turn, and every decision is recorded with who made it, when and why.</p>
+
+<h2>The flow at a glance</h2>
+<div class="flow">
+  <div class="stage"><div class="no">1</div><div class="what"><b>Purchase request</b><span>What is needed, how many, why, by when, a rough cost.</span></div><div class="who">Any staff member<span class="where">Phone</span></div></div>
+  <div class="arrow">&#9660;</div>
+  <div class="stage"><div class="no">2</div><div class="what"><b>Approve the need</b><span>Head of Department, then the Procurement Manager's review. Urgent: the Dean or Director.</span></div><div class="who">HOD, Procurement Manager<span class="where">Phone / Desktop</span></div></div>
+  <div class="arrow">&#9660;</div>
+  <div class="stage"><div class="no">3</div><div class="what"><b>Quotations</b><span>At least two vendor quotes (one if urgent); one is chosen with a reason.</span></div><div class="who">Procurement Executive<span class="where">Desktop</span></div></div>
+  <div class="arrow">&#9660;</div>
+  <div class="stage"><div class="no">4</div><div class="what"><b>Approve the spend</b><span>Accounts, and the Director above the delegated limit, for the chosen quote's total.</span></div><div class="who">Accounts, Director<span class="where">Desktop</span></div></div>
+  <div class="arrow">&#9660;</div>
+  <div class="stage"><div class="no">5</div><div class="what"><b>Purchase order</b><span>Made from the chosen quote, sent to the vendor, acknowledgement recorded.</span></div><div class="who">Procurement Executive<span class="where">Desktop</span></div></div>
+  <div class="arrow">&#9660;</div>
+  <div class="stage"><div class="no">6</div><div class="what"><b>Goods received</b><span>Recorded on arrival, checked by the requester and Security, then signed off. Stock goes up; equipment becomes an asset.</span></div><div class="who">Executive, Store, Security, requester<span class="where">Desktop / Phone</span></div></div>
+  <div class="arrow">&#9660;</div>
+  <div class="stage"><div class="no">7</div><div class="what"><b>Invoice and payment</b><span>Matched against the order and what was received, sent to Accounts, paid. The order then closes.</span></div><div class="who">Executive, Accounts<span class="where">Desktop</span></div></div>
+</div>
+<p style="font-size:9.5pt; color:var(--muted)">Alongside this, staff can ask the <b>store</b> for items it keeps (Chapter 9). When the store doesn't have enough, the request turns into a purchase request at step 1.</p>
+
+<h2>Who does what</h2>
+<table>
+  <tr><th style="width:27%">Person</th><th style="width:14%">Works on</th><th>Does</th></tr>
+  <tr><td><span class="role">Staff member</span> (anyone with a department)</td><td>Phone</td><td>Raises purchase requests and store requests, follows them, checks the goods when they arrive.</td></tr>
+  <tr><td><span class="role">Head of Department</span></td><td>Phone</td><td>Approves their department's requests. Set on the department, not as a role.</td></tr>
+  <tr><td><span class="role">Procurement Manager</span></td><td>Desktop</td><td>Reviews requests after the HOD; sees all procurement records; can accept an invoice that doesn't match.</td></tr>
+  <tr><td><span class="role">Procurement Executive</span></td><td>Desktop</td><td>Collects quotations and chooses one, raises and sends the purchase order, records and signs off goods received, records invoices.</td></tr>
+  <tr><td><span class="role">Accounts</span></td><td>Desktop</td><td>Approves the spend; records payments against invoices sent to them.</td></tr>
+  <tr><td><span class="role">Director</span> / <span class="role">Dean</span></td><td>Desktop</td><td>Approves spending above the delegated limit; the Dean or Director approves urgent requests.</td></tr>
+  <tr><td><span class="role">Store In-charge</span></td><td>Desktop</td><td>Records goods received; gives items against store requests; does the monthly stock count.</td></tr>
+  <tr><td><span class="role">Building Security Supervisor</span></td><td>Desktop</td><td>Records goods received at the gate and does the security check.</td></tr>
+  <tr><td><span class="role">Admin</span></td><td>Desktop</td><td>Sets up who approves what, departments, vendors and roles; sees requisitions, store requests and stock counts; registers equipment received as assets.</td></tr>
+</table>
+<div class="box why"><b>Why do some people use the desktop and others the phone?</b><p>Requesting and approving are quick, so staff and Heads of Department do them on the phone. Quotations, orders, receipts and invoices need more room, so the procurement team works on the desktop, which shows them only the procurement pages.</p></div>
+
+<div class="keep">
+<h2>Record numbers</h2>
+<p>The database gives every record a number when it is created. Search for it, or quote it in an email or on the phone.</p>
+<table>
+  <tr><th style="width:36%">Number</th><th>Is</th></tr>
+  <tr><td><code>REQ-2026-0001</code></td><td>A purchase request (requisition)</td></tr>
+  <tr><td><code>QUO-2026-0001</code></td><td>A vendor's quotation</td></tr>
+  <tr><td><code>PO-2026-0001</code></td><td>A purchase order. Your Admin can set your own format, e.g. <code>SOMSQP-PRO-01-FL5-PO-2026-0001-v1</code></td></tr>
+  <tr><td><code>GRN-2026-0001</code></td><td>A goods received note</td></tr>
+  <tr><td><code>PI-2026-0001</code></td><td>A vendor's invoice, as recorded</td></tr>
+  <tr><td><code>MR-2026-0001</code></td><td>A store request</td></tr>
+  <tr><td><code>SC-2026-0001</code></td><td>A monthly stock count</td></tr>
+</table>
+<p>The year in a number is the Indian year (IST) when the record was made.</p>
+</div>
+
+<h2>Where a request stands</h2>
+<p>A purchase request always shows one of these:</p>
+<table>
+  <tr><th style="width:26%">Status</th><th>Means</th></tr>
+  <tr><td><span class="pill grey">Draft</span></td><td>Saved by the requester, not sent yet.</td></tr>
+  <tr><td><span class="pill blue">With approvers</span></td><td>Waiting for the need to be approved (HOD, Procurement Manager; or Dean / Director if urgent).</td></tr>
+  <tr><td><span class="pill amber">Sent back</span></td><td>An approver asked for a change. The requester edits and sends it again.</td></tr>
+  <tr><td><span class="pill blue">Collecting quotes</span></td><td>The need is approved; the Procurement Executive is getting quotations.</td></tr>
+  <tr><td><span class="pill blue">Spend approval</span></td><td>A quotation was chosen; Accounts (and the Director above the limit) approve the amount.</td></tr>
+  <tr><td><span class="pill green">Approved</span></td><td>Everything is approved; a purchase order can be raised.</td></tr>
+  <tr><td><span class="pill green">Ordered</span></td><td>The purchase order has been issued to the vendor.</td></tr>
+  <tr><td><span class="pill red">Rejected</span></td><td>An approver turned it down, with a reason. It is closed.</td></tr>
+  <tr><td><span class="pill grey">Withdrawn</span></td><td>The requester withdrew it. It is closed.</td></tr>
+</table>
+
+<!-- ================= 2 SETTING UP ================= -->
+<h1 class="chapter"><span class="num">Chapter 2</span>Setting up (Admins)</h1>
+<p class="lead">Procurement needs four things in place: departments with heads, people with the right roles, vendors, and the approval steps. Procurement must also be switched on for your organisation; your AssetNXG contact does that.</p>
+
+<h2>Departments and their heads</h2>
+<p>In <span class="path">Setup → People &amp; departments</span>, give each department a <b>head</b>, and a parent department where there is one. Every person who will raise requests needs a department.</p>
+<ul>
+  <li>A request goes to the head of the requester's department. If that department has no head, or the requester <i>is</i> the head, it goes up to the parent department's head, and past the top to the Director.</li>
+  <li>The request shows a note explaining where it went, e.g. "Sent to the head of Academics because the requester heads Marine Engineering".</li>
+  <li><b>Stand-ins:</b> when an approver is on leave, open the person and add a stand-in with dates. Their approvals go to the stand-in for those days. A head's own request still goes up, never to their stand-in.</li>
+</ul>
+
+<h2>Roles</h2>
+<p>Give the procurement roles in the same place: Procurement Manager, Procurement Executive, Accounts, Director, Dean, Store In-charge, Building Security Supervisor. A person can hold more than one role.</p>
+
+<h2>Vendors</h2>
+<p>Quotations can only come from vendors in <span class="path">Setup → Vendors</span>. Add a vendor there before its quotation is recorded.</p>
+
+<h2>Who approves what</h2>
+<p><span class="path">Setup → Who approves what</span> lists the approval steps. Each step has a name, who approves (the department head, or anyone with one of the chosen roles), and optionally an amount band: it applies only when the amount is in that band. The screen shows a summary such as "Up to ₹1,00,000: HOD → PM → Accounts".</p>
+<table>
+  <tr><th style="width:18%">Route</th><th style="width:20%">Stage</th><th>Default steps (in order)</th></tr>
+  <tr><td>Standard</td><td>The need</td><td>1. Head of department &nbsp; 2. Procurement Manager review</td></tr>
+  <tr><td>Standard</td><td>The spend</td><td>1. Accounts &nbsp; 2. Director (above the DoFA limit)</td></tr>
+  <tr><td>Urgent</td><td>The need</td><td>1. Dean or Director</td></tr>
+</table>
+<ul>
+  <li><b>The need</b> is approved on the requester's estimate; <b>the spend</b> on the chosen quotation's total.</li>
+  <li>Use <span class="ui">Add step</span>, <span class="ui">Change</span>, the up and down arrows, and switch a step off without deleting it.</li>
+  <li>Until your delegated limits (DoFA) are entered, the Director step has no lower limit, so the Director approves every spend. Set <i>From</i> on that step to the limit, e.g. ₹1,00,000.</li>
+</ul>
+<div class="box why"><b>Why don't my changes affect requests already moving?</b><p>When a stage starts, the app takes a copy of its steps for that request. Changing the steps later applies to new stages only, so nobody's approval disappears halfway.</p></div>
+
+<h3>Rules</h3>
+<table>
+  <tr><th style="width:36%">Rule</th><th>What it does</th></tr>
+  <tr><td>Minimum quotations</td><td>How many quotations before one can be chosen (default 2; urgent requests need 1).</td></tr>
+  <tr><td>Remind approvers after (days)</td><td>An approver who hasn't decided gets a reminder after this many days (default 2; 0 = no reminders).</td></tr>
+  <tr><td>Tax in the spend amount</td><td>The spend stage compares the quotation total <i>with</i> tax (default on).</td></tr>
+  <tr><td>One approval per person</td><td>Nobody approves two steps of the same request (default on).</td></tr>
+  <tr><td>Told when a purchase order is issued</td><td>People who get a copy alert, e.g. the Principal and the Head of Accounts.</td></tr>
+  <tr><td>Number prefix / Number ends with</td><td>Your purchase order number format, e.g. prefix <code>SOMSQP-PRO-01-FL5-PO</code> and ending <code>v1</code>.</td></tr>
+  <tr><td>Terms and conditions, delivery address</td><td>Copied onto each new purchase order; can be changed there while it is a draft.</td></tr>
+</table>
+
+<!-- ================= 3 REQUEST ================= -->
+<h1 class="chapter"><span class="num">Chapter 3</span>Asking for something to be bought</h1>
+<p class="lead">Anyone with a department raises a purchase request on the phone. It takes a minute, and you can follow it all the way to delivery.</p>
+
+<h2>A new purchase request</h2>
+<ol class="steps">
+  <li>On the phone, open <span class="path">Profile → Purchase requests</span> and tap <span class="ui">New purchase request</span>.</li>
+  <li>Give it a short <b>title</b>, and say <b>why it is needed</b> and <b>by when</b> (<i>Needed by</i>).</li>
+  <li>For each item: <b>what is needed</b>, <b>make, model or size</b>, <b>how many</b> and the <b>unit</b>, and your best guess of the cost (leave it blank if you don't know). Tap <span class="ui">Add another item</span> for more.</li>
+  <li>Tap <span class="ui">Save draft</span> to finish later, or <span class="ui">Send for approval</span>.</li>
+</ol>
+<p>The request gets its number (<code>REQ-2026-…</code>) and goes to your Head of Department. You get an alert at each step.</p>
+
+<h2>Urgent requests</h2>
+<p>Tick <span class="ui">Urgent</span> only when it truly can't wait. You must say why: <b>A critical item</b>, or <b>Asked for by the Dean or Director</b>, and <b>what happens if it isn't bought now</b>.</p>
+<ul>
+  <li>It goes straight to the Dean or Director instead of the usual chain.</li>
+  <li>One quotation is enough.</li>
+  <li>The aim is to close it within 48 hours; the request shows how long it has been waiting.</li>
+</ul>
+
+<h2>Following your request</h2>
+<p><span class="path">Profile → Purchase requests → My requests</span> lists everything you asked for with its status (see Chapter 1). Open one to see its items, who has approved it, the quotations, and what has arrived.</p>
+<ul>
+  <li><b>Sent back:</b> read the approver's remarks, tap <span class="ui">Change the request</span>, fix it and send it again.</li>
+  <li><b>No longer needed:</b> tap <span class="ui">Withdraw the request</span>. This is possible until a quotation has been chosen.</li>
+  <li><b>When the goods arrive</b>, you will be asked to check them (Chapter 7).</li>
+</ul>
+
+<!-- ================= 4 APPROVING ================= -->
+<h1 class="chapter"><span class="num">Chapter 4</span>Approving</h1>
+<p class="lead">When a request needs your decision you get an alert. Heads of Department decide on the phone; the procurement team, Accounts, the Dean and Director on the desktop.</p>
+
+<div class="two">
+<div>
+<h3>On the phone</h3>
+<p><span class="path">Profile → Purchase requests</span> shows "<i>N waiting for your approval</i>". Open <span class="ui">Approvals</span>, then the request.</p>
+</div>
+<div>
+<h3>On the desktop</h3>
+<p><span class="path">Procurement → Requisitions</span> opens on <b>Waiting for me</b>. Open a request and use the buttons under <b>Approvals</b>.</p>
+</div>
+</div>
+
+<h2>Your decision</h2>
+<table>
+  <tr><th style="width:20%">Button</th><th>What happens</th></tr>
+  <tr><td><span class="ui">Approve</span></td><td>It moves to the next step, or the next stage when yours was the last step. Remarks are optional.</td></tr>
+  <tr><td><span class="ui">Send back</span></td><td>It returns to the requester to change. Say what should change; the requester sees it.</td></tr>
+  <tr><td><span class="ui">Reject</span></td><td>It is closed. Say why; the requester sees it.</td></tr>
+</table>
+
+<h2>The rules approvers follow</h2>
+<ul>
+  <li><b>Never your own request.</b> If you raised it, someone else approves it.</li>
+  <li><b>One approval per person</b> (if your Admin left this rule on): you can't approve two steps of the same request. If nobody else can take a step, the app says so plainly and the Admins are told.</li>
+  <li><b>Stand-ins</b> can decide for an approver on leave, within the dates set.</li>
+  <li><b>Reminders</b> arrive each morning (08:30) once a decision has waited longer than the set number of days.</li>
+</ul>
+<div class="box why"><b>Why are there two approval stages?</b><p>The first stage agrees that the purchase is needed, before anyone spends time on quotations. The second agrees to spend the actual amount once it is known. If the chosen quotation's total changes later, the spend stage starts again.</p></div>
+
+<!-- ================= 5 QUOTATIONS ================= -->
+<h1 class="chapter"><span class="num">Chapter 5</span>Quotations and the spend approval</h1>
+<p class="lead">Once the need is approved the request shows <span class="pill blue">Collecting quotes</span>, and the Procurement Executive gets quotations from vendors.</p>
+
+<h2>Adding a quotation</h2>
+<ol class="steps">
+  <li>Open the request in <span class="path">Procurement → Requisitions</span> and, under <b>Quotations</b>, click <span class="ui">Add quotation</span>.</li>
+  <li>Choose the <b>vendor</b> (from Vendors) and enter the vendor's reference, <i>Quoted on</i>, <i>Valid until</i>, <i>Delivery (days)</i>, terms, and whether it <b>meets the specification</b>.</li>
+  <li>For each requested item enter the price each and the tax %. The line totals and the quotation total are worked out for you.</li>
+  <li>Attach the vendor's quotation file under <b>Files</b> (<span class="ui">Add a file</span>).</li>
+</ol>
+<p>Each vendor can have one quotation per request. A quotation is never deleted: <span class="ui">Withdraw</span> it if it was entered by mistake; it stays on record and no longer counts.</p>
+
+<h2>Choosing a quotation</h2>
+<p>When the minimum number of quotations is in (two by default, one for urgent requests), click <span class="ui">Choose</span> on the best one (the lowest one that meets the specification is marked) and say <b>why this quotation</b> (e.g. lowest price that meets the specification, faster delivery). The request moves to <span class="pill blue">Spend approval</span>.</p>
+
+<h2>The spend approval</h2>
+<p>Accounts, and the Director when the amount is above the delegated limit, approve the chosen total with the same <span class="ui">Approve</span> / <span class="ui">Send back</span> / <span class="ui">Reject</span> buttons. When all have approved, the request is <span class="pill green">Approved</span> and the requester is told.</p>
+<div class="box warn"><b>Changing a chosen quotation</b><p>If the chosen quotation's total is changed, or a different one is chosen, the spend approval starts again. Once a purchase order has gone ahead, the quotation can no longer be changed.</p></div>
+
+<!-- ================= 6 PO ================= -->
+<h1 class="chapter"><span class="num">Chapter 6</span>The purchase order</h1>
+<p class="lead">An approved request becomes a purchase order. The app refuses a purchase order before the spend is approved.</p>
+
+<h2>Raising and sending it</h2>
+<ol class="steps">
+  <li>On the approved request, click <span class="ui">Raise purchase order</span>. A <span class="pill grey">Draft</span> order is made from the chosen quotation: vendor, items, prices and tax.</li>
+  <li>Click <span class="ui">Change</span> to set <i>Deliver by</i>, <i>Deliver to</i>, the terms and conditions, and notes.</li>
+  <li>Click <span class="ui">Download the PDF</span>. It has the vendor, delivery details, items, totals, terms and a signatory line. Email it to the vendor from your own mailbox.</li>
+  <li>Click <span class="ui">Issue</span> and record who it was sent to. The order becomes <span class="pill blue">Issued</span>, the request <span class="pill green">Ordered</span>, and the requester and the copy recipients are told.</li>
+  <li>When the vendor confirms, click <span class="ui">Record acknowledgement</span>: the date and their reference. The order shows <span class="pill blue">Acknowledged</span>.</li>
+</ol>
+
+<h2>Purchase order statuses</h2>
+<div class="status-row"><span class="pill grey">Draft</span><span class="to">→</span><span class="pill blue">Issued</span><span class="to">→</span><span class="pill blue">Acknowledged</span><span class="to">→</span><span class="pill amber">Part received</span><span class="to">→</span><span class="pill green">Received</span><span class="to">→</span><span class="pill green">Closed</span> &nbsp; or <span class="pill grey">Cancelled</span></div>
+<p>An order closes by itself once everything is received and all its invoices are paid.</p>
+
+<h2>Cancelling</h2>
+<p><span class="ui">Cancel</span> needs a reason and is possible only before anything has been received. The request goes back to <span class="pill green">Approved</span>, so a new order can be raised.</p>
+
+<!-- ================= 7 GRN ================= -->
+<h1 class="chapter"><span class="num">Chapter 7</span>Goods received</h1>
+<p class="lead">When a delivery arrives it is recorded, checked by two people, and signed off. Only then does stock go up.</p>
+
+<h2>1. Record the delivery</h2>
+<p>The Procurement Executive or Manager, the Store In-charge or the Building Security Supervisor opens the purchase order in <span class="path">Procurement → Purchase orders</span> and clicks <span class="ui">Record goods received</span>.</p>
+<ul>
+  <li><i>Arrived on</i> and the <b>delivery note (challan) number</b>.</li>
+  <li>For each line: how many were <b>received</b>, split into <b>accepted</b> and <b>rejected</b> (never more than is still due), and the condition.</li>
+  <li>For equipment, the warranty end date if known.</li>
+  <li>Attach the delivery note under <b>Files</b>.</li>
+</ul>
+<p>The receipt gets its <code>GRN-2026-…</code> number and shows <span class="pill blue">Being checked</span>.</p>
+
+<h2>2. The two checks</h2>
+<div class="two">
+<div>
+<h3>The requester (phone)</h3>
+<p>The request shows <b>What arrived</b>: "Please check it against what you asked for." Tap <span class="ui">All as ordered</span>, or <span class="ui">A problem</span> and say what is wrong (wrong model, damaged, fewer than delivered).</p>
+</div>
+<div>
+<h3>Security (desktop)</h3>
+<p>The Building Security Supervisor clicks <span class="ui">Security check</span> on the receipt, with remarks if something is wrong.</p>
+</div>
+</div>
+<p>If the receipt is changed after a check, the checks are cleared and done again.</p>
+
+<h2>3. Sign off</h2>
+<p>The Procurement Executive or Manager clicks <span class="ui">Sign off</span>. Then:</p>
+<ul>
+  <li>the order shows <span class="pill amber">Part received</span> or <span class="pill green">Received</span>;</li>
+  <li>items from the store's list are <b>added to stock</b>;</li>
+  <li>the requester is told the goods are in;</li>
+  <li>for <b>equipment</b>, the Admins get an alert to register it as an asset. The alert opens the new-asset form already filled in, and the warranty is recorded as a warranty contract with the vendor.</li>
+</ul>
+<p>A receipt entered by mistake can be cancelled with a reason before it is signed off.</p>
+
+<!-- ================= 8 INVOICE ================= -->
+<h1 class="chapter"><span class="num">Chapter 8</span>Invoices and payment</h1>
+<p class="lead">The vendor's invoice is checked against the purchase order and what was actually received before it goes to Accounts. This is the three-way match.</p>
+
+<h2>Recording an invoice</h2>
+<ol class="steps">
+  <li>On an issued purchase order, the Procurement Executive or Manager clicks <span class="ui">Record an invoice</span>.</li>
+  <li>Enter <b>their invoice number</b>, the <i>invoice date</i>, the <b>total as printed</b>, and for each line the quantity billed, price each and tax %.</li>
+  <li>Attach the invoice copy (<b>The invoice copy</b> → <span class="ui">Add a file</span>).</li>
+  <li>Click <span class="ui">Save and check</span>.</li>
+</ol>
+
+<h2>The three-way match</h2>
+<p>The app compares each line with the purchase order price and tax, and with what was accepted on signed-off receipts (less what other invoices already bill). It also checks the printed total against the lines.</p>
+<ul>
+  <li><b>All agree:</b> the invoice is <span class="pill blue">Verified</span>.</li>
+  <li><b>Something differs:</b> it shows <span class="pill amber">Doesn't match</span>, with each problem in a plain sentence, e.g. "Line 2 bills 10 but only 8 were accepted". Then either:
+    <ul>
+      <li>tell the vendor (by email or phone) and click <span class="ui">Note what was sent to the vendor</span>; or</li>
+      <li>the Procurement Manager clicks <span class="ui">Accept as it is</span> with a reason, and it is treated as verified.</li>
+    </ul>
+  </li>
+</ul>
+<p>The same vendor invoice number can't be recorded twice for the same vendor.</p>
+
+<h2>Paying</h2>
+<ol class="steps">
+  <li>On a verified invoice, click <span class="ui">Send to Accounts</span>. It shows <span class="pill blue">With Accounts</span> and Accounts are told.</li>
+  <li>Accounts click <span class="ui">Record payment</span>: <i>Paid on</i>, how (NEFT, RTGS, IMPS, UPI, cheque, cash, other), the reference and the amount. Part payments are allowed, up to what is still due.</li>
+  <li>When it is paid in full the invoice shows <span class="pill green">Paid</span>, and the person who sent it to Accounts is told.</li>
+</ol>
+<p>An invoice can be cancelled with a reason, but not once anything is paid.</p>
+
+<!-- ================= 9 STORE ================= -->
+<h1 class="chapter"><span class="num">Chapter 9</span>The store</h1>
+<p class="lead">For items the store keeps (the spares list), staff ask the store instead of raising a purchase. There is no approval step.</p>
+
+<h2>Asking the store (phone)</h2>
+<ol class="steps">
+  <li>Open <span class="path">Profile → Store requests</span> and start a new one.</li>
+  <li>Find each item, enter how many, and say what it is for and when it is needed.</li>
+  <li>Tap <span class="ui">Send to the store</span>. It gets an <code>MR-2026-…</code> number and the Store In-charge is told.</li>
+</ol>
+<p>You can <span class="ui">Withdraw the request</span> while nothing has been given.</p>
+
+<h2>Giving items (desktop)</h2>
+<p>The Store In-charge (or the Procurement Executive or Manager) opens <span class="path">Procurement → Store requests</span>, then <span class="ui">Give items</span>. Stock goes down, the requester is told, and the request shows <span class="pill amber">Part given</span> or, when everything is given, <span class="pill green">Closed</span>. The store can also <span class="ui">Close</span> the rest with a reason.</p>
+
+<h2>When the store doesn't have enough</h2>
+<p>The requester opens their store request and taps <span class="ui">Raise a purchase request for it</span>. A draft purchase request is made for what the store couldn't give. Check it and send it as in Chapter 3. Its items point to the store's list, so they are added to stock when they arrive.</p>
+
+<h2>The monthly stock count</h2>
+<ol class="steps">
+  <li>In <span class="path">Procurement → Stock counts</span>, click <span class="ui">Start the count</span>. Every item is listed with the quantity the system expects.</li>
+  <li>Enter what is actually on the shelf. Save as you go.</li>
+  <li>Give a reason for each difference, then click <span class="ui">Finish and correct the stock</span>. The stock is set to what was counted, and the Procurement Manager and Admins are told.</li>
+</ol>
+<p>One count per month. The store gets a reminder on the 1st and the 25th until that month's count is finished.</p>
+
+<!-- ================= 10 ALERTS & FAQ ================= -->
+<h1 class="chapter"><span class="num">Chapter 10</span>Alerts, files and quick answers</h1>
+
+<h2>Who is told what</h2>
+<table>
+  <tr><th style="width:42%">When</th><th>Who gets an alert</th></tr>
+  <tr><td>A request needs a decision</td><td>The approver (and a reminder after the set number of days)</td></tr>
+  <tr><td>A request is sent back or rejected</td><td>The requester</td></tr>
+  <tr><td>A request is fully approved</td><td>The requester</td></tr>
+  <tr><td>A purchase order is issued</td><td>The requester and the copy recipients</td></tr>
+  <tr><td>Goods are signed off</td><td>The requester; the Admins too for equipment</td></tr>
+  <tr><td>An invoice is sent to Accounts / paid</td><td>Accounts / the person who sent it</td></tr>
+  <tr><td>A store request is raised / items given</td><td>The store / the requester</td></tr>
+  <tr><td>The stock count is due / finished</td><td>The store / the Procurement Manager and Admins</td></tr>
+</table>
+<p>Alerts appear under the bell, and as pop-ups on a phone or computer where the person has switched them on. Purchase orders are not emailed by the app yet: download the PDF and send it yourself.</p>
+
+<h2>Files</h2>
+<p>Quotations, purchase orders, receipts and invoices each have a <b>Files</b> section: <span class="ui">Add a file</span> takes PDF, JPEG, PNG or WebP up to 25 MB. Only the procurement team can open them. A removed file stays on record, marked removed.</p>
+
+<h2>Quick answers</h2>
+<table>
+  <tr><th style="width:40%">Question</th><th>Answer</th></tr>
+  <tr><td>I can't approve a request I can see.</td><td>It is your own request, you already approved another step of it, or the step is someone else's.</td></tr>
+  <tr><td>Choosing a quotation is refused.</td><td>There are fewer quotations than the minimum (the Quotations section shows "N of at least 2"). Add another; urgent requests need only one.</td></tr>
+  <tr><td>I can't raise a purchase order.</td><td>The spend isn't approved yet, or the request already has an order that isn't cancelled.</td></tr>
+  <tr><td>A vendor isn't in the list.</td><td>Ask an Admin to add it under Setup → Vendors.</td></tr>
+  <tr><td>Stock didn't go up after a delivery.</td><td>The receipt isn't signed off yet, or the item isn't on the store's list.</td></tr>
+  <tr><td>The invoice says "Doesn't match".</td><td>Read the listed problems. Tell the vendor and note it, or the Procurement Manager accepts it with a reason.</td></tr>
+  <tr><td>The approver is on leave.</td><td>An Admin adds a stand-in for them in People &amp; departments.</td></tr>
+  <tr><td>Who sees my request?</td><td>You, the heads of your department and those above it, the procurement team, Accounts, the Dean and Director, anyone with a decision waiting on it, and Admins.</td></tr>
+</table>
+
+<div class="box tip"><b>Everything is on record</b><p>Every step (who, when, and the remarks they gave) is kept with the request, the order, the receipt and the invoice, for audits under ISO 9001.</p></div>
+
+</body>
+</html>
