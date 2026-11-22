@@ -18,7 +18,8 @@ import {
   DrawerSection,
 } from "@/components/ui/detail-drawer";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { FormMessage, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { CONTRACT_KINDS, CONTRACT_STATE_LABEL, KIND_LABEL, reminderDaysText, reminderSentLabel } from "@/lib/contracts";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -146,9 +147,7 @@ export function ContractsView({
 
   return (
     <>
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
 
       <nav aria-label="Contract status" className="flex gap-1 overflow-x-auto border-b border-border">
         {stateTabs.map((t) => {

@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { SectionTabs } from "@/components/shell/section-tabs";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
-import { FormMessage } from "@/components/ui/field";
+import { FlagToast } from "@/components/ui/notice-toast";
 import { requireAdmin } from "@/lib/auth";
 import { KIND_LABEL, kindsFor, type ChecklistKind } from "@/lib/templates";
 import { loadTemplates } from "./data";
@@ -38,7 +38,7 @@ export default async function TemplatesPage({ searchParams }: PageProps<"/admin/
           </Button>
         }
       />
-      {query.deleted === "1" && <FormMessage tone="success">Template deleted.</FormMessage>}
+      {query.deleted === "1" && <FlagToast flag="deleted" message="Template deleted." />}
       {kinds.length > 1 && (
         <SectionTabs
           label="Template kind"

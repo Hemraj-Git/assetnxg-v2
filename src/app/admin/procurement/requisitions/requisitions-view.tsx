@@ -10,7 +10,8 @@ import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
-import { FormMessage, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
@@ -130,7 +131,7 @@ export function RequisitionsView({
 
   return (
     <>
-      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+      <NoticeToast notice={notice} />
 
       <nav aria-label="Requisition views" className="flex gap-1 overflow-x-auto border-b border-border">
         {REQUISITION_VIEWS.map((v) => (

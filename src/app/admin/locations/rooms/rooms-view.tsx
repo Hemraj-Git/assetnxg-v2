@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { CheckboxRow, FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -163,9 +164,7 @@ export function RoomsView({
 
   return (
     <>
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
 
       <DataTable
         id="rooms"

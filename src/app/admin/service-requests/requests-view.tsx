@@ -17,7 +17,7 @@ import {
   DrawerSection,
 } from "@/components/ui/detail-drawer";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { FormMessage } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { PRIORITY_LABEL } from "@/lib/categories";
 import { formatDate, formatTime } from "@/lib/dates";
@@ -196,7 +196,7 @@ export function RequestsView({
 
   return (
     <>
-      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+      <NoticeToast notice={notice} />
 
       <nav aria-label="Requests" className="flex gap-1 overflow-x-auto border-b border-border">
         {REQUEST_VIEWS.map((v) => {

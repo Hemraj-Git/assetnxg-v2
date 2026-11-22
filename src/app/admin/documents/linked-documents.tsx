@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FormMessage, inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { DOC_TYPE_LABEL, documentFileHref, fileKind, formatFileSize, type DocumentType } from "@/lib/documents";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { formatCount } from "@/lib/table-params";
@@ -49,9 +50,7 @@ export function LinkedDocuments({
 
   return (
     <div className="flex flex-col gap-3">
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
       {documents.length === 0 ? (
         <p className="text-small text-text-3">No documents attached yet: invoice, warranty card, user guide or contract.</p>
       ) : (

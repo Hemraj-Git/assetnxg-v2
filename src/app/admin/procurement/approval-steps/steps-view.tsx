@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FormMessage, TextField, inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { Panel } from "@/components/ui/panel";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { ROUTE_LABEL, STAGE_LABEL, STEP_ROLES, approverText, bandPreview, bandText, type Route, type Stage, type StepLike } from "@/lib/procurement";
@@ -41,7 +42,7 @@ export function StepsView({ steps, currency, rules, copyChoices }: { steps: Step
 
   return (
     <>
-      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+      <NoticeToast notice={notice} />
 
       {(["standard", "urgent"] as const).map((route) => {
         const preview = bandPreview(steps, route, currency);
@@ -243,7 +244,8 @@ function RulesPanel({ rules, copyChoices }: { rules: Rules; copyChoices: CopyCho
   return (
     <Panel title="Rules">
       <form action={action} className="flex max-w-xl flex-col gap-4">
-        {(state.error || state.success) && <FormMessage tone={state.error ? "error" : "success"}>{state.error ?? state.success}</FormMessage>}
+        {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
+        <NoticeToast notice={state} successOnly />
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Minimum quotations" name="min_quotes" type="number" min={1} max={10} defaultValue={rules.minQuotes} help="Before a quotation can be chosen (urgent: 1)." />
           <TextField label="Remind approvers after (days)" name="approval_reminder_days" type="number" min={0} max={30} defaultValue={rules.reminderDays} help="0: no reminders." />

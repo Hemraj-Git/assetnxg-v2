@@ -17,7 +17,8 @@ import {
   DrawerSection,
 } from "@/components/ui/detail-drawer";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { FormMessage, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { PRIORITY_LABEL } from "@/lib/categories";
 import { formatDate, formatTime } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -193,7 +194,7 @@ export function WorkOrdersView({
 
   return (
     <>
-      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+      <NoticeToast notice={notice} />
 
       {kinds.length > 1 && (
         <nav aria-label="Type of work" className="flex gap-1 overflow-x-auto border-b border-border">

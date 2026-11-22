@@ -5,7 +5,8 @@ import { useMemo, useState, useTransition } from "react";
 import { CircleCheck, ClipboardCheck, ClipboardList, Play, Save, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
-import { FormMessage, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { monthLabel } from "@/lib/procurement";
@@ -58,7 +59,7 @@ export function CountsView({
 
   return (
     <>
-      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+      <NoticeToast notice={notice} />
 
       {canStart && (
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-raised px-4 py-3">

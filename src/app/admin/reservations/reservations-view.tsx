@@ -17,7 +17,8 @@ import {
   DrawerSection,
 } from "@/components/ui/detail-drawer";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { FormMessage, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { addDays, formatDate, formatTime, parseDisplayDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -118,7 +119,7 @@ export function ReservationsView({
 
   return (
     <>
-      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+      <NoticeToast notice={notice} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Reservations view" className="flex gap-1 rounded-md border border-border bg-surface p-0.5">

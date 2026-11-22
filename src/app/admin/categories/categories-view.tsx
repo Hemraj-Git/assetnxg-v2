@@ -36,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CheckboxRow, FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import {
   FIELD_TYPE_LABEL,
@@ -99,9 +100,7 @@ export function CategoriesView({
 
   return (
     <>
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
 
       <div className="flex justify-end">
         <Button onClick={() => setEditing({ kind: "category", category: null })}>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
-import { FormMessage } from "@/components/ui/field";
+import { FlagToast } from "@/components/ui/notice-toast";
 import { requireAdmin } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { KIND_LABEL } from "@/lib/templates";
@@ -19,8 +19,8 @@ export default async function TemplatePage({ params, searchParams }: PageProps<"
 
   return (
     <PageBody>
-      {query.added === "1" && <FormMessage tone="success">Template created.</FormMessage>}
-      {query.saved === "1" && <FormMessage tone="success">Saved.</FormMessage>}
+      {query.added === "1" && <FlagToast flag="added" message="Template created." />}
+      {query.saved === "1" && <FlagToast flag="saved" message="Saved." />}
       <PageHeader
         title={template.title}
         description={`${KIND_LABEL[template.kind]} template · version ${template.version} · last edited ${formatDate(template.updatedAt, ctx.timeZone)}`}

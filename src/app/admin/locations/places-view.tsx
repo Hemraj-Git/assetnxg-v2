@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { FormMessage, SelectField, TextField } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import type { BuildingNode, CampusNode, PlaceRow } from "@/lib/locations";
 import { formatCount } from "@/lib/table-params";
@@ -47,9 +48,7 @@ export function PlacesView({ rows, campuses }: { rows: PlaceRow[]; campuses: Cam
 
   return (
     <>
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {campuses.length > 0 && (

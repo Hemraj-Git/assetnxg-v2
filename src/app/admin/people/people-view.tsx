@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { CheckboxRow, FormMessage, SelectField, TextField } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
 import { ROLE_LABELS, roleSummary, type RoleGroup } from "@/lib/roles";
@@ -90,6 +91,8 @@ export function PeopleView({
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [standInFor, setStandInFor] = useState<PersonRow | null>(null);
   const [notice, setNotice] = useState<PersonResult>(initial);
+  // The details modal closes on Done; a new result (a new object) opens it again.
+  const [closedFor, setClosedFor] = useState<PersonResult | null>(null);
   const [busy, startTransition] = useTransition();
 
   const index = rows.findIndex((r) => r.membershipId === openId);
@@ -153,11 +156,9 @@ export function PeopleView({
 
   return (
     <>
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
       {/* The new sign-in details, once (owner, 22-11-2026). */}
-      {notice.account && <AccountDetailsDialog account={notice.account} onClose={() => setNotice({ ...notice, account: undefined })} />}
+      {notice.account && closedFor !== notice && <AccountDetailsDialog account={notice.account} onClose={() => setClosedFor(notice)} />}
 
       <DataTable
         id="people"

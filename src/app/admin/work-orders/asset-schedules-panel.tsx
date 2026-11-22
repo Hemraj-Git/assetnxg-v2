@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FormMessage, TextField } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { REPEAT_LABEL } from "@/lib/templates";
@@ -41,7 +42,7 @@ export function AssetSchedulesPanel({
 
   return (
     <div className="flex flex-col gap-3">
-      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+      <NoticeToast notice={notice} />
       {running.length === 0 && notScheduled.length === 0 && (
         <p className="text-small text-text-3">
           {retired

@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FormMessage, SelectField, TextField } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { cn } from "cn";
@@ -62,9 +63,7 @@ export function SparePageActions({
           </Button>
         )}
       </div>
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
 
       {open === "stock" && (
         <StockDialog

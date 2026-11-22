@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/field";
+import { FlagToast } from "@/components/ui/notice-toast";
 import { requireAdmin } from "@/lib/auth";
 import { applyTableParams, formatCount, parseTableParams } from "@/lib/table-params";
 import { ASSETS_TABLE, applyAssetFilters, assetSearchText, assetSortValue, parseAssetFilters, statusCounts } from "./assets-table";
@@ -58,7 +59,7 @@ export default async function AssetsPage({ searchParams }: PageProps<"/admin/ass
           ) : undefined
         }
       />
-      {query.deleted === "1" && <FormMessage tone="success">Asset deleted.</FormMessage>}
+      {query.deleted === "1" && <FlagToast flag="deleted" message="Asset deleted." />}
       {!ready && (
         <FormMessage tone="error">
           Before adding assets, add at least one room (Locations) and one sub-category (Categories).

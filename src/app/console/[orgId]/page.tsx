@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CircleCheck, CirclePause } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { FormMessage } from "@/components/ui/field";
+import { FlagToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
@@ -71,12 +72,8 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         }
       />
 
-      {"created" in flags && <FormMessage tone="success">Client created. Its portal is live at its address.</FormMessage>}
-      {"created-invited" in flags && (
-        <FormMessage tone="success">
-          Client created and its first Admin added.
-        </FormMessage>
-      )}
+      {"created" in flags && <FlagToast flag="created" message="Client created. Its portal is live at its address." />}
+      {"created-invited" in flags && <FlagToast flag="created-invited" message="Client created and its first Admin added." />}
       {"created-invite-failed" in flags && (
         <FormMessage tone="error">
           Client created, but the first Admin couldn&apos;t be added. Add them under Admins below.

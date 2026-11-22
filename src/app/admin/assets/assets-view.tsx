@@ -9,7 +9,8 @@ import { BulkButton, DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { FormMessage, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { ASSET_STATUSES, ASSET_STATUS_LABEL, type AssetStatus } from "@/lib/assets";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -147,9 +148,7 @@ export function AssetsView({
 
   return (
     <>
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
 
       <nav aria-label="Asset status" className="flex gap-1 overflow-x-auto border-b border-border">
         {[null, ...ASSET_STATUSES].map((s) => {

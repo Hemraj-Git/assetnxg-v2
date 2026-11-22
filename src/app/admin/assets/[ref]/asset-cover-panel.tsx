@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FormMessage } from "@/components/ui/field";
+import { toast } from "sonner";
 import { KIND_LABEL, currentCover } from "@/lib/contracts";
 import { formatDate } from "@/lib/dates";
 import { ContractStateChip, contractDaysText } from "../../contracts/contract-chip";
@@ -25,7 +25,6 @@ export function AssetCoverPanel({
   today: string;
 }) {
   const [dialog, setDialog] = useState<ContractDialogMode | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const cover = currentCover(contracts, today);
   const current = [cover.warranty, cover.maintenance].filter((c): c is ContractRow => Boolean(c));
   const others = contracts
@@ -40,7 +39,6 @@ export function AssetCoverPanel({
           <Plus aria-hidden /> Add
         </Button>
       </div>
-      {notice && <FormMessage tone="success">{notice}</FormMessage>}
 
       {current.length === 0 ? (
         <p className="text-small text-text-2">
@@ -102,7 +100,7 @@ export function AssetCoverPanel({
           onClose={() => setDialog(null)}
           onDone={(message) => {
             setDialog(null);
-            setNotice(message);
+            toast.success(message);
           }}
         />
       )}

@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { FormMessage, SelectField, TextField } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { departmentTree, parentChoices } from "@/lib/departments";
 import { formatCount } from "@/lib/table-params";
 import { deleteDepartment, saveDepartment, type ActionState } from "../actions";
@@ -45,9 +46,7 @@ export function DepartmentsView({ departments, people }: { departments: Departme
 
   return (
     <>
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-small text-text-2">

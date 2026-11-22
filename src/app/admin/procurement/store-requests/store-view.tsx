@@ -10,7 +10,8 @@ import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
-import { FormMessage, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { MATERIAL_STATUS_LABEL, MATERIAL_STATUS_TONE, REQUISITION_STATUS_LABEL, canGiveNow, isOpenMaterialRequest, type MaterialStatus } from "@/lib/procurement";
@@ -114,7 +115,7 @@ export function StoreView({
 
   return (
     <>
-      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+      <NoticeToast notice={notice} />
 
       <nav aria-label="Store request views" className="flex gap-1 overflow-x-auto border-b border-border">
         {(["open", "closed", "all"] as const).map((v) => (

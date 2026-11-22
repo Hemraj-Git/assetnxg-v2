@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FormMessage, TextField } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { formatCount } from "@/lib/table-params";
 import { deleteLocation, saveRoomType } from "../actions";
@@ -36,9 +37,7 @@ export function RoomTypesView({ types }: { types: RoomTypeRow[] }) {
 
   return (
     <>
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
 
       <form ref={formRef} action={add} noValidate className="flex max-w-xl flex-wrap items-end gap-2">
         <TextField

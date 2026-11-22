@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { ArrowUpDown, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { FormMessage } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import type { AssetStatus } from "@/lib/assets";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { deleteAsset } from "../actions";
@@ -33,9 +33,7 @@ export function AssetPageActions({ asset }: { asset: { id: string; code: string;
           <Trash2 aria-hidden /> Delete
         </Button>
       </div>
-      {(notice.error || notice.success) && (
-        <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>
-      )}
+      <NoticeToast notice={notice} />
 
       {statusOpen && (
         <StatusDialog

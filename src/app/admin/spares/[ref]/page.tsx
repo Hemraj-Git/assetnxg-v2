@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { PageBody } from "@/components/shell/page-header";
-import { FormMessage } from "@/components/ui/field";
+import { FlagToast } from "@/components/ui/notice-toast";
 import { specDisplay } from "@/lib/assets";
 import { requireAdminModule } from "@/lib/auth";
 import { daysBetween, formatDate, formatTime, todayIso } from "@/lib/dates";
@@ -52,8 +52,8 @@ export default async function SparePage({ params, searchParams }: PageProps<"/ad
 
   return (
     <PageBody>
-      {query.added === "1" && <FormMessage tone="success">{spare.code} added.</FormMessage>}
-      {query.saved === "1" && <FormMessage tone="success">Saved.</FormMessage>}
+      {query.added === "1" && <FlagToast flag="added" message={`${spare.code} added.`} />}
+      {query.saved === "1" && <FlagToast flag="saved" message="Saved." />}
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">

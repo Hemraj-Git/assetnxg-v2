@@ -10,7 +10,8 @@ import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
-import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
+import { SelectField, TextField, inputClass } from "@/components/ui/field";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { acceptMismatch, cancelInvoice, forwardInvoice, recordPayment, recordShortcoming, saveInvoice } from "@/lib/invoice-actions";
@@ -134,7 +135,7 @@ export function InvoiceView({
 
   return (
     <>
-      {(notice.error || notice.success) && <FormMessage tone={notice.error ? "error" : "success"}>{notice.error ?? notice.success}</FormMessage>}
+      <NoticeToast notice={notice} />
 
       <nav aria-label="Invoice views" className="flex gap-1 overflow-x-auto border-b border-border">
         {(["check", "accounts", "paid", "all"] as const).map((v) => (

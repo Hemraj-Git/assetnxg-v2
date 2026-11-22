@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/field";
+import { FlagToast } from "@/components/ui/notice-toast";
 import { requireAdminModule } from "@/lib/auth";
 import { currencySymbol, formatAmount } from "@/lib/money";
 import { applyTableParams, formatCount, parseTableParams } from "@/lib/table-params";
@@ -52,7 +53,7 @@ export default async function SparesPage({ searchParams }: PageProps<"/admin/spa
           ) : undefined
         }
       />
-      {query.deleted === "1" && <FormMessage tone="success">Spare deleted.</FormMessage>}
+      {query.deleted === "1" && <FlagToast flag="deleted" message="Spare deleted." />}
       {!ready && <FormMessage tone="error">Before adding spares, add at least one sub-category (Categories).</FormMessage>}
       <SparesView
         rows={result.rows}

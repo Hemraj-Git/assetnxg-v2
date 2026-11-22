@@ -7,6 +7,7 @@ import { QrSvg } from "@/components/qr/labels";
 import { PageBody } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/field";
+import { FlagToast } from "@/components/ui/notice-toast";
 import { ASSET_STATUS_LABEL, assetAge, specDisplay } from "@/lib/assets";
 import { requireAdmin } from "@/lib/auth";
 import { PRIORITY_LABEL } from "@/lib/categories";
@@ -115,14 +116,14 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
 
   return (
     <PageBody>
-      {query.added === "1" && <FormMessage tone="success">{asset.code} created.</FormMessage>}
+      {query.added === "1" && <FlagToast flag="added" message={`${asset.code} created.`} />}
       {notDone.length > 0 && (
         <FormMessage tone="error">
           The asset is saved, but {notDone.length === 1 ? "this wasn't" : "these weren't"} done. Add {notDone.length === 1 ? "it" : "them"} below:{" "}
           {notDone.join(" · ")}
         </FormMessage>
       )}
-      {query.saved === "1" && <FormMessage tone="success">Saved.</FormMessage>}
+      {query.saved === "1" && <FlagToast flag="saved" message="Saved." />}
       {asset.status === "retired" && (
         <FormMessage tone="error">
           Retired on {formatDate(asset.retiredOn)}

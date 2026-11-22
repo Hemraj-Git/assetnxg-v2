@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { CheckboxRow, FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { AccountDetailsDialog } from "@/components/ui/account-details-dialog";
+import { NoticeToast } from "@/components/ui/notice-toast";
 import { initials } from "@/lib/initials";
 import { ALL_MODULES, MODULE_INFO, type AppModule } from "@/lib/modules";
 import {
@@ -58,10 +59,14 @@ function Panel({ title, description, children }: { title: string; description?: 
   );
 }
 
+/** Errors stay in the form; a success is a toast. */
 function Result({ state }: { state: ActionState }) {
-  if (state.error) return <FormMessage tone="error">{state.error}</FormMessage>;
-  if (state.success) return <FormMessage tone="success">{state.success}</FormMessage>;
-  return null;
+  return (
+    <>
+      {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
+      <NoticeToast notice={state} successOnly />
+    </>
+  );
 }
 
 // ───────────── Details ─────────────
@@ -195,7 +200,8 @@ function LogoSlot({
           </Button>
         )}
       </div>
-      <Result state={state.error || state.success ? state : removeState} />
+      <Result state={state} />
+      <Result state={removeState} />
     </form>
   );
 }
