@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { AccountMenu } from "@/components/shell/account-menu";
+import { SectionErrorBoundary } from "@/components/ui/error-fallback";
 import { getPlatformAdmin, requirePlatformAdmin } from "@/lib/auth";
 
 export const metadata: Metadata = { title: { template: "%s · AssetNXG Console", default: "AssetNXG Console" } };
@@ -36,9 +37,11 @@ export default function ConsoleLayout({ children }: LayoutProps<"/console">) {
         </Suspense>
       </header>
       <main id="main" className="flex-1">
-        <Suspense fallback={<ConsoleSkeleton />}>
-          <ConsoleGate>{children}</ConsoleGate>
-        </Suspense>
+        <SectionErrorBoundary>
+          <Suspense fallback={<ConsoleSkeleton />}>
+            <ConsoleGate>{children}</ConsoleGate>
+          </Suspense>
+        </SectionErrorBoundary>
       </main>
     </div>
   );

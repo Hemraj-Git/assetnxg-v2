@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { moduleEnabled, type AppModule, type ModuleRequirement } from "@/lib/modules";
 import { isConsoleHost, isValidOrgSlug, orgSlugFromHost } from "@/lib/org-slug";
 import { deskAccess } from "@/lib/procurement";
+import { requestHost } from "@/lib/request-host";
 
 // Data access layer for "who is this, which client is this for, and what may
 // they use". Every page and Server Action asks here; the proxy's redirect is
@@ -43,13 +44,13 @@ export type OrgContext =
 
 /** True when this request is for the super-admin console's address. */
 export const isConsoleRequest = cache(async (): Promise<boolean> => {
-  return isConsoleHost((await headers()).get("host"));
+  return isConsoleHost(requestHost(await headers()));
 });
 
 /** The client (organisation) slug for this request: subdomain first, else
  *  DEV_ORG_SLUG. Never a client on the console's address. */
 export const getOrgSlug = cache(async (): Promise<string | null> => {
-  const host = (await headers()).get("host");
+  const host = requestHost(await headers());
   if (isConsoleHost(host)) return null;
 
   const fromHost = orgSlugFromHost(host);

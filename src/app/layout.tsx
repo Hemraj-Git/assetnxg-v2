@@ -1,20 +1,34 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/sonner";
 import { themeBootScript } from "@/lib/theme";
 import "./globals.css";
 
 // IBM Plex Sans for everything, Plex Mono for record IDs only (canvas · Type).
-const plexSans = IBM_Plex_Sans({
+// Self-hosted (src/app/fonts, OFL): nothing is downloaded from Google at
+// build or dev time. A failing Google Fonts download kept the dev server busy
+// retrying (23-11-2026). Latin here (preloaded); the Latin Extended part of
+// Plex Sans (₹, accented names) is in globals.css as "Plex Sans Ext", loaded
+// only when a page uses those characters.
+const plexSans = localFont({
   variable: "--font-plex-sans",
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  src: [
+    { path: "./fonts/ibm-plex-sans-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
 });
 
-const plexMono = IBM_Plex_Mono({
+const plexMono = localFont({
   variable: "--font-plex-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  display: "swap",
+  src: [
+    { path: "./fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/ibm-plex-mono-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
 });
 
 // Browser tab: "Assets · AssetNXG". The client brand leads inside the app;

@@ -51,7 +51,8 @@ export function CommandPalette({ modules, access }: { modules: readonly AppModul
   // Ctrl/⌘ K anywhere opens (or closes) it.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+      // e.key can be missing (browser autofill sends such keydown events).
+      if (e.key?.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
         e.preventDefault();
         setOpen((v) => !v);
       }

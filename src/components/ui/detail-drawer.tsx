@@ -166,7 +166,7 @@ export function DrawerFooter({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement;
       if (el.closest("input, textarea, select, [contenteditable='true']")) return;
-      const key = e.key.toLowerCase();
+      const key = e.key?.toLowerCase();
       if (key === "k" && onPrevious) {
         e.preventDefault();
         onPrevious();

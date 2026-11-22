@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isConsoleHost } from "@/lib/org-slug";
+import { requestHost } from "@/lib/request-host";
 import { updateSession } from "@/lib/supabase/proxy";
 
 const PROTECTED_PREFIXES = ["/admin", "/console", "/print", "/set-password", "/mobile"];
@@ -20,7 +21,7 @@ export async function proxy(request: NextRequest) {
 
   if (userId && pathname === SIGN_IN) {
     const url = request.nextUrl.clone();
-    url.pathname = isConsoleHost(request.headers.get("host")) ? "/console" : "/admin";
+    url.pathname = isConsoleHost(requestHost(request.headers)) ? "/console" : "/admin";
     url.search = "";
     return withCookies(NextResponse.redirect(url), response);
   }
@@ -41,6 +42,6 @@ function withCookies(redirect: NextResponse, from: NextResponse) {
 export const config = {
   matcher: [
     // Everything except Next internals and static files.
-    "/((?!_next/static|_next/image|favicon.ico|sw.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest|woff2?)$).*)",
   ],
 };

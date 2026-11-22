@@ -9,7 +9,9 @@ import {
   ModuleNav,
   SidebarMe,
 } from "@/components/shell/shell-parts";
+import { PageSkeleton, Skel } from "@/components/shell/page-skeleton";
 import { SideNavSkeleton } from "@/components/shell/side-nav";
+import { SectionErrorBoundary } from "@/components/ui/error-fallback";
 
 // The shell (sidebar, header, navigation) prerenders as the static frame;
 // everything that depends on the host or session streams in behind its own
@@ -48,23 +50,13 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         </Suspense>
       }
     >
-      <Suspense fallback={<PageSkeleton />}>
-        <AdminGate>{children}</AdminGate>
-      </Suspense>
+      {/* A failed page (often a dropped connection) shows "Try again" here;
+          the sidebar and header stay usable. */}
+      <SectionErrorBoundary>
+        <Suspense fallback={<PageSkeleton />}>
+          <AdminGate>{children}</AdminGate>
+        </Suspense>
+      </SectionErrorBoundary>
     </AppShell>
-  );
-}
-
-function Skel({ className }: { className: string }) {
-  return <span aria-hidden className={`block animate-pulse rounded-sm bg-skel ${className}`} />;
-}
-
-function PageSkeleton() {
-  return (
-    <div aria-busy="true" aria-label="Loading" className="flex flex-col gap-4 px-(--gutter) pt-6">
-      <Skel className="h-7 w-48" />
-      <Skel className="h-4 w-80" />
-      <Skel className="h-40 w-full max-w-3xl" />
-    </div>
   );
 }

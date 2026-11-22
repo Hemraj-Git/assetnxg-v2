@@ -14,6 +14,7 @@ This folder carries everything known about AssetNXG v1 (the live app) into the v
 | 6 | `06-new-modules.md` | New in v2: warranty and AMC reminders, procurement (SoMS procedure SOMSQP-PRO-01), the AI assistant |
 | 7 | `07-lessons.md` | Mistakes v1 made and fixed. Don't repeat them |
 | 8 | `08-client-migration.md` | How the live clients (SoMS, PMS) move to v2 later |
+| 9 | `09-domains.md` | Domains and hosting: one Vercel project, a wildcard subdomain per client, DNS at Vercel with the domain registered at Hostinger |
 
 **Reference material** (read when a file above points to it):
 - `reference/old-schema-baseline-0056.sql`, `0057_*.sql`, `0058_*.sql`: v1's complete schema. Read it for rules and triggers; **don't apply it**, since v2 is multi-tenant.
