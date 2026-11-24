@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { BadgeCheck, Pencil, Plus, Trophy, X } from "lucide-react";
+import { BadgeCheck, Pencil, Plus, Send, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { cheapestMatching, parseAmount, quoteLineProblem, quoteTotals, type QuoteLineDraft } from "@/lib/procurement";
-import { chooseQuotation, saveQuotation, withdrawQuotation } from "@/lib/quotation-actions";
+import { chooseQuotation, saveQuotation, sendQuotationsToHod, withdrawQuotation } from "@/lib/quotation-actions";
 import type { Quotation, RequisitionDetail } from "@/lib/requisitions-server";
 import { cn } from "cn";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
@@ -16,21 +16,30 @@ import { ProcurementFilesPanel } from "../procurement-files-panel";
 type Notice = { error: string | null; success: string | null };
 type Vendor = { id: string; name: string };
 
-const OPEN_FOR_QUOTES = ["need_approved", "spend_pending", "approved"];
+const OPEN_FOR_QUOTES = ["need_approved", "selection_pending", "spend_pending", "approved"];
 
-/** Quotations for one requisition (06 §B 5.4): side by side per item, the
- *  totals, the chosen one and why. The Executive / Manager add, change,
- *  choose and withdraw; everyone else who can see the requisition reads. */
+/** Quotations for one requisition (owner's workflow, 24-11-2026): side by
+ *  side per item, the totals, the selected one and why.
+ *  Standard: the Executive (or PM) adds them and sends them to the HOD, who
+ *  selects one. Urgent: the PM enters the vendor's prices and selects it.
+ *  Everyone else who can see the requisition reads. */
 export function QuotationsSection({
   req,
   vendors,
   canHandle,
+  isPm,
+  canSelect,
   currency,
   onNotice,
 }: {
   req: RequisitionDetail;
   vendors: Vendor[];
+  /** The Procurement Executive or Manager. */
   canHandle: boolean;
+  /** The Procurement Manager (urgent: enters and selects the vendor). */
+  isPm: boolean;
+  /** The HOD (or stand-in) whose turn it is to select one. */
+  canSelect: boolean;
   currency: string;
   onNotice: (n: Notice) => void;
 }) {
@@ -43,24 +52,49 @@ export function QuotationsSection({
   const gone = req.quotations.filter((q) => q.status === "withdrawn");
   const cheapest = cheapestMatching(live);
   const open = OPEN_FOR_QUOTES.includes(req.status);
-  const editable = canHandle && open;
+  const editable = open && (req.urgent ? isPm : canHandle);
+  const mayChoose = req.urgent
+    ? isPm && ["need_approved", "spend_pending", "approved"].includes(req.status)
+    : canSelect && req.status === "selection_pending";
+  const canSend = canHandle && !req.urgent && req.status === "need_approved";
 
   if (!open && req.quotations.length === 0) {
-    return <p className="text-small text-text-3">Quotations are collected once the need is approved.</p>;
+    return (
+      <p className="text-small text-text-3">
+        {req.urgent
+          ? "Once the HOD approves the need, the Procurement Manager selects the vendor."
+          : "Quotations are collected once the HOD approves the need."}
+      </p>
+    );
   }
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-small text-text-2">
-          {live.length} of at least {req.minQuotes} {req.minQuotes === 1 ? "quotation" : "quotations"}
-          {req.urgent ? " (urgent: one is enough)" : ""}
+          {req.urgent
+            ? "Urgent: no quotation round. The Procurement Manager selects the vendor directly."
+            : `${live.length} of at least ${req.minQuotes} ${req.minQuotes === 1 ? "quotation" : "quotations"}${
+                req.status === "selection_pending" ? " · with the HOD to select one" : ""
+              }`}
         </p>
-        {editable && (
-          <Button size="sm" variant="secondary" onClick={() => setEditing({ quote: null })} disabled={vendors.length === 0}>
-            <Plus aria-hidden /> Add quotation
-          </Button>
-        )}
+        <span className="flex flex-wrap gap-2">
+          {editable && (!req.urgent || live.length === 0) && (
+            <Button size="sm" variant="secondary" onClick={() => setEditing({ quote: null })} disabled={vendors.length === 0}>
+              <Plus aria-hidden /> {req.urgent ? "Enter the vendor and prices" : "Add quotation"}
+            </Button>
+          )}
+          {canSend && (
+            <Button
+              size="sm"
+              disabled={busy || live.length < req.minQuotes}
+              title={live.length < req.minQuotes ? `Collect at least ${req.minQuotes} first` : undefined}
+              onClick={() => start(async () => onNotice(await sendQuotationsToHod(req.id)))}
+            >
+              <Send aria-hidden /> Send to the HOD to select
+            </Button>
+          )}
+        </span>
       </div>
       {editable && vendors.length === 0 && <p className="text-small text-warning-ink">Add the vendors on the Vendors page first.</p>}
 
@@ -121,24 +155,26 @@ export function QuotationsSection({
                     <span className="flex flex-col items-end gap-1">
                       {q.id === req.chosenQuotationId ? (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-success-ink">
-                          <BadgeCheck aria-hidden className="size-3.5" /> Chosen
+                          <BadgeCheck aria-hidden className="size-3.5" /> Selected
                         </span>
                       ) : q.id === cheapest ? (
                         <span className="inline-flex items-center gap-1 text-xs text-text-2">
                           <Trophy aria-hidden className="size-3.5" /> Lowest that meets the spec
                         </span>
                       ) : null}
-                      {editable && (
+                      {(editable || mayChoose) && (
                         <span className="flex gap-0.5">
-                          {q.id !== req.chosenQuotationId && (
+                          {mayChoose && q.id !== req.chosenQuotationId && (
                             <Button size="sm" onClick={() => setChoosing(q)}>
-                              Choose
+                              {req.urgent ? "Select vendor" : "Select"}
                             </Button>
                           )}
-                          <Button size="icon-sm" variant="ghost" aria-label={`Change ${q.code}`} onClick={() => setEditing({ quote: q })}>
-                            <Pencil aria-hidden />
-                          </Button>
-                          {q.id !== req.chosenQuotationId && (
+                          {editable && (
+                            <Button size="icon-sm" variant="ghost" aria-label={`Change ${q.code}`} onClick={() => setEditing({ quote: q })}>
+                              <Pencil aria-hidden />
+                            </Button>
+                          )}
+                          {editable && q.id !== req.chosenQuotationId && (
                             <Button size="icon-sm" variant="ghost" aria-label={`Withdraw ${q.code}`} onClick={() => setWithdrawing(q)}>
                               <X aria-hidden />
                             </Button>
@@ -198,12 +234,14 @@ export function QuotationsSection({
       )}
       {choosing && (
         <ReasonDialog
-          title={`Choose ${choosing.vendorName}?`}
-          description={`${currency} ${formatAmount(choosing.total)}. It then goes for spend approval${req.chosenQuotationId ? "; approvals for the earlier choice no longer count" : ""}.`}
-          label="Why this quotation?"
+          title={`Select ${choosing.vendorName}?`}
+          description={`${currency} ${formatAmount(choosing.total)}. It then goes for approval${
+            req.urgent ? " (Dean; Director above ₹1,00,000)" : " (Procurement Manager, Dean; Director above ₹1,00,000)"
+          }${req.chosenQuotationId ? "; approvals for the earlier selection no longer count" : ""}.`}
+          label={req.urgent ? "Why this vendor?" : "Why this quotation?"}
           placeholder={choosing.id === cheapest ? "Lowest price that meets the specification" : "e.g. the only one that can deliver in time"}
           required
-          button="Choose"
+          button="Select"
           pending={busy}
           onClose={() => setChoosing(null)}
           onConfirm={(reason) =>
@@ -313,7 +351,7 @@ function QuotationDialog({
           <DialogTitle className="text-card-title">{quote ? `Change ${quote.code}` : `Add a quotation for ${req.code}`}</DialogTitle>
           <DialogDescription>
             {quote && quote.id === req.chosenQuotationId
-              ? "This is the chosen quotation: if its total changes, the spend is approved again."
+              ? "This is the selected quotation: if its total changes, the approvals run again."
               : "As the vendor quoted it. The number (QUO-…) is given when you save."}
           </DialogDescription>
         </DialogHeader>

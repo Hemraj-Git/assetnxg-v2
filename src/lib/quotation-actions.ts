@@ -1,15 +1,17 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { requireProcurementDesk } from "@/lib/auth";
+import { requireModule, requireProcurementDesk } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
 import { parseAmount, quoteLineProblem, type QuoteLineDraft } from "@/lib/procurement";
 
-// Quotations (06 §B 5.4), from the desk. The Procurement Executive or
-// Manager records them and chooses one; the database checks the role, the
-// minimum number of quotations and the reason, and starts the spend stage.
+// Quotations (owner's workflow, 24-11-2026). Standard: the Procurement
+// Executive (or Manager) records them on the desk and sends them to the HOD,
+// who selects one (desk or phone). Urgent: the Procurement Manager enters the
+// vendor's prices and selects it. The database checks who, the minimum
+// number and the reason, and starts the approvals that follow.
 
 export type QuotationResult = { error: string | null; success: string | null };
 const fail = (error: string): QuotationResult => ({ error, success: null });
@@ -87,17 +89,29 @@ export async function withdrawQuotation(id: string, reason: string): Promise<Quo
   return { error: null, success: "Quotation withdrawn. It stays on record and no longer counts." };
 }
 
-export async function chooseQuotation(id: string, reason: string): Promise<QuotationResult> {
+/** The Executive sends the quotations to the HOD to select one (standard). */
+export async function sendQuotationsToHod(requisitionId: string): Promise<QuotationResult> {
   const { ctx, supabase } = await requireProcurementDesk();
+  if (!isId(requisitionId)) return fail(TRY_AGAIN);
+  const { error } = await supabase.rpc("send_quotations_to_hod", { p_org: ctx.brand.id, p_req: requisitionId });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return { error: null, success: "Sent to the HOD to select one." };
+}
+
+/** Select the quotation: the HOD (standard, from the desk or the phone), or
+ *  the Procurement Manager (urgent). */
+export async function chooseQuotation(id: string, reason: string): Promise<QuotationResult> {
+  const { ctx, supabase } = await requireModule("procurement");
   if (!isId(id)) return fail(TRY_AGAIN);
   const why = String(reason ?? "").trim();
-  if (!why) return fail("Say why this quotation, e.g. \"lowest price that meets the specification\".");
+  if (!why) return fail("Say why this one, e.g. \"lowest price that meets the specification\".");
   if (why.length > 500) return fail("Keep the reason under 500 characters.");
   const { data, error } = await supabase.rpc("choose_quotation", { p_org: ctx.brand.id, p_quote: id, p_reason: why });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
   return {
     error: null,
-    success: data === "approved" ? "Chosen. No spend approval was needed: the purchase order comes next." : "Chosen. It now goes for spend approval.",
+    success: data === "approved" ? "Selected. No further approval was needed: the purchase order comes next." : "Selected. It now goes for approval.",
   };
 }

@@ -27,6 +27,8 @@
 
 **Source:** `procurement/SoMSQP PRO 01 2026.pdf` (shared 17-11-2026; summary in `procurement/README.md`). Built to sections **5.1–5.11**, **configurable per organisation**, so other clients can use their own steps, with SoMS as the first template.
 
+> **The workflow changed on 24-11-2026** (owner): see "Decision (owner, 24-11-2026): the procurement workflow" below. Where it differs, it replaces the step table, the step order of 16-11 and 17-11, the SoMS template under "Approvals and hierarchy", the receipt checks (5.8) and invoices and payments (5.10).
+
 ### Step by step
 
 | § | Procedure | In the app | Record · statuses |
@@ -92,6 +94,56 @@
 - **Monthly stock count** (FL8) on the desk: Procurement → Stock counts. One per month, every item, a reason for each difference; finishing corrects the stock and tells the Procurement Manager and Admins. Reminders on the 1st and the 25th.
 - **Admins** see store requests and counts (they keep the spares list); the other procurement roles see the pages.
 - **Not built** (not in the owner's list of 19-11): a draft requisition when stock falls below its minimum, and a consumption report.
+
+### Decision (owner, 24-11-2026): the procurement workflow
+
+From the owner's "Procurement Management Workflow" (infographic and approval table). Two routes:
+
+| # | Who | Does | Standard | Urgent (fast track) |
+|---|---|---|---|---|
+| 1 | Faculty / Technician / any user with a department | Raises the requisition | ✓ | ✓ (urgent, with its reasons) |
+| 2 | HOD of the requester's department | Approves the need | ✓ | ✓ mandatory |
+| 3 | Procurement Executive | Collects quotations (at least the minimum; SoMS 2) and sends them to the HOD | ✓ | skipped |
+| 4 | HOD | Reviews and selects a quotation, with a reason | ✓ | — |
+| 4u | Procurement Manager | Selects the vendor directly (enters the vendor's prices; this is also the PM's approval) | — | ✓ |
+| 5 | Procurement Manager | Approves the selected vendor | ✓ | (done at 4u) |
+| 6 | Dean | Approves the procurement | ✓ | ✓ |
+| 7 | Director | Also approves when the value is **above ₹1,00,000** (exactly ₹1,00,000: the Dean is final) | ✓ | ✓ |
+| 8 | Procurement Manager | Generates the purchase order | ✓ | ✓ |
+| 9 | Accounts | Approves the purchase order (mandatory) | ✓ | ✓ |
+| 10 | Procurement Manager or Executive | Sends it to the vendor | ✓ | ✓ |
+| 11 | Procurement Executive | Receives against the PO: quantities, shortages and rejections (with a reason); only accepted items go into stock | ✓ | ✓ |
+| 12 | Procurement Executive | Issues the goods to the requester, recorded against the requisition | ✓ | ✓ |
+
+**Business rules (owner):**
+- The HOD is found from the requester's department (Academics → its head, the Principal; Administration and Technical → their HODs). Built: the department's head, walking up when the requester is the head (unchanged).
+- Up to and including ₹1,00,000 the Dean is the final approver; above it, the Dean then the Director.
+- Urgent: HOD approval stays mandatory; no quotation collection; the PM selects the vendor; the rest of the chain and Accounts' PO approval still apply.
+- Goods receipt: quantities checked against the PO; discrepancies recorded; only verified, accepted items go into inventory; issuing is recorded against the original requisition.
+
+**Owner answers (24-11-2026):**
+- **Invoices and payments are out** of AssetNXG: receiving is the Executive matching the goods to the PO and adding them to stock. (Their tables and pages were removed; they were empty.)
+- **Receipt:** the Executive only. The requester's and the Building Security Supervisor's checks are removed.
+- **Stock:** "the inventory and stock need to be the same": every accepted item goes into the store list (Spares) and its stock, then out to the requester. A line without a store item is mapped at the receipt to an existing one or a new one (name, sub-category).
+- **Send-back** by the PM, Dean or Director goes to the HOD to select again (urgent: to the PM). An HOD's send-back of the need goes to the requester, as before. At the selection the HOD can ask the Executive for more quotations.
+
+**Defaults chosen for the owner to confirm:**
+- The ₹1,00,000 value is the selected quotation's total, with tax (the existing "amount includes tax" setting).
+- Amount bands read "above X, up to and including Y".
+- Accounts approves or sends back a purchase order (back to the PM as a draft); it doesn't reject one.
+- The PM or the Executive sends an approved PO to the vendor. The PM can also receive and issue, so a client without an Executive isn't stuck.
+- Quantities are whole numbers (the store counts whole units).
+- The urgent reasons (FL10) stay required.
+- Equipment received is still flagged for an Admin to register as an asset.
+- Store requests and the monthly stock count are unchanged.
+
+**Built (24-11-2026):** migrations `procurement_workflow_types` and `procurement_workflow_v2`.
+- **The HOD's selection** is a step of the approval engine (stage `selection`), so stand-ins, alerts, reminders and "Waiting for me" work for it. It isn't an approval: "one approval per person" ignores it.
+- **The PO approval** is a stage `po` on the purchase order ("Who approves what" → Purchase orders), the same for both routes.
+- **New:** `send_quotations_to_hod`, `submit_purchase_order`, `issue_to_requester`, `requisition_issues` (ISS-…) and `requisition_issue_items`.
+- **Statuses:**
+  - requisition: draft → submitted → need_approved → selection_pending → spend_pending → approved → ordered → **completed**;
+  - PO: draft → **pending_approval** → **approved** → issued → acknowledged → part_received → received → closed (when everything received has been issued).
 
 ### Roles
 

@@ -17,13 +17,14 @@ import {
 
 export const metadata: Metadata = { title: "Requisitions" };
 
-// Requisitions (06 §B 5.1, 5.5): what departments need, and the approvals
-// waiting for me. For the procurement roles on the desk (owner,
+// Requisitions (owner's workflow, 24-11-2026): what departments need, and
+// the approvals and selections waiting for me. For the procurement roles on the desk (owner,
 // 19-11-2026) and Admins (21-11-2026); RLS shows each person only what they may see.
 export default async function RequisitionsPage({ searchParams }: PageProps<"/admin/procurement/requisitions">) {
   const { ctx, supabase, access } = await requireRequisitionsDesk();
   const query = await searchParams;
   const handlesQuotations = ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager");
+  const isPm = ctx.roles.includes("procurement_manager");
   const [all, org, vendors] = await Promise.all([
     loadRequisitions(supabase, ctx.brand.id),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
@@ -64,6 +65,7 @@ export default async function RequisitionsPage({ searchParams }: PageProps<"/adm
         timeZone={ctx.timeZone}
         vendors={vendors.data ?? []}
         handlesQuotations={handlesQuotations}
+        isPm={isPm}
         poDesk={access.procurement}
         now={new Date().toISOString()}
       />

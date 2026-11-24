@@ -28,7 +28,9 @@ export async function saveStep(input: StepInput): Promise<ActionState> {
   const { ctx, supabase } = await requireAdminModule("procurement");
   if (input.id !== null && !isId(input.id)) return fail(TRY_AGAIN);
   if (input.route !== "standard" && input.route !== "urgent") return fail(TRY_AGAIN);
-  if (input.stage !== "need" && input.stage !== "spend") return fail(TRY_AGAIN);
+  if (input.stage !== "need" && input.stage !== "spend" && input.stage !== "po") return fail(TRY_AGAIN);
+  // Purchase-order steps are the same for both routes; they are kept as "standard".
+  if (input.stage === "po" && input.route !== "standard") return fail(TRY_AGAIN);
   const label = String(input.label ?? "").trim();
   if (!label) return fail("Name the step, e.g. \"Accounts\".");
   if (label.length > 80) return fail("Keep the name under 80 characters.");
@@ -38,8 +40,8 @@ export async function saveStep(input: StepInput): Promise<ActionState> {
   const from = parseAmount(String(input.amountFrom ?? ""));
   const to = parseAmount(String(input.amountTo ?? ""));
   if (from === "bad" || to === "bad") return fail("Enter amounts as numbers, for example 1,00,000.");
-  if (to === 0) return fail("\"Below\" must be more than 0, or left blank.");
-  if (from !== null && to !== null && from >= to) return fail("The lower limit must be below the upper limit.");
+  if (to === 0) return fail("\"Up to\" must be more than 0, or left blank.");
+  if (from !== null && to !== null && from >= to) return fail("\"Above\" must be less than \"up to\".");
 
   const values = { label, approver_kind: kind, roles, amount_from: from, amount_to: to };
   if (input.id) {

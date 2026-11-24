@@ -1032,11 +1032,14 @@ export type Database = {
           condition: string | null
           id: string
           is_equipment: boolean
+          new_item_name: string | null
+          new_item_sub_category_id: string | null
           organization_id: string
           po_item_id: string
           receipt_id: string
           received_qty: number
           rejected_qty: number
+          spare_id: string | null
           warranty_until: string | null
         }
         Insert: {
@@ -1045,11 +1048,14 @@ export type Database = {
           condition?: string | null
           id?: string
           is_equipment?: boolean
+          new_item_name?: string | null
+          new_item_sub_category_id?: string | null
           organization_id: string
           po_item_id: string
           receipt_id: string
           received_qty?: number
           rejected_qty?: number
+          spare_id?: string | null
           warranty_until?: string | null
         }
         Update: {
@@ -1058,11 +1064,14 @@ export type Database = {
           condition?: string | null
           id?: string
           is_equipment?: boolean
+          new_item_name?: string | null
+          new_item_sub_category_id?: string | null
           organization_id?: string
           po_item_id?: string
           receipt_id?: string
           received_qty?: number
           rejected_qty?: number
+          spare_id?: string | null
           warranty_until?: string | null
         }
         Relationships: [
@@ -1094,14 +1103,6 @@ export type Database = {
           organization_id: string
           po_id: string
           received_on: string
-          requester_checked_at: string | null
-          requester_checked_by: string | null
-          requester_ok: boolean | null
-          requester_remarks: string | null
-          security_checked_at: string | null
-          security_checked_by: string | null
-          security_ok: boolean | null
-          security_remarks: string | null
           signed_off_at: string | null
           signed_off_by: string | null
           status: string
@@ -1118,14 +1119,6 @@ export type Database = {
           organization_id: string
           po_id: string
           received_on: string
-          requester_checked_at?: string | null
-          requester_checked_by?: string | null
-          requester_ok?: boolean | null
-          requester_remarks?: string | null
-          security_checked_at?: string | null
-          security_checked_by?: string | null
-          security_ok?: boolean | null
-          security_remarks?: string | null
           signed_off_at?: string | null
           signed_off_by?: string | null
           status?: string
@@ -1142,14 +1135,6 @@ export type Database = {
           organization_id?: string
           po_id?: string
           received_on?: string
-          requester_checked_at?: string | null
-          requester_checked_by?: string | null
-          requester_ok?: boolean | null
-          requester_remarks?: string | null
-          security_checked_at?: string | null
-          security_checked_by?: string | null
-          security_ok?: boolean | null
-          security_remarks?: string | null
           signed_off_at?: string | null
           signed_off_by?: string | null
           status?: string
@@ -1311,140 +1296,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "checklist_templates"
             referencedColumns: ["organization_id", "id"]
-          },
-        ]
-      }
-      invoice_items: {
-        Row: {
-          id: string
-          invoice_id: string
-          line_total: number
-          organization_id: string
-          po_item_id: string
-          quantity: number
-          tax_percent: number
-          unit_price: number
-        }
-        Insert: {
-          id?: string
-          invoice_id: string
-          line_total?: number
-          organization_id: string
-          po_item_id: string
-          quantity?: number
-          tax_percent?: number
-          unit_price?: number
-        }
-        Update: {
-          id?: string
-          invoice_id?: string
-          line_total?: number
-          organization_id?: string
-          po_item_id?: string
-          quantity?: number
-          tax_percent?: number
-          unit_price?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "invoice_items_invoice_id_fkey"
-            columns: ["invoice_id"]
-            isOneToOne: false
-            referencedRelation: "invoices"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "invoice_items_po_item_id_fkey"
-            columns: ["po_item_id"]
-            isOneToOne: false
-            referencedRelation: "po_items"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      invoices: {
-        Row: {
-          accepted_by: string | null
-          accepted_reason: string | null
-          cancelled_reason: string | null
-          code: string
-          created_at: string
-          created_by: string | null
-          forwarded_at: string | null
-          forwarded_by: string | null
-          id: string
-          invoice_date: string
-          mismatches: string[]
-          organization_id: string
-          paid_at: string | null
-          po_id: string
-          shortcoming_note: string | null
-          shortcoming_sent_on: string | null
-          stated_total: number
-          status: string
-          subtotal: number
-          tax: number
-          total: number
-          updated_at: string
-          vendor_invoice_no: string
-        }
-        Insert: {
-          accepted_by?: string | null
-          accepted_reason?: string | null
-          cancelled_reason?: string | null
-          code?: string
-          created_at?: string
-          created_by?: string | null
-          forwarded_at?: string | null
-          forwarded_by?: string | null
-          id?: string
-          invoice_date: string
-          mismatches?: string[]
-          organization_id: string
-          paid_at?: string | null
-          po_id: string
-          shortcoming_note?: string | null
-          shortcoming_sent_on?: string | null
-          stated_total: number
-          status?: string
-          subtotal?: number
-          tax?: number
-          total?: number
-          updated_at?: string
-          vendor_invoice_no: string
-        }
-        Update: {
-          accepted_by?: string | null
-          accepted_reason?: string | null
-          cancelled_reason?: string | null
-          code?: string
-          created_at?: string
-          created_by?: string | null
-          forwarded_at?: string | null
-          forwarded_by?: string | null
-          id?: string
-          invoice_date?: string
-          mismatches?: string[]
-          organization_id?: string
-          paid_at?: string | null
-          po_id?: string
-          shortcoming_note?: string | null
-          shortcoming_sent_on?: string | null
-          stated_total?: number
-          status?: string
-          subtotal?: number
-          tax?: number
-          total?: number
-          updated_at?: string
-          vendor_invoice_no?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "invoices_po_id_fkey"
-            columns: ["po_id"]
-            isOneToOne: false
-            referencedRelation: "purchase_orders"
-            referencedColumns: ["id"]
           },
         ]
       }
@@ -1934,50 +1785,6 @@ export type Database = {
           },
         ]
       }
-      payments: {
-        Row: {
-          amount: number
-          created_at: string
-          id: string
-          invoice_id: string
-          mode: string
-          organization_id: string
-          paid_on: string
-          recorded_by: string | null
-          reference: string | null
-        }
-        Insert: {
-          amount: number
-          created_at?: string
-          id?: string
-          invoice_id: string
-          mode: string
-          organization_id: string
-          paid_on: string
-          recorded_by?: string | null
-          reference?: string | null
-        }
-        Update: {
-          amount?: number
-          created_at?: string
-          id?: string
-          invoice_id?: string
-          mode?: string
-          organization_id?: string
-          paid_on?: string
-          recorded_by?: string | null
-          reference?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "payments_invoice_id_fkey"
-            columns: ["invoice_id"]
-            isOneToOne: false
-            referencedRelation: "invoices"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       po_items: {
         Row: {
           description: string
@@ -2266,6 +2073,7 @@ export type Database = {
           organization_id: string
           quotation_id: string
           requisition_id: string
+          round: number
           sent_to: string | null
           status: Database['public']['Enums']['po_status']
           subtotal: number
@@ -2293,6 +2101,7 @@ export type Database = {
           organization_id: string
           quotation_id: string
           requisition_id: string
+          round?: number
           sent_to?: string | null
           status?: Database['public']['Enums']['po_status']
           subtotal?: number
@@ -2320,6 +2129,7 @@ export type Database = {
           organization_id?: string
           quotation_id?: string
           requisition_id?: string
+          round?: number
           sent_to?: string | null
           status?: Database['public']['Enums']['po_status']
           subtotal?: number
@@ -2484,6 +2294,7 @@ export type Database = {
           description: string
           est_unit_cost: number
           id: string
+          issued_qty: number
           line_no: number
           organization_id: string
           quantity: number
@@ -2497,6 +2308,7 @@ export type Database = {
           description: string
           est_unit_cost?: number
           id?: string
+          issued_qty?: number
           line_no: number
           organization_id: string
           quantity: number
@@ -2510,6 +2322,7 @@ export type Database = {
           description?: string
           est_unit_cost?: number
           id?: string
+          issued_qty?: number
           line_no?: number
           organization_id?: string
           quantity?: number
@@ -2521,6 +2334,86 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "requisition_items_requisition_id_fkey"
+            columns: ["requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requisition_issue_items: {
+        Row: {
+          id: string
+          issue_id: string
+          organization_id: string
+          quantity: number
+          requisition_item_id: string
+          spare_id: string | null
+        }
+        Insert: {
+          id?: string
+          issue_id: string
+          organization_id: string
+          quantity: number
+          requisition_item_id: string
+          spare_id?: string | null
+        }
+        Update: {
+          id?: string
+          issue_id?: string
+          organization_id?: string
+          quantity?: number
+          requisition_item_id?: string
+          spare_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requisition_issue_items_issue_id_fkey"
+            columns: ["issue_id"]
+            isOneToOne: false
+            referencedRelation: "requisition_issues"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requisition_issue_items_requisition_item_id_fkey"
+            columns: ["requisition_item_id"]
+            isOneToOne: false
+            referencedRelation: "requisition_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      requisition_issues: {
+        Row: {
+          code: string
+          id: string
+          issued_at: string
+          issued_by: string | null
+          note: string | null
+          organization_id: string
+          requisition_id: string
+        }
+        Insert: {
+          code?: string
+          id?: string
+          issued_at?: string
+          issued_by?: string | null
+          note?: string | null
+          organization_id: string
+          requisition_id: string
+        }
+        Update: {
+          code?: string
+          id?: string
+          issued_at?: string
+          issued_by?: string | null
+          note?: string | null
+          organization_id?: string
+          requisition_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requisition_issues_requisition_id_fkey"
             columns: ["requisition_id"]
             isOneToOne: false
             referencedRelation: "requisitions"
@@ -3684,6 +3577,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      send_quotations_to_hod: {
+        Args: { p_org: string; p_req: string }
+        Returns: Database['public']['Enums']['requisition_status']
+      }
+      submit_purchase_order: {
+        Args: { p_org: string; p_po: string }
+        Returns: Database['public']['Enums']['po_status']
+      }
+      issue_to_requester: {
+        Args: { p_lines: Json; p_note: string | null; p_org: string; p_req: string }
+        Returns: Database['public']['Enums']['requisition_status']
+      }
       deploy_spare: {
         Args: {
           p_installation_date?: string
@@ -3695,10 +3600,6 @@ export type Database = {
         }
         Returns: string
       }
-      accept_invoice_mismatch: {
-        Args: { p_id: string; p_org: string; p_reason: string }
-        Returns: undefined
-      }
       attach_procurement_file: {
         Args: { p_id: string; p_kind: string; p_name: string; p_org: string; p_path: string; p_size: number; p_table: string; p_type: string }
         Returns: string
@@ -3708,10 +3609,6 @@ export type Database = {
         Returns: undefined
       }
       cancel_goods_receipt: {
-        Args: { p_id: string; p_org: string; p_reason: string }
-        Returns: undefined
-      }
-      cancel_invoice: {
         Args: { p_id: string; p_org: string; p_reason: string }
         Returns: undefined
       }
@@ -3742,10 +3639,6 @@ export type Database = {
       decide_approval: {
         Args: { p_approval: string; p_decision: string; p_org: string; p_remarks: string | null }
         Returns: Database['public']['Enums']['requisition_status']
-      }
-      check_goods_receipt: {
-        Args: { p_as: string; p_id: string; p_ok: boolean; p_org: string; p_remarks: string | null }
-        Returns: undefined
       }
       choose_quotation: {
         Args: { p_org: string; p_quote: string; p_reason: string }
@@ -3808,10 +3701,6 @@ export type Database = {
       finish_stock_count: {
         Args: { p_id: string; p_org: string }
         Returns: number
-      }
-      forward_invoice: {
-        Args: { p_id: string; p_org: string }
-        Returns: undefined
       }
       issue_material_request: {
         Args: { p_id: string; p_lines: Json; p_org: string }
@@ -4009,14 +3898,6 @@ export type Database = {
         Args: { p_line: string; p_org: string }
         Returns: Json
       }
-      record_invoice_shortcoming: {
-        Args: { p_id: string; p_note: string; p_org: string }
-        Returns: undefined
-      }
-      record_payment: {
-        Args: { p_amount: number; p_invoice: string; p_mode: string; p_org: string; p_paid_on: string; p_reference: string | null }
-        Returns: string
-      }
       record_po_acknowledgement: {
         Args: { p_on: string; p_org: string; p_po: string; p_ref: string | null }
         Returns: undefined
@@ -4027,10 +3908,6 @@ export type Database = {
       }
       save_goods_receipt: {
         Args: { p_delivery_note_no: string; p_id: string | null; p_lines: Json; p_notes: string | null; p_org: string; p_po: string; p_received_on: string }
-        Returns: string
-      }
-      save_invoice: {
-        Args: { p_id: string | null; p_invoice_date: string; p_lines: Json; p_org: string; p_po: string; p_stated_total: number; p_vendor_invoice_no: string }
         Returns: string
       }
       save_quotation: {
@@ -4145,8 +4022,8 @@ export type Database = {
         | "material_issued"
         | "stock_count_due"
         | "stock_count_finished"
-      requisition_status: "draft" | "submitted" | "returned" | "need_approved" | "spend_pending" | "approved" | "rejected" | "cancelled" | "ordered"
-      po_status: "draft" | "issued" | "acknowledged" | "part_received" | "received" | "closed" | "cancelled"
+      requisition_status: "draft" | "submitted" | "returned" | "need_approved" | "spend_pending" | "approved" | "rejected" | "cancelled" | "ordered" | "selection_pending" | "completed"
+      po_status: "draft" | "issued" | "acknowledged" | "part_received" | "received" | "closed" | "cancelled" | "pending_approval" | "approved"
       repair_outcome: "repaired" | "replaced" | "not_repairable"
       repair_scope: "component" | "complete_asset"
       repair_sent_by: "technician" | "vendor"
@@ -4355,8 +4232,8 @@ export const Constants = {
         "stock_count_due",
         "stock_count_finished",
       ],
-      requisition_status: ["draft", "submitted", "returned", "need_approved", "spend_pending", "approved", "rejected", "cancelled", "ordered"],
-      po_status: ["draft", "issued", "acknowledged", "part_received", "received", "closed", "cancelled"],
+      requisition_status: ["draft", "submitted", "returned", "need_approved", "spend_pending", "approved", "rejected", "cancelled", "ordered", "selection_pending", "completed"],
+      po_status: ["draft", "issued", "acknowledged", "part_received", "received", "closed", "cancelled", "pending_approval", "approved"],
       repair_outcome: ["repaired", "replaced", "not_repairable"],
       repair_scope: ["component", "complete_asset"],
       repair_sent_by: ["technician", "vendor"],

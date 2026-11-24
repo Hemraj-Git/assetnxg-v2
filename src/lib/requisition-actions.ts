@@ -127,18 +127,20 @@ export async function decideApproval(approvalId: string, decision: Decision, rem
   const { ctx, supabase } = await requireModule("procurement");
   if (!isId(approvalId) || !["approve", "send_back", "reject"].includes(decision)) return fail(TRY_AGAIN);
   const note = String(remarks ?? "").trim();
-  if (decision !== "approve" && !note) return fail("Say why, so the requester knows what to change.");
+  if (decision !== "approve" && !note) return fail("Say why, so they know what to change.");
   if (note.length > 1000) return fail("Keep the remarks under 1,000 characters.");
   const { data, error } = await supabase.rpc("decide_approval", { p_org: ctx.brand.id, p_approval: approvalId, p_decision: decision, p_remarks: note || null });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
   const done =
     decision === "send_back"
-      ? "Sent back to the requester with your note."
+      ? "Sent back with your note."
       : decision === "reject"
         ? "Rejected. The requester has been told why."
         : data === "need_approved"
-          ? "Approved. It now goes to procurement for quotations."
-          : "Approved. It moves to the next step.";
+          ? "Approved. It now goes to procurement."
+          : data === "approved"
+            ? "Approved. Every approval is in: the purchase order comes next."
+            : "Approved. It moves to the next step.";
   return { error: null, success: done };
 }

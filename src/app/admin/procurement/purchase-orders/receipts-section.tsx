@@ -1,43 +1,51 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CircleAlert, CircleCheck, Clock, PackagePlus, Pencil, ShieldCheck, Stamp, X } from "lucide-react";
+import { Clock, PackagePlus, Pencil, Stamp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FormMessage, TextField, inputClass } from "@/components/ui/field";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
-import type { PoDetail, Receipt, ReceiptCheck } from "@/lib/purchase-orders-server";
-import { cancelReceipt, checkReceipt, saveReceipt, signOffReceipt, type ReceiptLineInput } from "@/lib/receipt-actions";
+import type { PoDetail, Receipt } from "@/lib/purchase-orders-server";
+import { cancelReceipt, saveReceipt, signOffReceipt, type ReceiptLineInput } from "@/lib/receipt-actions";
 import { cn } from "cn";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
 
 type Notice = { error: string | null; success: string | null };
-export type ReceiptAccess = { canRecord: boolean; canSignOff: boolean; isSecurity: boolean };
+/** The Procurement Executive (or Manager) receives, checks and signs off. */
+export type ReceiptAccess = { canRecord: boolean };
+/** The store's list (spares), for where each line goes. */
+export type StoreChoices = { items: { id: string; label: string }[]; subCategories: { id: string; label: string }[] };
 
 const RECEIVABLE = ["issued", "acknowledged", "part_received"];
+const NEW_ITEM = "__new";
 
-/** Goods received against one purchase order (FL6): each receipt, its
- *  checks and sign-off, its files; recording a new one. */
+/** Goods received against one purchase order (owner's workflow, 24-11-2026):
+ *  the Executive checks quantities against the PO, records shortages and
+ *  rejections with a reason, and signs it off. Accepted items go into the
+ *  store's stock (an existing store item, or a new one). */
 export function ReceiptsSection({
   po,
   access,
+  store,
   today,
   timeZone,
   onNotice,
 }: {
   po: PoDetail;
   access: ReceiptAccess;
+  store: StoreChoices;
   today: string;
   timeZone: string;
   onNotice: (n: Notice) => void;
 }) {
   const [editing, setEditing] = useState<{ receipt: Receipt | null } | null>(null);
-  const [checking, setChecking] = useState<Receipt | null>(null);
   const [cancelling, setCancelling] = useState<Receipt | null>(null);
   const [busy, start] = useTransition();
   const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;
   const line = (id: string) => po.lines.find((l) => l.id === id);
+  const itemName = (id: string | null) => (id ? (store.items.find((s) => s.id === id)?.label ?? "a store item") : null);
   const drafts = po.receipts.filter((r) => r.status === "draft");
   const canReceive = access.canRecord && RECEIVABLE.includes(po.status) && drafts.length === 0;
 
@@ -49,7 +57,7 @@ export function ReceiptsSection({
           <div className="flex flex-wrap items-center gap-2">
             <span className="id">{g.code}</span>
             <StatusChip tone={g.status === "signed" ? "success" : g.status === "draft" ? "info" : "neutral"} icon={g.status === "signed" ? Stamp : g.status === "draft" ? Clock : X}>
-              {g.status === "signed" ? "Signed off" : g.status === "draft" ? "Being checked" : "Cancelled"}
+              {g.status === "signed" ? "Signed off" : g.status === "draft" ? "Not signed off yet" : "Cancelled"}
             </StatusChip>
             <span className="text-small text-text-2">
               Arrived {formatDate(g.receivedOn)}
@@ -68,28 +76,34 @@ export function ReceiptsSection({
             <tbody>
               {g.lines
                 .filter((l) => l.received > 0)
-                .map((l) => (
-                  <tr key={l.poItemId} className="border-t border-border align-top">
-                    <td className="py-1 pr-2">
-                      {line(l.poItemId)?.description ?? "—"}
-                      {l.condition && <span className="block text-small text-text-3">{l.condition}</span>}
-                      {l.isEquipment && (
-                        <span className="block text-xs text-text-3">
-                          Equipment · {l.assetCount} of {l.accepted} registered as assets
-                          {l.warrantyUntil ? ` · warranty until ${formatDate(l.warrantyUntil)}` : ""}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-1 text-right tabular-nums">{l.received}</td>
-                    <td className="py-1 text-right tabular-nums">{l.accepted}</td>
-                    <td className={cn("py-1 text-right tabular-nums", l.rejected > 0 && "font-medium text-danger-ink")}>{l.rejected}</td>
-                  </tr>
-                ))}
+                .map((l) => {
+                  const into = itemName(l.spareId ?? line(l.poItemId)?.spareId ?? null) ?? (l.newItem ? `new store item "${l.newItem.name}"` : null);
+                  return (
+                    <tr key={l.poItemId} className="border-t border-border align-top">
+                      <td className="py-1 pr-2">
+                        {line(l.poItemId)?.description ?? "—"}
+                        {l.condition && <span className="block text-small text-text-3">{l.condition}</span>}
+                        {l.accepted > 0 && (
+                          <span className="block text-xs text-text-3">
+                            {g.status === "signed" ? "Into stock" : "Goes into stock"}: {into ?? <span className="font-medium text-warning-ink">store item not chosen yet</span>}
+                          </span>
+                        )}
+                        {l.isEquipment && (
+                          <span className="block text-xs text-text-3">
+                            Equipment · {l.assetCount} of {l.accepted} registered as assets
+                            {l.warrantyUntil ? ` · warranty until ${formatDate(l.warrantyUntil)}` : ""}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-1 text-right tabular-nums">{l.received}</td>
+                      <td className="py-1 text-right tabular-nums">{l.accepted}</td>
+                      <td className={cn("py-1 text-right tabular-nums", l.rejected > 0 && "font-medium text-danger-ink")}>{l.rejected}</td>
+                    </tr>
+                  );
+                })}
             </tbody>
           </table>
           {g.notes && <p className="text-small text-text-2">{g.notes}</p>}
-          <CheckLine label="Requester" check={g.requesterCheck} when={when} />
-          <CheckLine label="Building Security Supervisor" check={g.securityCheck} when={when} />
           {g.signedOff && (
             <p className="text-small text-text-2">
               Signed off by {g.signedOff.by ?? "—"}, {when(g.signedOff.at)}
@@ -102,35 +116,20 @@ export function ReceiptsSection({
               recordId={g.id}
               files={g.files}
               kinds={["delivery_note", "invoice", "manual", "warranty", "other"]}
-              canAdd={access.canRecord || access.canSignOff || access.isSecurity}
+              canAdd={access.canRecord}
             />
           )}
-          {g.status === "draft" && (
+          {g.status === "draft" && access.canRecord && (
             <div className="flex flex-wrap gap-2">
-              {access.canSignOff && (
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => start(async () => onNotice(await signOffReceipt(g.id)))}
-                >
-                  <Stamp aria-hidden /> Sign off
-                </Button>
-              )}
-              {access.isSecurity && (
-                <Button size="sm" variant="secondary" onClick={() => setChecking(g)}>
-                  <ShieldCheck aria-hidden /> Security check
-                </Button>
-              )}
-              {access.canRecord && (
-                <>
-                  <Button size="sm" variant="secondary" onClick={() => setEditing({ receipt: g })}>
-                    <Pencil aria-hidden /> Change
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setCancelling(g)}>
-                    <X aria-hidden /> Cancel
-                  </Button>
-                </>
-              )}
+              <Button size="sm" disabled={busy} onClick={() => start(async () => onNotice(await signOffReceipt(g.id)))}>
+                <Stamp aria-hidden /> Sign off and add to stock
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setEditing({ receipt: g })}>
+                <Pencil aria-hidden /> Change
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setCancelling(g)}>
+                <X aria-hidden /> Cancel
+              </Button>
             </div>
           )}
         </div>
@@ -142,7 +141,7 @@ export function ReceiptsSection({
         </Button>
       )}
       {access.canRecord && drafts.length > 0 && RECEIVABLE.includes(po.status) && (
-        <p className="text-xs text-text-3">Finish or cancel the receipt being checked before recording another.</p>
+        <p className="text-xs text-text-3">Sign off or cancel the receipt above before recording another.</p>
       )}
 
       {editing && (
@@ -150,26 +149,13 @@ export function ReceiptsSection({
           key={editing.receipt?.id ?? "new"}
           po={po}
           receipt={editing.receipt}
+          store={store}
           today={today}
           onClose={() => setEditing(null)}
           onDone={(n) => {
             setEditing(null);
             onNotice(n);
           }}
-        />
-      )}
-      {checking && (
-        <CheckDialog
-          title={`Security check · ${checking.code}`}
-          pending={busy}
-          onClose={() => setChecking(null)}
-          onConfirm={(ok, remarks) =>
-            start(async () => {
-              const r = await checkReceipt(checking.id, "security", ok, remarks);
-              onNotice(r);
-              if (!r.error) setChecking(null);
-            })
-          }
         />
       )}
       {cancelling && (
@@ -190,34 +176,17 @@ export function ReceiptsSection({
   );
 }
 
-function CheckLine({ label, check, when }: { label: string; check: ReceiptCheck | null; when: (ts: string) => string }) {
-  if (!check) {
-    return (
-      <p className="flex items-center gap-1.5 text-small text-text-3">
-        <Clock aria-hidden className="size-3.5" /> {label}: not checked yet
-      </p>
-    );
-  }
-  return (
-    <p className={cn("flex items-start gap-1.5 text-small", check.ok ? "text-text-2" : "font-medium text-warning-ink")}>
-      {check.ok ? <CircleCheck aria-hidden className="mt-0.5 size-3.5 text-success" /> : <CircleAlert aria-hidden className="mt-0.5 size-3.5" />}
-      <span>
-        {label}: {check.ok ? "all as ordered" : "a problem"} ({check.by ?? "—"}, {when(check.at)})
-        {check.remarks ? ` · “${check.remarks}”` : ""}
-      </span>
-    </p>
-  );
-}
-
 function ReceiptDialog({
   po,
   receipt,
+  store,
   today,
   onClose,
   onDone,
 }: {
   po: PoDetail;
   receipt: Receipt | null;
+  store: StoreChoices;
   today: string;
   onClose: () => void;
   onDone: (n: Notice) => void;
@@ -236,6 +205,8 @@ function ReceiptDialog({
         condition: g?.condition ?? "",
         isEquipment: g?.isEquipment ?? false,
         warrantyUntil: g?.warrantyUntil ? formatDate(g.warrantyUntil) : "",
+        spareId: g?.spareId ?? null,
+        newItem: g?.newItem ?? null,
       };
     }),
   );
@@ -249,7 +220,7 @@ function ReceiptDialog({
         <DialogHeader>
           <DialogTitle className="text-card-title">{receipt ? `Change ${receipt.code}` : `Goods received against ${po.code}`}</DialogTitle>
           <DialogDescription>
-            What arrived, checked against the purchase order and the delivery note. The requester and the Building Security Supervisor check it, then the Executive signs it off.
+            Check what arrived against the purchase order and the delivery note. Record any shortage or rejection with the reason. Only accepted items go into stock, when you sign it off.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
@@ -263,6 +234,8 @@ function ReceiptDialog({
               // A draft counts only once it is signed off.
               const due = l.quantity - l.receivedQuantity;
               const v = lines[i];
+              const fixed = l.spareId ? (store.items.find((s) => s.id === l.spareId)?.label ?? "its store item") : null;
+              const pick = v.newItem ? NEW_ITEM : (v.spareId ?? "");
               return (
                 <fieldset key={l.id} className="flex flex-col gap-2 rounded-sm border border-border p-2.5">
                   <legend className="px-1 text-[13px] font-medium">
@@ -276,11 +249,76 @@ function ReceiptDialog({
                     <Qty label="Accepted" value={v.accepted} onChange={(x) => set(i, { accepted: x })} />
                     <Qty label="Rejected" value={v.rejected} onChange={(x) => set(i, { rejected: x })} />
                   </div>
-                  <input aria-label={`${l.description}: condition`} placeholder="Condition, damage, what was rejected and why (optional)" maxLength={500} value={v.condition} onChange={(e) => set(i, { condition: e.target.value })} className={inputClass} />
+                  <input
+                    aria-label={`${l.description}: condition or reason`}
+                    placeholder={Number(v.rejected) > 0 ? "Why were some rejected? (needed)" : "Condition or shortage (optional)"}
+                    maxLength={500}
+                    value={v.condition}
+                    onChange={(e) => set(i, { condition: e.target.value })}
+                    aria-invalid={Number(v.rejected) > 0 && !v.condition.trim() ? true : undefined}
+                    className={inputClass}
+                  />
+                  {fixed ? (
+                    <p className="text-xs text-text-3">Goes into stock as {fixed}.</p>
+                  ) : (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="flex flex-col gap-1 text-xs text-text-3">
+                        Goes into the store as
+                        <select
+                          value={pick}
+                          onChange={(e) =>
+                            set(
+                              i,
+                              e.target.value === NEW_ITEM
+                                ? { spareId: null, newItem: { name: l.description.slice(0, 120), subCategoryId: store.subCategories[0]?.id ?? "" } }
+                                : { spareId: e.target.value || null, newItem: null },
+                            )
+                          }
+                          className={inputClass}
+                        >
+                          <option value="">Choose the store item</option>
+                          <option value={NEW_ITEM}>+ Add it as a new store item</option>
+                          {store.items.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {v.newItem && (
+                        <>
+                          <label className="flex flex-col gap-1 text-xs text-text-3">
+                            Name in the store
+                            <input
+                              maxLength={120}
+                              value={v.newItem.name}
+                              onChange={(e) => set(i, { newItem: { ...v.newItem!, name: e.target.value } })}
+                              className={inputClass}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 text-xs text-text-3 sm:col-span-2">
+                            Sub-category
+                            <select
+                              value={v.newItem.subCategoryId}
+                              onChange={(e) => set(i, { newItem: { ...v.newItem!, subCategoryId: e.target.value } })}
+                              className={inputClass}
+                            >
+                              {store.subCategories.length === 0 && <option value="">Add a sub-category on the Categories page first</option>}
+                              {store.subCategories.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </>
+                      )}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-2 text-[13px]">
                       <input type="checkbox" checked={v.isEquipment} onChange={(e) => set(i, { isEquipment: e.target.checked })} className="accent-(--color-primary)" />
-                      Equipment: register as an asset
+                      Equipment: also register as an asset
                     </label>
                     {v.isEquipment && (
                       <input aria-label={`${l.description}: warranty until`} placeholder="Warranty until DD-MM-YYYY" value={v.warrantyUntil} onChange={(e) => set(i, { warrantyUntil: e.target.value })} className={cn(inputClass, "w-56")} />
@@ -325,57 +363,8 @@ function Qty({ label, value, onChange }: { label: string; value: string; onChang
   return (
     <label className="flex flex-col gap-1 text-xs text-text-3">
       {label}
-      <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0" className={cn(inputClass, "tabular-nums")} />
+      <input inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0" className={cn(inputClass, "tabular-nums")} />
     </label>
-  );
-}
-
-function CheckDialog({ title, pending, onClose, onConfirm }: { title: string; pending: boolean; onClose: () => void; onConfirm: (ok: boolean, remarks: string) => void }) {
-  const [ok, setOk] = useState(true);
-  const [remarks, setRemarks] = useState("");
-  const [tried, setTried] = useState(false);
-  return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">{title}</DialogTitle>
-          <DialogDescription>Checked against the purchase order and the delivery note.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <label className="flex items-center gap-2 text-[13.5px]">
-            <input type="radio" checked={ok} onChange={() => setOk(true)} className="accent-(--color-primary)" /> All as ordered
-          </label>
-          <label className="flex items-center gap-2 text-[13.5px]">
-            <input type="radio" checked={!ok} onChange={() => setOk(false)} className="accent-(--color-primary)" /> There is a problem
-          </label>
-          <textarea
-            aria-label="Remarks"
-            rows={3}
-            maxLength={1000}
-            value={remarks}
-            placeholder={ok ? "Remarks (optional)" : "What is wrong?"}
-            onChange={(e) => setRemarks(e.target.value)}
-            aria-invalid={tried && !ok && !remarks.trim() ? true : undefined}
-            className={cn(inputClass, "h-auto min-h-20 py-2")}
-          />
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            onClick={() => {
-              setTried(true);
-              if (ok || remarks.trim()) onConfirm(ok, remarks);
-            }}
-          >
-            Record the check
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

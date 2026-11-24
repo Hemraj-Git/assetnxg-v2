@@ -9,7 +9,7 @@ import { FormMessage, TextField, inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { Panel } from "@/components/ui/panel";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
-import { ROUTE_LABEL, STAGE_LABEL, STEP_ROLES, approverText, bandPreview, bandText, type Route, type Stage, type StepLike } from "@/lib/procurement";
+import { ROUTE_LABEL, STEP_ROLES, STEP_STAGE_LABEL, approverText, bandPreview, bandText, type Route, type Stage, type StepLike } from "@/lib/procurement";
 import { ROLE_LABELS } from "@/lib/roles";
 import { cn } from "cn";
 import { moveStep, removeStep, saveRules, saveStep, setStepActive } from "./actions";
@@ -30,7 +30,9 @@ type CopyChoice = { id: string; name: string; roles: string };
 
 const STAGE_HELP: Record<Stage, string> = {
   need: "When it is sent: is this needed? The amount is the requester's estimate.",
-  spend: "After the quotations: is this spend approved? The amount is the chosen quotation.",
+  spend:
+    "After a quotation is selected (by the HOD; on urgent requests the Procurement Manager selects the vendor): is this purchase approved? The amount is the selected quotation.",
+  po: "Once the Procurement Manager generates the purchase order, before it goes to the vendor. The amount is the PO total.",
 };
 
 export function StepsView({ steps, currency, rules, copyChoices }: { steps: StepRow[]; currency: string; rules: Rules; copyChoices: CopyChoice[] }) {
@@ -60,63 +62,18 @@ export function StepsView({ steps, currency, rules, copyChoices }: { steps: Step
               </ul>
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
-              {(["need", "spend"] as const).map((stage) => {
-                const list = steps.filter((s) => s.route === route && s.stage === stage).sort((a, b) => a.position - b.position);
-                return (
-                  <Panel
-                    key={stage}
-                    title={STAGE_LABEL[stage]}
-                    action={
-                      <Button size="sm" variant="secondary" onClick={() => setEditing({ step: null, route, stage })}>
-                        <Plus aria-hidden /> Add step
-                      </Button>
-                    }
-                  >
-                    <p className="mb-2 text-small text-text-3">{STAGE_HELP[stage]}</p>
-                    {list.length === 0 ? (
-                      <p className="text-small text-text-2">No steps: nobody approves this stage.</p>
-                    ) : (
-                      <ol className="flex flex-col">
-                        {list.map((s, i) => (
-                          <li key={s.id} className={cn("flex items-start gap-3 border-b border-border py-2 last:border-b-0", !s.active && "opacity-60")}>
-                            <span className="mt-0.5 w-5 flex-none text-right text-small text-text-3 tabular-nums">{i + 1}.</span>
-                            <span className="flex min-w-0 flex-1 flex-col">
-                              <span className="text-[13.5px] font-medium">
-                                {s.label}
-                                {!s.active && <span className="ml-2 text-xs font-normal text-text-3">(switched off)</span>}
-                              </span>
-                              <span className="text-small text-text-2">
-                                {approverText(s)} · {bandText(s.amountFrom, s.amountTo, currency)}
-                              </span>
-                            </span>
-                            <span className="flex flex-none gap-0.5">
-                              <Button size="icon-sm" variant="ghost" aria-label={`Move ${s.label} up`} disabled={busy || i === 0} onClick={() => run(() => moveStep(s.id, "up"))}>
-                                <ArrowUp aria-hidden />
-                              </Button>
-                              <Button size="icon-sm" variant="ghost" aria-label={`Move ${s.label} down`} disabled={busy || i === list.length - 1} onClick={() => run(() => moveStep(s.id, "down"))}>
-                                <ArrowDown aria-hidden />
-                              </Button>
-                              <Button size="icon-sm" variant="ghost" aria-label={`Change ${s.label}`} onClick={() => setEditing({ step: s, route, stage })}>
-                                <Pencil aria-hidden />
-                              </Button>
-                              <Button size="icon-sm" variant="ghost" aria-label={s.active ? `Switch off ${s.label}` : `Switch on ${s.label}`} disabled={busy} onClick={() => run(() => setStepActive(s.id, !s.active))}>
-                                <Power aria-hidden />
-                              </Button>
-                              <Button size="icon-sm" variant="ghost" aria-label={`Remove ${s.label}`} onClick={() => setRemoving(s)}>
-                                <Trash2 aria-hidden />
-                              </Button>
-                            </span>
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                  </Panel>
-                );
-              })}
+              {(["need", "spend"] as const).map((stage) => (
+                <StagePanel key={stage} route={route} stage={stage} steps={steps} currency={currency} busy={busy} run={run} onEdit={setEditing} onRemove={setRemoving} />
+              ))}
             </div>
           </section>
         );
       })}
+
+      <section aria-label="Purchase orders" className="flex flex-col gap-3">
+        <h2 className="text-card-title">Purchase orders (standard and urgent)</h2>
+        <StagePanel route="standard" stage="po" steps={steps} currency={currency} busy={busy} run={run} onEdit={setEditing} onRemove={setRemoving} />
+      </section>
 
       <RulesPanel rules={rules} copyChoices={copyChoices} />
 
@@ -153,6 +110,77 @@ export function StepsView({ steps, currency, rules, copyChoices }: { steps: Step
   );
 }
 
+function StagePanel({
+  route,
+  stage,
+  steps,
+  currency,
+  busy,
+  run,
+  onEdit,
+  onRemove,
+}: {
+  route: Route;
+  stage: Stage;
+  steps: StepRow[];
+  currency: string;
+  busy: boolean;
+  run: (task: () => Promise<ActionState>) => void;
+  onEdit: (e: { step: StepRow | null; route: Route; stage: Stage }) => void;
+  onRemove: (s: StepRow) => void;
+}) {
+  const list = steps.filter((s) => s.route === route && s.stage === stage).sort((a, b) => a.position - b.position);
+  return (
+    <Panel
+      title={STEP_STAGE_LABEL[stage]}
+      action={
+        <Button size="sm" variant="secondary" onClick={() => onEdit({ step: null, route, stage })}>
+          <Plus aria-hidden /> Add step
+        </Button>
+      }
+    >
+      <p className="mb-2 text-small text-text-3">{STAGE_HELP[stage]}</p>
+      {list.length === 0 ? (
+        <p className="text-small text-text-2">No steps: nobody approves this stage.</p>
+      ) : (
+        <ol className="flex flex-col">
+          {list.map((s, i) => (
+            <li key={s.id} className={cn("flex items-start gap-3 border-b border-border py-2 last:border-b-0", !s.active && "opacity-60")}>
+              <span className="mt-0.5 w-5 flex-none text-right text-small text-text-3 tabular-nums">{i + 1}.</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[13.5px] font-medium">
+                  {s.label}
+                  {!s.active && <span className="ml-2 text-xs font-normal text-text-3">(switched off)</span>}
+                </span>
+                <span className="text-small text-text-2">
+                  {approverText(s)} · {bandText(s.amountFrom, s.amountTo, currency)}
+                </span>
+              </span>
+              <span className="flex flex-none gap-0.5">
+                <Button size="icon-sm" variant="ghost" aria-label={`Move ${s.label} up`} disabled={busy || i === 0} onClick={() => run(() => moveStep(s.id, "up"))}>
+                  <ArrowUp aria-hidden />
+                </Button>
+                <Button size="icon-sm" variant="ghost" aria-label={`Move ${s.label} down`} disabled={busy || i === list.length - 1} onClick={() => run(() => moveStep(s.id, "down"))}>
+                  <ArrowDown aria-hidden />
+                </Button>
+                <Button size="icon-sm" variant="ghost" aria-label={`Change ${s.label}`} onClick={() => onEdit({ step: s, route, stage })}>
+                  <Pencil aria-hidden />
+                </Button>
+                <Button size="icon-sm" variant="ghost" aria-label={s.active ? `Switch off ${s.label}` : `Switch on ${s.label}`} disabled={busy} onClick={() => run(() => setStepActive(s.id, !s.active))}>
+                  <Power aria-hidden />
+                </Button>
+                <Button size="icon-sm" variant="ghost" aria-label={`Remove ${s.label}`} onClick={() => onRemove(s)}>
+                  <Trash2 aria-hidden />
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Panel>
+  );
+}
+
 function StepDialog({
   editing,
   currency,
@@ -179,7 +207,7 @@ function StepDialog({
         <DialogHeader>
           <DialogTitle className="text-card-title">{s ? `Change "${s.label}"` : "Add a step"}</DialogTitle>
           <DialogDescription>
-            {ROUTE_LABEL[editing.route]} requests · {STAGE_LABEL[editing.stage].toLowerCase()}. New steps go last; move them with the arrows.
+            {editing.stage === "po" ? "Purchase orders" : `${ROUTE_LABEL[editing.route]} requests`} · {STEP_STAGE_LABEL[editing.stage].toLowerCase()}. New steps go last; move them with the arrows.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
@@ -212,8 +240,8 @@ function StepDialog({
             )}
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">
-            <TextField label={`From (${currency})`} name="step-from" optional inputMode="decimal" value={from} onChange={(e) => setFrom(e.target.value)} help="Blank: from any amount." />
-            <TextField label={`Below (${currency})`} name="step-to" optional inputMode="decimal" value={to} onChange={(e) => setTo(e.target.value)} help="Blank: no upper limit." />
+            <TextField label={`Above (${currency})`} name="step-from" optional inputMode="decimal" value={from} onChange={(e) => setFrom(e.target.value)} help="Only for amounts above this. Blank: any amount." />
+            <TextField label={`Up to and including (${currency})`} name="step-to" optional inputMode="decimal" value={to} onChange={(e) => setTo(e.target.value)} help="Blank: no upper limit." />
           </div>
         </div>
         <DialogFooter>

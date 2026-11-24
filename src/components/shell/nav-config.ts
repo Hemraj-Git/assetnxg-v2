@@ -15,7 +15,6 @@ import {
   ShoppingCart,
   Stamp,
   QrCode,
-  Receipt,
   Tag,
   Truck,
   Users,
@@ -94,7 +93,6 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "Purchase orders", href: "/admin/procurement/purchase-orders", icon: FileText, phase: 5, module: "procurement", audience: "procurement", built: true },
-      { label: "Invoices", href: "/admin/procurement/invoices", icon: Receipt, phase: 5, module: "procurement", audience: "procurement", built: true },
       // The store's stock is the spares list, so these need both modules.
       { label: "Store requests", href: "/admin/procurement/store-requests", icon: Package, phase: 5, module: "procurement", alsoNeeds: "spares", audience: "procurement_and_admin", built: true },
       { label: "Stock counts", href: "/admin/procurement/stock-counts", icon: ClipboardList, phase: 5, module: "procurement", alsoNeeds: "spares", audience: "procurement_and_admin", built: true },

@@ -15,7 +15,7 @@ import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, hoursSince, isEditable, isWithdrawable, type ApprovalStatus } from "@/lib/procurement";
+import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, hoursSince, isEditable, isWithdrawable, type ApprovalStage, type ApprovalStatus } from "@/lib/procurement";
 import { createPurchaseOrder } from "@/lib/po-actions";
 import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
 import type { ApprovalStep, RequisitionDetail, RequisitionRow } from "@/lib/requisitions-server";
@@ -49,6 +49,7 @@ export function RequisitionsView({
   timeZone,
   vendors,
   handlesQuotations,
+  isPm,
   poDesk,
   now,
 }: {
@@ -62,8 +63,10 @@ export function RequisitionsView({
   currency: string;
   timeZone: string;
   vendors: { id: string; name: string }[];
-  /** The Procurement Executive or Manager: records and chooses quotations. */
+  /** The Procurement Executive or Manager: records quotations and sends them to the HOD. */
   handlesQuotations: boolean;
+  /** The Procurement Manager: selects the vendor on urgent requests, generates the PO. */
+  isPm: boolean;
   /** Uses the purchase-order page (the procurement roles; not Admins only). */
   poDesk: boolean;
   /** When the page was made (ISO), for the urgent clock. */
@@ -210,11 +213,13 @@ export function RequisitionsView({
                 <>
                   {open.myApprovalId && (
                     <>
-                      <Button onClick={() => setDeciding("approve")}>
-                        <Check aria-hidden /> Approve
-                      </Button>
+                      {open.myStage !== "selection" && (
+                        <Button onClick={() => setDeciding("approve")}>
+                          <Check aria-hidden /> Approve
+                        </Button>
+                      )}
                       <Button variant="secondary" onClick={() => setDeciding("send_back")}>
-                        <Undo2 aria-hidden /> Send back
+                        <Undo2 aria-hidden /> {open.myStage === "selection" ? "Ask for more quotations" : "Send back"}
                       </Button>
                       <Button variant="ghost" onClick={() => setDeciding("reject")}>
                         <X aria-hidden /> Reject
@@ -287,9 +292,18 @@ export function RequisitionsView({
                 </table>
               </DrawerSection>
               <DrawerSection title="Quotations">
-                <QuotationsSection key={open.id} req={open} vendors={vendors} canHandle={handlesQuotations} currency={currency} onNotice={setNotice} />
+                <QuotationsSection
+                  key={open.id}
+                  req={open}
+                  vendors={vendors}
+                  canHandle={handlesQuotations}
+                  isPm={isPm}
+                  canSelect={open.myStage === "selection"}
+                  currency={currency}
+                  onNotice={setNotice}
+                />
               </DrawerSection>
-              {(open.purchaseOrder || (handlesQuotations && open.status === "approved")) && (
+              {(open.purchaseOrder || (isPm && open.status === "approved")) && (
                 <DrawerSection title="Purchase order">
                   {open.purchaseOrder ? (
                     <p className="text-cell">
@@ -304,7 +318,7 @@ export function RequisitionsView({
                     </p>
                   ) : (
                     <div className="flex flex-col items-start gap-2">
-                      <p className="text-small text-text-2">The spend is approved. Raise the purchase order from the chosen quotation.</p>
+                      <p className="text-small text-text-2">Every approval is in. Generate the purchase order from the selected quotation; Accounts approves it next.</p>
                       <Button
                         disabled={busy}
                         onClick={() =>
@@ -315,10 +329,23 @@ export function RequisitionsView({
                           })
                         }
                       >
-                        <FileText aria-hidden /> Raise purchase order
+                        <FileText aria-hidden /> Generate purchase order
                       </Button>
                     </div>
                   )}
+                </DrawerSection>
+              )}
+              {open.issues.length > 0 && (
+                <DrawerSection title="Issued to the requester">
+                  <ul className="flex flex-col gap-1.5 text-cell">
+                    {open.issues.map((i) => (
+                      <li key={i.id}>
+                        <span className="id">{i.code}</span> · {when(i.issuedAt)}
+                        {i.issuedByName ? ` · ${i.issuedByName}` : ""}
+                        <span className="block text-small text-text-2">{i.lines.map((l) => `${l.quantity} ${l.unit} ${l.description}`).join(", ")}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </DrawerSection>
               )}
               <DrawerSection title="Approvals">
@@ -358,6 +385,8 @@ export function RequisitionsView({
         <DecideDialog
           decision={deciding}
           code={open.code}
+          stage={open.myStage}
+          urgent={open.urgent}
           onClose={() => setDeciding(null)}
           onDecide={(remarks) =>
             start(async () => {
@@ -422,20 +451,31 @@ const DECIDE_TEXT: Record<Decision | "withdraw", { title: string; label: string;
   withdraw: { title: "Withdraw", label: "Why? (optional)", button: "Withdraw", required: false },
 };
 
+/** Where a send-back goes depends on the step (owner, 24-11-2026). */
+function sendBackText(stage: ApprovalStage | null, urgent: boolean): string {
+  if (stage === "selection") return "It goes back to the Procurement Executive to collect more quotations.";
+  if (stage === "spend") return urgent ? "It goes back to the Procurement Manager to select the vendor again." : "It goes back to the HOD to select a quotation again.";
+  return "It goes back to the requester to change and send again.";
+}
+
 function DecideDialog({
   decision,
   code,
+  stage = null,
+  urgent = false,
   onClose,
   onDecide,
   pending,
 }: {
   decision: Decision | "withdraw";
   code: string;
+  stage?: ApprovalStage | null;
+  urgent?: boolean;
   onClose: () => void;
   onDecide: (remarks: string) => void;
   pending: boolean;
 }) {
-  const t = DECIDE_TEXT[decision];
+  const t = decision === "send_back" && stage === "selection" ? { ...DECIDE_TEXT.send_back, title: "Ask for more quotations on", label: "What's missing?", button: "Send back" } : DECIDE_TEXT[decision];
   const [remarks, setRemarks] = useState("");
   const [tried, setTried] = useState(false);
   const missing = t.required && !remarks.trim();
@@ -448,7 +488,7 @@ function DecideDialog({
           </DialogTitle>
           <DialogDescription>
             {decision === "send_back"
-              ? "It goes back to the requester to change and send again."
+              ? sendBackText(stage, urgent)
               : decision === "reject"
                 ? "It closes. The requester is told your reason."
                 : decision === "withdraw"
@@ -469,7 +509,7 @@ function DecideDialog({
             aria-invalid={tried && missing ? true : undefined}
             className={cn(inputClass, "h-auto min-h-20 py-2")}
           />
-          {tried && missing && <p className="text-xs font-medium text-danger">Say why, so the requester knows what to change.</p>}
+          {tried && missing && <p className="text-xs font-medium text-danger">Say why, so they know what to change.</p>}
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>

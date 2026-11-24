@@ -3,7 +3,6 @@ import {
   canGiveNow,
   monthLabel,
   shortOf,
-  invoiceLineTotal,
   approverText,
   bandPreview,
   bandText,
@@ -30,13 +29,17 @@ const step = (s: Partial<StepLike> & Pick<StepLike, "stage" | "position" | "labe
   ...s,
 });
 
-// The SoMS template, with a DoFA limit of ₹1,00,000 for the Director.
+// The template (owner, 24-11-2026): the Director signs above ₹1,00,000;
+// Accounts approves the purchase order on both routes.
 const SOMS = [
   step({ stage: "need", position: 1, label: "HOD", approverKind: "department_head", roles: [] }),
-  step({ stage: "need", position: 2, label: "PM", roles: ["procurement_manager"] }),
-  step({ stage: "spend", position: 1, label: "Accounts" }),
-  step({ stage: "spend", position: 2, label: "Director", roles: ["director"], amountFrom: 100000 }),
-  step({ route: "urgent", stage: "need", position: 1, label: "Dean or Director", roles: ["dean", "director"] }),
+  step({ stage: "spend", position: 1, label: "PM", roles: ["procurement_manager"] }),
+  step({ stage: "spend", position: 2, label: "Dean", roles: ["dean"] }),
+  step({ stage: "spend", position: 3, label: "Director", roles: ["director"], amountFrom: 100000 }),
+  step({ route: "urgent", stage: "need", position: 1, label: "HOD", approverKind: "department_head", roles: [] }),
+  step({ route: "urgent", stage: "spend", position: 1, label: "Dean", roles: ["dean"] }),
+  step({ route: "urgent", stage: "spend", position: 2, label: "Director", roles: ["director"], amountFrom: 100000 }),
+  step({ stage: "po", position: 1, label: "Accounts" }),
 ];
 
 describe("desk access", () => {
@@ -55,25 +58,29 @@ describe("who approves what", () => {
     expect(approverText({ approverKind: "role", roles: ["dean", "director"] })).toBe("Dean or Director / Principal");
   });
 
-  it("writes bands plainly", () => {
+  it("writes bands plainly: above X, up to and including Y", () => {
     expect(bandText(null, null)).toBe("Any amount");
-    expect(bandText(null, 100000)).toBe("Under ₹1,00,000");
-    expect(bandText(100000, null)).toBe("₹1,00,000 and above");
-    expect(bandText(100000, 500000)).toBe("₹1,00,000 to under ₹5,00,000");
+    expect(bandText(null, 100000)).toBe("Up to ₹1,00,000");
+    expect(bandText(100000, null)).toBe("Above ₹1,00,000");
+    expect(bandText(100000, 500000)).toBe("Above ₹1,00,000, up to ₹5,00,000");
   });
 
-  it("picks the steps for an amount: need, then spend; a band applies from its lower limit", () => {
-    expect(chainFor(SOMS, "standard", 99999.99).map((s) => s.label)).toEqual(["HOD", "PM", "Accounts"]);
-    expect(chainFor(SOMS, "standard", 100000).map((s) => s.label)).toEqual(["HOD", "PM", "Accounts", "Director"]);
-    expect(chainFor(SOMS, "urgent", 5).map((s) => s.label)).toEqual(["Dean or Director"]);
+  it("picks the steps for an amount: need, purchase, then the PO; ₹1,00,000 exactly stays with the Dean", () => {
+    expect(chainFor(SOMS, "standard", 100000).map((s) => s.label)).toEqual(["HOD", "PM", "Dean", "Accounts"]);
+    expect(chainFor(SOMS, "standard", 100000.01).map((s) => s.label)).toEqual(["HOD", "PM", "Dean", "Director", "Accounts"]);
+    expect(chainFor(SOMS, "urgent", 5).map((s) => s.label)).toEqual(["HOD", "Dean", "Accounts"]);
+    expect(chainFor(SOMS, "urgent", 250000).map((s) => s.label)).toEqual(["HOD", "Dean", "Director", "Accounts"]);
   });
 
   it("previews each band where the chain changes", () => {
     expect(bandPreview(SOMS, "standard")).toEqual([
-      { band: "Under ₹1,00,000", chain: ["HOD", "PM", "Accounts"] },
-      { band: "₹1,00,000 and above", chain: ["HOD", "PM", "Accounts", "Director"] },
+      { band: "Up to ₹1,00,000", chain: ["HOD", "PM", "Dean", "Accounts"] },
+      { band: "Above ₹1,00,000", chain: ["HOD", "PM", "Dean", "Director", "Accounts"] },
     ]);
-    expect(bandPreview(SOMS, "urgent")).toEqual([{ band: "Any amount", chain: ["Dean or Director"] }]);
+    expect(bandPreview(SOMS, "urgent")).toEqual([
+      { band: "Up to ₹1,00,000", chain: ["HOD", "Dean", "Accounts"] },
+      { band: "Above ₹1,00,000", chain: ["HOD", "Dean", "Director", "Accounts"] },
+    ]);
   });
 
   it("handles exclusive bands and steps switched off", () => {
@@ -84,9 +91,9 @@ describe("who approves what", () => {
       step({ stage: "spend", position: 4, label: "Off", active: false }),
     ];
     expect(bandPreview(exclusive, "standard")).toEqual([
-      { band: "Under ₹1,00,000", chain: ["Accounts"] },
-      { band: "₹1,00,000 to under ₹5,00,000", chain: ["Accounts", "Dean"] },
-      { band: "₹5,00,000 and above", chain: ["Accounts", "Director"] },
+      { band: "Up to ₹1,00,000", chain: ["Accounts"] },
+      { band: "Above ₹1,00,000, up to ₹5,00,000", chain: ["Accounts", "Dean"] },
+      { band: "Above ₹5,00,000", chain: ["Accounts", "Director"] },
     ]);
   });
 });
@@ -105,8 +112,10 @@ describe("requisition items", () => {
   it("checks each line", () => {
     expect(itemProblem(item("2", "4500"))).toBeNull();
     expect(itemProblem(item("2", ""))).toBeNull();
-    expect(itemProblem(item("0", "1"))).toBe("Enter how many.");
-    expect(itemProblem(item("two", "1"))).toBe("Enter how many.");
+    expect(itemProblem(item("0", "1"))).toBe("Enter how many, as a whole number.");
+    expect(itemProblem(item("two", "1"))).toBe("Enter how many, as a whole number.");
+    // Everything bought goes into the store, which counts whole units.
+    expect(itemProblem(item("1.5", "1"))).toBe("Enter how many, as a whole number.");
     expect(itemProblem(item("1", "x"))).toBe("Enter the cost per unit as a number, or leave it blank.");
     expect(itemProblem(item("1", "1", "  "))).toBe("Say what is needed.");
   });
@@ -136,22 +145,6 @@ describe("quotations", () => {
 
   it("counts hours for the urgent 48-hour aim", () => {
     expect(hoursSince("2026-11-19T00:00:00Z", new Date("2026-11-20T01:30:00Z"))).toBe(25);
-  });
-});
-
-describe("invoiceLineTotal", () => {
-  it("adds tax to the line, each rounded to paise as the database does", () => {
-    expect(invoiceLineTotal(3, 333.33, 18)).toBe(1179.99);
-    expect(invoiceLineTotal(10, 512, 0)).toBe(5120);
-  });
-
-  it("rounds halves up, where floats would round down", () => {
-    expect(invoiceLineTotal(1.5, 99.99, 0)).toBe(149.99);
-    expect(invoiceLineTotal(1, 0.05, 50)).toBe(0.08);
-  });
-
-  it("is 0 for a line not billed", () => {
-    expect(invoiceLineTotal(0, 250, 18)).toBe(0);
   });
 });
 

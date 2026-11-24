@@ -144,7 +144,7 @@ describe("who sees the procurement pages", () => {
   });
 
   it("procurement roles see the whole flow, and no Admin pages", () => {
-    expect(procurementPages({ admin: false, procurement: true })).toEqual(["Requisitions", "Purchase orders", "Invoices"]);
+    expect(procurementPages({ admin: false, procurement: true })).toEqual(["Requisitions", "Purchase orders"]);
     expect(labels(navForModules(["procurement"], NAV, { admin: false, procurement: true }))).not.toContain("Assets");
   });
 });

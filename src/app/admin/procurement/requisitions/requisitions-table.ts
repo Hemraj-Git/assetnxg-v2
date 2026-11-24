@@ -26,7 +26,8 @@ export const REQUISITION_VIEWS: readonly { key: RequisitionView; label: string }
   { key: "all", label: "All" },
 ];
 
-const CLOSED: readonly RequisitionStatus[] = ["approved", "rejected", "cancelled"];
+// Done with: everything issued, rejected or withdrawn.
+const CLOSED: readonly RequisitionStatus[] = ["completed", "rejected", "cancelled"];
 
 export function parseRequisitionView(value: unknown): RequisitionView {
   return value === "open" || value === "mine" || value === "all" ? value : "waiting";

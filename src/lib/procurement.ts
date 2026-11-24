@@ -45,14 +45,20 @@ export const canUseDesk = (a: DeskAccess) => a.admin || a.procurement;
 
 export const PROCUREMENT_HOME = "/admin/procurement/requisitions";
 
+// The workflow (owner, 24-11-2026): HOD approves the need → quotations
+// (standard) and the HOD selects one, or the PM selects the vendor (urgent)
+// → PM, Dean, Director above ₹1,00,000 → PO, Accounts → vendor → received
+// into stock → issued to the requester.
 export const REQUISITION_STATUS_LABEL: Record<RequisitionStatus, string> = {
   draft: "Draft",
-  submitted: "With approvers",
+  submitted: "With the HOD",
   returned: "Sent back",
-  need_approved: "Collecting quotes",
-  spend_pending: "Spend approval",
-  approved: "Approved",
+  need_approved: "With procurement",
+  selection_pending: "With the HOD to select",
+  spend_pending: "Being approved",
+  approved: "Approved, PO next",
   ordered: "Ordered",
+  completed: "Completed",
   rejected: "Rejected",
   cancelled: "Withdrawn",
 };
@@ -64,9 +70,11 @@ export const REQUISITION_STATUS_TONE: Record<RequisitionStatus, Tone> = {
   submitted: "info",
   returned: "warning",
   need_approved: "info",
+  selection_pending: "info",
   spend_pending: "info",
   approved: "success",
   ordered: "success",
+  completed: "success",
   rejected: "danger",
   cancelled: "neutral",
 };
@@ -74,7 +82,8 @@ export const REQUISITION_STATUS_TONE: Record<RequisitionStatus, Tone> = {
 /** The requester can still change it. */
 export const isEditable = (s: RequisitionStatus) => s === "draft" || s === "returned";
 /** The requester can still withdraw it. */
-export const isWithdrawable = (s: RequisitionStatus) => s === "draft" || s === "submitted" || s === "returned" || s === "need_approved";
+export const isWithdrawable = (s: RequisitionStatus) =>
+  s === "draft" || s === "submitted" || s === "returned" || s === "need_approved" || s === "selection_pending";
 
 export type ApprovalStatus = "waiting" | "pending" | "approved" | "sent_back" | "rejected" | "cancelled";
 
@@ -87,9 +96,13 @@ export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
   cancelled: "Not needed",
 };
 
-export const STAGE_LABEL = { need: "The need", spend: "The spend" } as const;
+/** Stages on "Who approves what". */
+export const STEP_STAGE_LABEL = { need: "The need", spend: "The purchase", po: "The purchase order" } as const;
+/** Stages of a request's steps: the step stages plus the HOD's selection. */
+export const STAGE_LABEL = { need: "The need", selection: "Selection", spend: "The purchase", po: "The purchase order" } as const;
 export const ROUTE_LABEL = { standard: "Standard", urgent: "Urgent" } as const;
-export type Stage = keyof typeof STAGE_LABEL;
+export type Stage = keyof typeof STEP_STAGE_LABEL;
+export type ApprovalStage = keyof typeof STAGE_LABEL;
 export type Route = keyof typeof ROUTE_LABEL;
 
 /** Roles a step may name (Admin, Guest and the old "hod" role can't). */
@@ -128,23 +141,28 @@ export function approverText(step: Pick<StepLike, "approverKind" | "roles">): st
 // Band limits read better without paise: ₹1,00,000, ₹2,500.50.
 const wholeAmount = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 
-/** "Any amount", "Under ₹1,00,000", "₹1,00,000 and above", "₹1,00,000 to under ₹5,00,000". */
+/** Bands read "above X, up to and including Y" (owner, 24-11-2026: the
+ *  Director signs above ₹1,00,000, so exactly ₹1,00,000 stays with the Dean).
+ *  "Any amount", "Up to ₹1,00,000", "Above ₹1,00,000", "Above ₹1,00,000, up to ₹5,00,000". */
 export function bandText(from: number | null, to: number | null, symbol = "₹"): string {
   const m = (n: number) => `${symbol}${wholeAmount.format(n)}`;
   if (from === null && to === null) return "Any amount";
-  if (from === null) return `Under ${m(to!)}`;
-  if (to === null) return `${m(from)} and above`;
-  return `${m(from)} to under ${m(to)}`;
+  if (from === null) return `Up to ${m(to!)}`;
+  if (to === null) return `Above ${m(from)}`;
+  return `Above ${m(from)}, up to ${m(to)}`;
 }
 
 const applies = (s: StepLike, amount: number) =>
-  s.active && (s.amountFrom === null || amount >= s.amountFrom) && (s.amountTo === null || amount < s.amountTo);
+  s.active && (s.amountFrom === null || amount > s.amountFrom) && (s.amountTo === null || amount <= s.amountTo);
 
-/** The steps a request of this amount goes through, need stage then spend. */
+/** The approval steps a request of this amount goes through: the need,
+ *  then the purchase, then the purchase order (the same for both routes). */
 export function chainFor(steps: readonly StepLike[], route: Route, amount: number): StepLike[] {
   const pick = (stage: Stage) =>
-    steps.filter((s) => s.route === route && s.stage === stage && applies(s, amount)).sort((a, b) => a.position - b.position);
-  return [...pick("need"), ...pick("spend")];
+    steps
+      .filter((s) => (stage === "po" || s.route === route) && s.stage === stage && applies(s, amount))
+      .sort((a, b) => a.position - b.position);
+  return [...pick("need"), ...pick("spend"), ...pick("po")];
 }
 
 /**
@@ -152,13 +170,14 @@ export function chainFor(steps: readonly StepLike[], route: Route, amount: numbe
  * amounts where it changes. "Under ₹1,00,000: HOD → PM → Accounts".
  */
 export function bandPreview(steps: readonly StepLike[], route: Route, symbol = "₹"): { band: string; chain: string[] }[] {
-  const mine = steps.filter((s) => s.route === route && s.active);
+  const mine = steps.filter((s) => (s.route === route || s.stage === "po") && s.active);
   const cuts = [...new Set(mine.flatMap((s) => [s.amountFrom, s.amountTo]).filter((n): n is number => n !== null && n > 0))].sort((a, b) => a - b);
+  // Bands (0, c1], (c1, c2], …, (ck, ∞): each is judged at an amount inside it.
   const starts = [0, ...cuts];
   const out: { from: number; to: number | null; chain: string[] }[] = [];
   starts.forEach((from, i) => {
     const to = starts[i + 1] ?? null;
-    const chain = chainFor(mine, route, from).map((s) => s.label);
+    const chain = chainFor(mine, route, to ?? from + 0.01).map((s) => s.label);
     const last = out[out.length - 1];
     if (last && last.chain.join("|") === chain.join("|")) last.to = to;
     else out.push({ from, to, chain });
@@ -180,7 +199,8 @@ export type ItemDraft = { description: string; specs: string; quantity: string; 
 export function itemProblem(item: ItemDraft): string | null {
   if (!item.description.trim()) return "Say what is needed.";
   if (item.description.trim().length > 300) return "Keep the item under 300 characters.";
-  if (!/^\d{1,9}(\.\d{1,3})?$/.test(item.quantity.trim()) || Number(item.quantity) <= 0) return "Enter how many.";
+  // Everything bought goes into the store, which counts whole units.
+  if (!/^\d{1,9}$/.test(item.quantity.trim()) || Number(item.quantity) <= 0) return "Enter how many, as a whole number.";
   const cost = parseAmount(item.estUnitCost);
   if (cost === "bad") return "Enter the cost per unit as a number, or leave it blank.";
   return null;
@@ -250,7 +270,9 @@ export type PoStatus = Database["public"]["Enums"]["po_status"];
 
 export const PO_STATUS_LABEL: Record<PoStatus, string> = {
   draft: "Draft",
-  issued: "Issued",
+  pending_approval: "With Accounts",
+  approved: "Approved by Accounts",
+  issued: "Sent to the vendor",
   acknowledged: "Acknowledged",
   part_received: "Part received",
   received: "Received",
@@ -260,6 +282,8 @@ export const PO_STATUS_LABEL: Record<PoStatus, string> = {
 
 export const PO_STATUS_TONE: Record<PoStatus, Tone> = {
   draft: "neutral",
+  pending_approval: "info",
+  approved: "success",
   issued: "info",
   acknowledged: "info",
   part_received: "warning",
@@ -269,50 +293,8 @@ export const PO_STATUS_TONE: Record<PoStatus, Tone> = {
 };
 
 /** Still going ahead (not received in full, closed or cancelled). */
-export const isOpenPo = (s: PoStatus) => s === "draft" || s === "issued" || s === "acknowledged" || s === "part_received";
-
-// ── Invoices and payments (5.10) ─────────────────────────────────────────
-export type InvoiceStatus = "received" | "mismatch" | "verified" | "forwarded" | "paid" | "cancelled";
-
-export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
-  received: "Received",
-  mismatch: "Doesn't match",
-  verified: "Verified",
-  forwarded: "With Accounts",
-  paid: "Paid",
-  cancelled: "Cancelled",
-};
-
-export const INVOICE_STATUS_TONE: Record<InvoiceStatus, Tone> = {
-  received: "neutral",
-  mismatch: "warning",
-  verified: "info",
-  forwarded: "info",
-  paid: "success",
-  cancelled: "neutral",
-};
-
-export type PaymentMode = "neft" | "rtgs" | "imps" | "upi" | "cheque" | "cash" | "other";
-
-export const PAYMENT_MODE_LABEL: Record<PaymentMode, string> = {
-  neft: "NEFT",
-  rtgs: "RTGS",
-  imps: "IMPS",
-  upi: "UPI",
-  cheque: "Cheque",
-  cash: "Cash",
-  other: "Other",
-};
-
-/** An invoice line's amount with tax, as the database works it out. */
-// Worked in whole numbers (thousandths of a unit, paise, hundredths of a
-// percent) so halves round up as Postgres numeric does: 1.5 × 99.99 is
-// 149.985, which floats would round down to 149.98.
-export function invoiceLineTotal(quantity: number, unitPrice: number, taxPercent: number): number {
-  const linePaise = Math.round((Math.round(quantity * 1000) * Math.round(unitPrice * 100)) / 1000);
-  const taxPaise = Math.round((linePaise * Math.round(taxPercent * 100)) / 10000);
-  return (linePaise + taxPaise) / 100;
-}
+export const isOpenPo = (s: PoStatus) =>
+  s === "draft" || s === "pending_approval" || s === "approved" || s === "issued" || s === "acknowledged" || s === "part_received";
 
 // ── The store: store requests (5.11) and the monthly stock count (5.9) ─────
 export type MaterialStatus = "open" | "part_issued" | "closed" | "cancelled";

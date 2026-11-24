@@ -3,7 +3,6 @@ import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireProcurementDesk } from "@/lib/auth";
 import { formatDate, todayIso } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
-import { loadInvoices } from "@/lib/invoices-server";
 import { currencySymbol } from "@/lib/money";
 import { PO_STATUS_LABEL, isOpenPo } from "@/lib/procurement";
 import { loadPurchaseOrder, loadPurchaseOrders, type PoRow } from "@/lib/purchase-orders-server";
@@ -12,17 +11,16 @@ import { PoView } from "./po-view";
 
 export const metadata: Metadata = { title: "Purchase orders" };
 
-// Who records goods received (5.8; the database checks again).
-const RECEIVERS = ["procurement_executive", "procurement_manager", "store_incharge", "security_supervisor"] as const;
-
 const PO_TABLE: TableDefaults = { sortable: ["code", "vendor", "total", "status", "raised"], sort: "raised", dir: "desc" };
 
 const searchText = (p: PoRow) => [p.code, p.vendorName, p.requisitionCode, p.title, PO_STATUS_LABEL[p.status]].join(" ");
 const sortValue = (p: PoRow, c: string) =>
   c === "code" ? p.code : c === "vendor" ? p.vendorName : c === "total" ? p.total : c === "status" ? PO_STATUS_LABEL[p.status] : c === "raised" ? p.createdAt : null;
 
-// Purchase orders (06 §B 5.7): raised from approved requisitions, issued to
-// the vendor (the PDF), acknowledged, then received (next slice).
+// Purchase orders (owner's workflow, 24-11-2026): the Procurement Manager
+// generates one from a fully approved requisition and sends it to Accounts;
+// Accounts approves it; it goes to the vendor (the PDF); the Procurement
+// Executive receives the goods into stock and issues them to the requester.
 export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/admin/procurement/purchase-orders">) {
   const { ctx, supabase } = await requireProcurementDesk();
   const query = await searchParams;
@@ -38,16 +36,23 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
   const page = wanted ? pageContaining(filtered, params, fns, (p) => p.id === wanted) : null;
   if (page) params = { ...params, page };
   const result = applyTableParams(filtered, params, fns);
-  const [open, invoices] = wanted
-    ? await Promise.all([loadPurchaseOrder(supabase, ctx.brand.id, wanted), loadInvoices(supabase, ctx.brand.id, { poId: wanted })])
-    : [null, []];
+  const isPm = ctx.roles.includes("procurement_manager");
+  const canAct = isPm || ctx.roles.includes("procurement_executive");
+  const [open, spares, subCategories] = wanted
+    ? await Promise.all([
+        loadPurchaseOrder(supabase, ctx.brand.id, wanted),
+        // Where received goods go: the store's list (Spares).
+        canAct ? supabase.from("spares").select("id, code, name").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
+        canAct ? supabase.from("sub_categories").select("id, code, name").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
+      ])
+    : [null, { data: [] }, { data: [] }];
   const openCount = all.filter((p) => isOpenPo(p.status)).length;
 
   return (
     <PageBody>
       <PageHeader
         title="Purchase orders"
-        description={`${formatCount(openCount)} going ahead · ${formatCount(all.length)} in all. Raise one from an approved requisition.`}
+        description={`${formatCount(openCount)} going ahead · ${formatCount(all.length)} in all`}
       />
       <PoView
         rows={result.rows}
@@ -56,15 +61,15 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
         view={view}
         counts={{ open: openCount, all: all.length }}
         open={open}
-        invoices={invoices}
         currency={currencySymbol(org.data?.currency ?? "INR")}
         timeZone={ctx.timeZone}
-        canAct={ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager")}
+        canAct={canAct}
+        isPm={isPm}
         today={formatDate(todayIso(ctx.timeZone))}
-        receiptAccess={{
-          canRecord: RECEIVERS.some((r) => ctx.roles.includes(r)),
-          canSignOff: ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager"),
-          isSecurity: ctx.roles.includes("security_supervisor"),
+        receiptAccess={{ canRecord: canAct }}
+        store={{
+          items: (spares.data ?? []).map((x) => ({ id: x.id, label: `${x.name} (${x.code})` })),
+          subCategories: (subCategories.data ?? []).map((x) => ({ id: x.id, label: `${x.name} (${x.code})` })),
         }}
       />
     </PageBody>

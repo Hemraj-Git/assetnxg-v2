@@ -5,18 +5,19 @@ import { ButtonLink, Card, CardTitle, EmptyState, IdText, ScreenHeader, Timeline
 import { formatDate, formatTime } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol, formatAmount } from "@/lib/money";
-import { REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, isEditable, isWithdrawable } from "@/lib/procurement";
+import { REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, cheapestMatching, isEditable, isWithdrawable } from "@/lib/procurement";
 import { loadRequisition } from "@/lib/requisitions-server";
 import { requireField } from "../../field-context";
 import { FieldSkeleton } from "../../field-skeleton";
 import { LiveRefresh } from "../../live-refresh";
 import { PurchaseActions } from "./purchase-actions";
-import { ReceiptCheck } from "./receipt-check";
+import { QuoteSelect } from "./quote-select";
 
 export const metadata: Metadata = { title: "Purchase request" };
 
-// One purchase request: what, why, the items, and each approval step; the
-// approver decides here, the requester sends, changes or withdraws.
+// One purchase request: what, why, the items, and each step; the approver
+// decides here, the HOD selects a quotation here, the requester sends,
+// changes or withdraws, and sees what has been issued to them.
 export default function PurchasePage({ params, searchParams }: PageProps<"/mobile/purchases/[id]">) {
   return (
     <Suspense fallback={<FieldSkeleton />}>
@@ -60,6 +61,7 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
   const chosen = live.find((q) => q.id === r.chosenQuotationId) ?? null;
   const done = typeof query.done === "string" ? query.done.slice(0, 200) : null;
   const mine = r.requesterId === ctx.user.id;
+  const selecting = r.myStage === "selection" && r.status === "selection_pending";
 
   return (
     <>
@@ -115,17 +117,25 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
 
         {chosen || live.length ? (
           <Card>
-            <CardTitle>Quotations</CardTitle>
-            {chosen ? (
+            <CardTitle>{r.urgent ? "Vendor" : "Quotations"}</CardTitle>
+            {selecting ? (
+              <QuoteSelect
+                quotes={live.map((q) => ({ id: q.id, code: q.code, vendorName: q.vendorName, total: q.total, deliveryDays: q.deliveryDays, validUntil: q.validUntil, matchesSpec: q.matchesSpec, terms: q.terms }))}
+                cheapest={cheapestMatching(live)}
+                currency={currency}
+              />
+            ) : chosen ? (
               <>
                 <p className="m-0 text-base">
-                  <span className="font-semibold">{chosen.vendorName}</span> chosen · {currency} {formatAmount(chosen.total)}
+                  <span className="font-semibold">{chosen.vendorName}</span> selected · {currency} {formatAmount(chosen.total)}
                 </p>
                 {r.chosenReason ? <p className="m-0 text-[15px] text-text-2">{r.chosenReason}</p> : null}
               </>
             ) : (
               <p className="m-0 text-[15px] text-text-2">
-                {live.length} received so far; procurement is choosing one.
+                {r.status === "selection_pending"
+                  ? `${live.length} quotations are with the HOD to select one.`
+                  : `${live.length} received so far; the Procurement Executive is collecting them.`}
               </p>
             )}
           </Card>
@@ -142,7 +152,7 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
             {r.receipts.map((g) => (
               <div key={g.id} className="flex flex-col gap-2 border-t border-border pt-2 first:border-t-0 first:pt-0">
                 <p className="m-0 text-[15px]">
-                  <IdText>{g.code}</IdText> · {formatDate(g.receivedOn)} · {g.status === "signed" ? "signed off" : "being checked"}
+                  <IdText>{g.code}</IdText> · {formatDate(g.receivedOn)} · {g.status === "signed" ? "checked and into stock" : "being checked"}
                 </p>
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
                   {g.lines.map((l, i) => (
@@ -153,18 +163,24 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                     </li>
                   ))}
                 </ul>
-                {g.requesterChecked ? (
-                  <p className="m-0 text-sm text-text-2">
-                    You checked it: {g.requesterChecked.ok ? "all as ordered" : `a problem · “${g.requesterChecked.remarks ?? ""}”`}
-                  </p>
-                ) : mine && g.status === "draft" ? (
-                  <>
-                    <p className="m-0 text-sm font-semibold text-primary-ink">Please check it against what you asked for.</p>
-                    <ReceiptCheck id={g.id} code={g.code} />
-                  </>
-                ) : null}
               </div>
             ))}
+          </Card>
+        ) : null}
+
+        {r.issues.length || (mine && r.status === "ordered" && r.items.some((i) => i.accepted > i.issued)) ? (
+          <Card>
+            <CardTitle>{mine ? "Given to you" : "Issued to the requester"}</CardTitle>
+            {r.issues.map((i) => (
+              <p key={i.id} className="m-0 text-[15px]">
+                <IdText>{i.code}</IdText> · {when(i.issuedAt)}
+                <span className="block text-sm text-text-2">{i.lines.map((l) => `${l.quantity} ${l.unit} ${l.description}`).join(", ")}</span>
+              </p>
+            ))}
+            {r.status === "ordered" && r.items.some((i) => i.accepted > i.issued) ? (
+              <p className="m-0 text-[15px] font-medium text-primary-ink">Some of it has arrived and will be issued to you by the Procurement Executive.</p>
+            ) : null}
+            {r.status === "completed" ? <p className="m-0 text-[15px] text-text-2">Everything has been given. This request is completed.</p> : null}
           </Card>
         ) : null}
 
@@ -172,6 +188,8 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
           id={r.id}
           code={r.code}
           approvalId={r.myApprovalId}
+          stage={r.myStage}
+          urgent={r.urgent}
           canSend={mine && isEditable(r.status)}
           canWithdraw={mine && isWithdrawable(r.status)}
         />

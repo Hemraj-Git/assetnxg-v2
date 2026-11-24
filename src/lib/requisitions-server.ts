@@ -2,7 +2,7 @@ import "server-only";
 
 import { loadPeopleNames } from "@/lib/people-names";
 import { loadProcurementFiles, type ProcurementFile } from "@/lib/purchase-orders-server";
-import type { ApprovalStatus, PoStatus, RequisitionStatus, Stage, UrgentBasis } from "@/lib/procurement";
+import type { ApprovalStage, ApprovalStatus, PoStatus, RequisitionStatus, UrgentBasis } from "@/lib/procurement";
 import type { createClient } from "@/lib/supabase/server";
 
 // Requisitions as the desk and the phone show them. RLS decides which ones a
@@ -24,10 +24,12 @@ export type RequisitionRow = {
   neededBy: string | null;
   createdAt: string;
   submittedAt: string | null;
-  /** The step waiting for a decision, e.g. "Procurement Manager review". */
+  /** The step waiting for a decision, e.g. "Dean". */
   currentStep: string | null;
   /** The pending step I can decide, if any. */
   myApprovalId: string | null;
+  /** Its stage: "selection" means I select a quotation (the HOD). */
+  myStage: ApprovalStage | null;
 };
 
 export type RequisitionItem = {
@@ -38,12 +40,18 @@ export type RequisitionItem = {
   quantity: number;
   unit: string;
   estUnitCost: number;
+  /** The store item it goes into (set at the receipt). */
+  spareId: string | null;
+  /** Accepted on signed receipts. */
+  accepted: number;
+  /** Already issued to the requester. */
+  issued: number;
 };
 
 export type ApprovalStep = {
   id: string;
   round: number;
-  stage: Stage;
+  stage: ApprovalStage;
   position: number;
   label: string;
   status: ApprovalStatus;
@@ -76,6 +84,15 @@ export type Quotation = {
   lines: QuotationLine[];
 };
 
+export type GoodsIssue = {
+  id: string;
+  code: string;
+  issuedAt: string;
+  issuedByName: string | null;
+  note: string | null;
+  lines: { description: string; unit: string; quantity: number }[];
+};
+
 export type RequisitionDetail = RequisitionRow & {
   justification: string | null;
   closedReason: string | null;
@@ -86,23 +103,24 @@ export type RequisitionDetail = RequisitionRow & {
   chosenReason: string | null;
   chosenAt: string | null;
   items: RequisitionItem[];
-  /** Every step of every round, newest round first. */
+  /** Every step of every round, newest round first, in the order they ran. */
   steps: ApprovalStep[];
   /** Received first, then withdrawn; each in number order. */
   quotations: Quotation[];
-  /** Quotations needed before one is chosen (urgent: 1). */
+  /** Quotations needed before the HOD selects one (urgent: 1, chosen by the PM). */
   minQuotes: number;
   /** The purchase order going ahead (not cancelled), if any. */
   purchaseOrder: { id: string; code: string; status: PoStatus } | null;
-  /** Goods received on its purchase order (not cancelled), for the requester's check. */
+  /** Goods received on its purchase order (not cancelled). */
   receipts: {
     id: string;
     code: string;
     status: "draft" | "signed";
     receivedOn: string;
-    requesterChecked: { ok: boolean; remarks: string | null } | null;
     lines: { description: string; unit: string; received: number; accepted: number; rejected: number; condition: string | null }[];
   }[];
+  /** Goods issued to the requester, oldest first. */
+  issues: GoodsIssue[];
 };
 
 const COLUMNS =
@@ -129,47 +147,56 @@ export async function loadRequisitions(supabase: Supabase, orgId: string, opts: 
   const [items, pending, names] = await Promise.all([
     ids.length ? supabase.from("requisition_items").select("requisition_id").in("requisition_id", ids) : Promise.resolve({ data: [], error: null }),
     ids.length
-      ? supabase.from("approvals").select("entity_id, label").eq("entity_table", "requisitions").eq("status", "pending").in("entity_id", ids)
+      ? supabase.from("approvals").select("id, entity_id, label, stage").eq("entity_table", "requisitions").eq("status", "pending").in("entity_id", ids)
       : Promise.resolve({ data: [], error: null }),
     loadPeopleNames(supabase, rows.map((r) => r.requester_id)),
   ]);
   const count = new Map<string, number>();
   for (const i of items.data ?? []) count.set(i.requisition_id, (count.get(i.requisition_id) ?? 0) + 1);
   const step = new Map((pending.data ?? []).map((p) => [p.entity_id, p.label]));
+  const stageOf = new Map((pending.data ?? []).map((p) => [p.id, p.stage as ApprovalStage]));
   const dept = new Map((depts.data ?? []).map((d) => [d.id, d.name]));
-  return rows.map((r) => ({
-    id: r.id,
-    code: r.code,
-    title: r.title,
-    status: r.status,
-    urgent: r.urgent,
-    departmentName: dept.get(r.department_id) ?? "—",
-    requesterId: r.requester_id,
-    requesterName: (r.requester_id && names.get(r.requester_id)) || "Someone who has left",
-    estimatedTotal: Number(r.estimated_total),
-    itemCount: count.get(r.id) ?? 0,
-    neededBy: r.needed_by,
-    createdAt: r.created_at,
-    submittedAt: r.submitted_at,
-    currentStep: step.get(r.id) ?? null,
-    myApprovalId: waiting.get(r.id) ?? null,
-  }));
+  return rows.map((r) => {
+    const myApprovalId = waiting.get(r.id) ?? null;
+    return {
+      id: r.id,
+      code: r.code,
+      title: r.title,
+      status: r.status,
+      urgent: r.urgent,
+      departmentName: dept.get(r.department_id) ?? "—",
+      requesterId: r.requester_id,
+      requesterName: (r.requester_id && names.get(r.requester_id)) || "Someone who has left",
+      estimatedTotal: Number(r.estimated_total),
+      itemCount: count.get(r.id) ?? 0,
+      neededBy: r.needed_by,
+      createdAt: r.created_at,
+      submittedAt: r.submitted_at,
+      currentStep: step.get(r.id) ?? null,
+      myApprovalId,
+      myStage: myApprovalId ? (stageOf.get(myApprovalId) ?? null) : null,
+    };
+  });
 }
 
-/** One requisition with its items and approval history, or null. */
+/** One requisition with its items, approval history, quotations, receipts and issues, or null. */
 export async function loadRequisition(supabase: Supabase, orgId: string, id: string): Promise<RequisitionDetail | null> {
   const { data: r, error } = await supabase.from("requisitions").select(COLUMNS).eq("organization_id", orgId).eq("id", id).maybeSingle();
   if (error) throw new Error(`Could not load the requisition: ${error.message}`);
   if (!r) return null;
-  const [items, steps, dept, waiting, quotes, settings, po] = await Promise.all([
-    supabase.from("requisition_items").select("id, line_no, description, specs, quantity, unit, est_unit_cost").eq("requisition_id", id).order("line_no"),
+  const [items, steps, dept, waiting, quotes, settings, po, issues] = await Promise.all([
+    supabase
+      .from("requisition_items")
+      .select("id, line_no, description, specs, quantity, unit, est_unit_cost, spare_id, issued_qty")
+      .eq("requisition_id", id)
+      .order("line_no"),
     supabase
       .from("approvals")
       .select("id, round, stage, position, label, status, route_note, decided_by, decided_at, remarks")
       .eq("entity_table", "requisitions")
       .eq("entity_id", id)
       .order("round", { ascending: false })
-      .order("stage")
+      .order("created_at")
       .order("position"),
     supabase.from("departments").select("name").eq("id", r.department_id).maybeSingle(),
     mine(supabase, orgId),
@@ -180,28 +207,50 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       .order("code"),
     supabase.from("procurement_settings").select("min_quotes").eq("organization_id", orgId).maybeSingle(),
     supabase.from("purchase_orders").select("id, code, status").eq("requisition_id", id).neq("status", "cancelled").maybeSingle(),
+    supabase
+      .from("requisition_issues")
+      .select("id, code, issued_at, issued_by, note, requisition_issue_items(requisition_item_id, quantity)")
+      .eq("requisition_id", id)
+      .order("issued_at"),
   ]);
-  if (items.error ?? steps.error ?? quotes.error) throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error)!.message}`);
+  if (items.error ?? steps.error ?? quotes.error ?? issues.error) {
+    throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error ?? issues.error)!.message}`);
+  }
   const vendorIds = [...new Set((quotes.data ?? []).map((q) => q.vendor_id))];
-  const [vendors, quoteFiles, receipts] = await Promise.all([
+  const [vendors, quoteFiles, receipts, poLines] = await Promise.all([
     vendorIds.length ? supabase.from("vendors").select("id, name").in("id", vendorIds) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     loadProcurementFiles(supabase, (quotes.data ?? []).map((q) => q.id)),
     po.data
       ? supabase
           .from("goods_receipts")
-          .select("id, code, status, received_on, requester_checked_at, requester_ok, requester_remarks, goods_receipt_items(po_item_id, received_qty, accepted_qty, rejected_qty, condition)")
+          .select("id, code, status, received_on, goods_receipt_items(po_item_id, received_qty, accepted_qty, rejected_qty, condition)")
           .eq("po_id", po.data.id)
           .neq("status", "cancelled")
           .order("created_at")
       : Promise.resolve({ data: [] }),
+    po.data
+      ? supabase.from("po_items").select("id, description, unit, requisition_item_id").eq("po_id", po.data.id)
+      : Promise.resolve({ data: [] as { id: string; description: string; unit: string; requisition_item_id: string | null }[] }),
   ]);
   const vendorName = new Map((vendors.data ?? []).map((v) => [v.id, v.name]));
-  const poLines = po.data && (receipts.data ?? []).length
-    ? await supabase.from("po_items").select("id, description, unit").eq("po_id", po.data.id)
-    : { data: [] as { id: string; description: string; unit: string }[] };
   const poLine = new Map((poLines.data ?? []).map((l) => [l.id, l]));
-  const names = await loadPeopleNames(supabase, [r.requester_id, ...(steps.data ?? []).map((s) => s.decided_by)]);
+  // Accepted per requisition item, on signed receipts only.
+  const accepted = new Map<string, number>();
+  for (const g of receipts.data ?? []) {
+    if (g.status !== "signed") continue;
+    for (const l of g.goods_receipt_items ?? []) {
+      const item = poLine.get(l.po_item_id)?.requisition_item_id;
+      if (item) accepted.set(item, (accepted.get(item) ?? 0) + Number(l.accepted_qty));
+    }
+  }
+  const itemById = new Map((items.data ?? []).map((i) => [i.id, i]));
+  const names = await loadPeopleNames(supabase, [
+    r.requester_id,
+    ...(steps.data ?? []).map((s) => s.decided_by),
+    ...(issues.data ?? []).map((i) => i.issued_by),
+  ]);
   const list = steps.data ?? [];
+  const myApprovalId = waiting.get(r.id) ?? null;
   return {
     id: r.id,
     code: r.code,
@@ -217,7 +266,8 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     createdAt: r.created_at,
     submittedAt: r.submitted_at,
     currentStep: list.find((s) => s.status === "pending")?.label ?? null,
-    myApprovalId: waiting.get(r.id) ?? null,
+    myApprovalId,
+    myStage: myApprovalId ? ((list.find((s) => s.id === myApprovalId)?.stage as ApprovalStage | undefined) ?? null) : null,
     justification: r.justification,
     closedReason: r.closed_reason,
     round: r.round,
@@ -233,7 +283,6 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       code: g.code,
       status: g.status as "draft" | "signed",
       receivedOn: g.received_on,
-      requesterChecked: g.requester_checked_at ? { ok: Boolean(g.requester_ok), remarks: g.requester_remarks } : null,
       lines: (g.goods_receipt_items ?? [])
         .filter((l) => Number(l.received_qty) > 0)
         .map((l) => ({
@@ -244,6 +293,18 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
           rejected: Number(l.rejected_qty),
           condition: l.condition,
         })),
+    })),
+    issues: (issues.data ?? []).map((i) => ({
+      id: i.id,
+      code: i.code,
+      issuedAt: i.issued_at,
+      issuedByName: i.issued_by ? (names.get(i.issued_by) ?? "Someone who has left") : null,
+      note: i.note,
+      lines: (i.requisition_issue_items ?? []).map((l) => ({
+        description: itemById.get(l.requisition_item_id)?.description ?? "—",
+        unit: itemById.get(l.requisition_item_id)?.unit ?? "",
+        quantity: Number(l.quantity),
+      })),
     })),
     quotations: (quotes.data ?? [])
       .map((q) => ({
@@ -280,11 +341,14 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       quantity: Number(i.quantity),
       unit: i.unit,
       estUnitCost: Number(i.est_unit_cost),
+      spareId: i.spare_id,
+      accepted: accepted.get(i.id) ?? 0,
+      issued: Number(i.issued_qty),
     })),
     steps: list.map((s) => ({
       id: s.id,
       round: s.round,
-      stage: s.stage as Stage,
+      stage: s.stage as ApprovalStage,
       position: s.position,
       label: s.label,
       status: s.status as ApprovalStatus,

@@ -6,20 +6,50 @@ import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
 
-// Purchase orders (06 §B 5.7), from the desk. The database checks the role
-// and each step's order and says why not.
+// Purchase orders (owner's workflow, 24-11-2026), from the desk. The
+// Procurement Manager generates and sends it to Accounts; Accounts approves
+// it (or sends it back); then it goes to the vendor. The database checks the
+// role and each step's order and says why not.
 
 export type PoResult = { error: string | null; success: string | null; id?: string };
 const fail = (error: string): PoResult => ({ error, success: null });
 
-/** Raise the purchase order (a draft) from an approved requisition. */
+/** Generate the purchase order (a draft) from an approved requisition (the PM). */
 export async function createPurchaseOrder(requisitionId: string): Promise<PoResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if (!isId(requisitionId)) return fail(TRY_AGAIN);
   const { data, error } = await supabase.rpc("create_purchase_order", { p_org: ctx.brand.id, p_requisition: requisitionId });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
-  return { error: null, success: "Purchase order drafted from the chosen quotation. Check it, then issue it.", id: data };
+  return { error: null, success: "Purchase order drafted from the selected quotation. Check it, then send it to Accounts.", id: data };
+}
+
+/** The PM sends the draft to Accounts to approve. */
+export async function submitPurchaseOrder(id: string): Promise<PoResult> {
+  const { ctx, supabase } = await requireProcurementDesk();
+  if (!isId(id)) return fail(TRY_AGAIN);
+  const { data, error } = await supabase.rpc("submit_purchase_order", { p_org: ctx.brand.id, p_po: id });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return {
+    error: null,
+    success: data === "approved" ? "No approval was needed: it can go to the vendor." : "Sent to Accounts to approve.",
+  };
+}
+
+export type PoDecision = "approve" | "send_back";
+
+/** Accounts approves the purchase order, or sends it back to the PM. */
+export async function decidePurchaseOrder(approvalId: string, decision: PoDecision, remarks: string): Promise<PoResult> {
+  const { ctx, supabase } = await requireProcurementDesk();
+  if (!isId(approvalId) || (decision !== "approve" && decision !== "send_back")) return fail(TRY_AGAIN);
+  const note = String(remarks ?? "").trim();
+  if (decision === "send_back" && !note) return fail("Say what the Procurement Manager should change.");
+  if (note.length > 1000) return fail("Keep the remarks under 1,000 characters.");
+  const { error } = await supabase.rpc("decide_approval", { p_org: ctx.brand.id, p_approval: approvalId, p_decision: decision, p_remarks: note || null });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return { error: null, success: decision === "approve" ? "Approved. It can now go to the vendor." : "Sent back to the Procurement Manager with your note." };
 }
 
 export async function updatePurchaseOrder(input: { id: string; deliverBy: string; address: string; terms: string; notes: string }): Promise<PoResult> {
@@ -49,7 +79,7 @@ export async function updatePurchaseOrder(input: { id: string; deliverBy: string
   return { error: null, success: "Purchase order saved." };
 }
 
-/** Record that it was issued (sent to the vendor). */
+/** Record that it was sent to the vendor (after Accounts approved it). */
 export async function issuePurchaseOrder(id: string, sentTo: string): Promise<PoResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if (!isId(id)) return fail(TRY_AGAIN);
@@ -59,7 +89,7 @@ export async function issuePurchaseOrder(id: string, sentTo: string): Promise<Po
   const { error } = await supabase.rpc("issue_purchase_order", { p_org: ctx.brand.id, p_po: id, p_sent_to: to });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
-  return { error: null, success: "Issued. The requester and the PO copy recipients have been told." };
+  return { error: null, success: "Sent to the vendor. The requester and the PO copy recipients have been told." };
 }
 
 export async function recordAcknowledgement(id: string, on: string, ref: string): Promise<PoResult> {
@@ -84,5 +114,5 @@ export async function cancelPurchaseOrder(id: string, reason: string): Promise<P
   const { error } = await supabase.rpc("cancel_purchase_order", { p_org: ctx.brand.id, p_po: id, p_reason: why });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
-  return { error: null, success: "Cancelled. The requisition is approved again: change the quotation or raise a new purchase order." };
+  return { error: null, success: "Cancelled. The requisition is approved again: generate a new purchase order when ready." };
 }

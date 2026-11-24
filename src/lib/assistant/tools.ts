@@ -6,11 +6,10 @@ import { CONTRACT_STATE_LABEL, KIND_LABEL, contractState } from "@/lib/contracts
 import { daysBetween, formatDate } from "@/lib/dates";
 import { INSPECTION_STATUS_LABEL, RESULT_LABEL } from "@/lib/inspections";
 import { ASSET_STATUS_LABEL } from "@/lib/assets";
-import { loadInvoices } from "@/lib/invoices-server";
 import type { AppModule } from "@/lib/modules";
 import { notificationHref } from "@/lib/notifications";
 import { loadPeopleNames } from "@/lib/people-names";
-import { INVOICE_STATUS_LABEL, MATERIAL_STATUS_LABEL, PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, isOpenMaterialRequest, isOpenPo } from "@/lib/procurement";
+import { MATERIAL_STATUS_LABEL, PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, isOpenMaterialRequest, isOpenPo } from "@/lib/procurement";
 import { loadPurchaseOrders } from "@/lib/purchase-orders-server";
 import { loadRequisitions } from "@/lib/requisitions-server";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -436,9 +435,9 @@ export function assistantTools(ctx: ToolContext) {
 
   const procurementStatus = betaZodTool({
     name: "procurement_status",
-    description: "Procurement records: requisitions (purchase requests), purchase orders, vendor invoices, or store requests; open ones by default, optionally matching a search.",
+    description: "Procurement records: requisitions (purchase requests), purchase orders, or store requests; open ones by default, optionally matching a search.",
     inputSchema: z.object({
-      kind: z.enum(["requisitions", "purchase_orders", "invoices", "store_requests"]),
+      kind: z.enum(["requisitions", "purchase_orders", "store_requests"]),
       open_only: z.boolean().optional(),
       query: z.string().max(80).optional(),
       limit: z.number().int().min(1).max(50).optional(),
@@ -452,7 +451,7 @@ export function assistantTools(ctx: ToolContext) {
       const pick = <T,>(rows: T[], text: (r: T) => string) => rows.filter((r) => !needle || text(r).toLowerCase().includes(needle));
       if (kind === "requisitions") {
         const rows = pick(await loadRequisitions(supabase, orgId), (r) => `${r.code} ${r.title} ${r.departmentName} ${r.requesterName}`).filter(
-          (r) => !openOnly || !["ordered", "rejected", "cancelled"].includes(r.status),
+          (r) => !openOnly || !["completed", "rejected", "cancelled"].includes(r.status),
         );
         return out({
           total: rows.length,
@@ -464,13 +463,6 @@ export function assistantTools(ctx: ToolContext) {
         return out({
           total: rows.length,
           items: rows.slice(0, n).map((p) => ({ code: p.code, vendor: p.vendorName, for: p.title, status: PO_STATUS_LABEL[p.status], total: p.total, deliverBy: day(p.deliverBy), link: notificationHref("purchase_orders", p.id) })),
-        });
-      }
-      if (kind === "invoices") {
-        const rows = pick(await loadInvoices(supabase, orgId), (i) => `${i.code} ${i.vendorName} ${i.vendorInvoiceNo} ${i.poCode}`).filter((i) => !openOnly || (i.status !== "paid" && i.status !== "cancelled"));
-        return out({
-          total: rows.length,
-          items: rows.slice(0, n).map((i) => ({ code: i.code, vendor: i.vendorName, theirNo: i.vendorInvoiceNo, po: i.poCode, status: INVOICE_STATUS_LABEL[i.status], total: i.total, due: Math.max(0, i.total - i.paid), dated: day(i.invoiceDate), link: notificationHref("invoices", i.id) })),
         });
       }
       if (!ON(ctx, "spares")) return notOn("Store requests (Spares & inventory)");

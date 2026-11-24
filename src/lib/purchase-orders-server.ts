@@ -1,13 +1,11 @@
 import "server-only";
 
 import { loadPeopleNames } from "@/lib/people-names";
-import type { PoStatus } from "@/lib/procurement";
+import type { ApprovalStatus, PoStatus, RequisitionStatus } from "@/lib/procurement";
 import type { ProcurementFileKind } from "@/lib/procurement-files";
 import type { createClient } from "@/lib/supabase/server";
 
 export type ProcurementFile = { id: string; kind: ProcurementFileKind; path: string; name: string; size: number; createdAt: string };
-
-export type ReceiptCheck = { at: string; by: string | null; ok: boolean; remarks: string | null };
 
 export type Receipt = {
   id: string;
@@ -16,12 +14,23 @@ export type Receipt = {
   receivedOn: string;
   deliveryNoteNo: string | null;
   notes: string | null;
-  requesterCheck: ReceiptCheck | null;
-  securityCheck: ReceiptCheck | null;
   signedOff: { at: string; by: string | null } | null;
   cancelledReason: string | null;
   files: ProcurementFile[];
-  lines: { poItemId: string; received: number; accepted: number; rejected: number; condition: string | null; isEquipment: boolean; warrantyUntil: string | null; assetCount: number }[];
+  lines: {
+    poItemId: string;
+    received: number;
+    accepted: number;
+    rejected: number;
+    condition: string | null;
+    isEquipment: boolean;
+    warrantyUntil: string | null;
+    assetCount: number;
+    /** The store item it goes into (or went into). */
+    spareId: string | null;
+    /** A new store item to be made at sign-off. */
+    newItem: { name: string; subCategoryId: string } | null;
+  }[];
 };
 
 /** Files on these records (not removed), oldest first, per record id. RLS
@@ -60,6 +69,8 @@ export type PoRow = {
   deliverBy: string | null;
   issuedAt: string | null;
   createdAt: string;
+  /** Accounts' approval waiting for me. */
+  myApprovalId: string | null;
 };
 
 export type PoLine = {
@@ -73,12 +84,31 @@ export type PoLine = {
   taxPercent: number;
   lineTotal: number;
   receivedQuantity: number;
+  /** The requisition line, and its store item once known. */
+  requisitionItemId: string | null;
+  spareId: string | null;
 };
+
+export type PoApproval = {
+  id: string;
+  round: number;
+  label: string;
+  status: ApprovalStatus;
+  routeNote: string | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  remarks: string | null;
+};
+
+/** A requisition line as the Executive issues it: accepted on signed
+ *  receipts, and how much of that has gone to the requester. */
+export type IssueLine = { requisitionItemId: string; description: string; unit: string; spareId: string | null; accepted: number; issued: number };
 
 export type PoDetail = PoRow & {
   vendor: { name: string; contactPerson: string | null; phone: string | null; email: string | null; address: string | null };
   departmentName: string;
   requesterName: string;
+  requisitionStatus: RequisitionStatus | null;
   quotationCode: string;
   deliveryAddress: string | null;
   terms: string | null;
@@ -93,13 +123,26 @@ export type PoDetail = PoRow & {
   lines: PoLine[];
   files: ProcurementFile[];
   receipts: Receipt[];
+  /** Accounts' approval (the "po" stage), newest round first. */
+  approvals: PoApproval[];
+  issueLines: IssueLine[];
+  issues: { id: string; code: string; issuedAt: string; issuedByName: string | null; lines: { description: string; unit: string; quantity: number }[] }[];
 };
 
 const COLUMNS =
   "id, code, status, vendor_id, requisition_id, quotation_id, total, subtotal, tax, deliver_by, delivery_address, terms, notes, issued_at, issued_by, sent_to, acknowledged_on, acknowledgement_ref, cancelled_reason, created_at";
 
+async function myPoApprovals(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
+  const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
+  if (error) throw new Error(`Could not load your approvals: ${error.message}`);
+  return new Map((data ?? []).filter((a) => a.entity_table === "purchase_orders").map((a) => [a.entity_id, a.approval_id]));
+}
+
 export async function loadPurchaseOrders(supabase: Supabase, orgId: string): Promise<PoRow[]> {
-  const { data, error } = await supabase.from("purchase_orders").select(COLUMNS).eq("organization_id", orgId).order("created_at", { ascending: false }).limit(2000);
+  const [{ data, error }, waiting] = await Promise.all([
+    supabase.from("purchase_orders").select(COLUMNS).eq("organization_id", orgId).order("created_at", { ascending: false }).limit(2000),
+    myPoApprovals(supabase, orgId),
+  ]);
   if (error) throw new Error(`Could not load purchase orders: ${error.message}`);
   const rows = data ?? [];
   const [vendors, reqs] = await Promise.all([
@@ -120,6 +163,7 @@ export async function loadPurchaseOrders(supabase: Supabase, orgId: string): Pro
     deliverBy: p.deliver_by,
     issuedAt: p.issued_at,
     createdAt: p.created_at,
+    myApprovalId: waiting.get(p.id) ?? null,
   }));
 }
 
@@ -127,35 +171,65 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
   const { data: p, error } = await supabase.from("purchase_orders").select(COLUMNS).eq("organization_id", orgId).eq("id", id).maybeSingle();
   if (error) throw new Error(`Could not load the purchase order: ${error.message}`);
   if (!p) return null;
-  const [lines, vendor, req, quote, receipts] = await Promise.all([
+  const [lines, vendor, req, quote, receipts, approvals, waiting, reqItems, issues] = await Promise.all([
     supabase
       .from("po_items")
-      .select("id, line_no, description, specs, quantity, unit, unit_price, tax_percent, line_total, received_quantity")
+      .select("id, line_no, description, specs, quantity, unit, unit_price, tax_percent, line_total, received_quantity, requisition_item_id")
       .eq("po_id", id)
       .order("line_no"),
     supabase.from("vendors").select("name, contact_person, phone, email, address").eq("id", p.vendor_id).maybeSingle(),
-    supabase.from("requisitions").select("code, title, department_id, requester_id").eq("id", p.requisition_id).maybeSingle(),
+    supabase.from("requisitions").select("code, title, status, department_id, requester_id").eq("id", p.requisition_id).maybeSingle(),
     supabase.from("quotations").select("code").eq("id", p.quotation_id).maybeSingle(),
     supabase
       .from("goods_receipts")
       .select(
-        "id, code, status, received_on, delivery_note_no, notes, requester_checked_at, requester_checked_by, requester_ok, requester_remarks, security_checked_at, security_checked_by, security_ok, security_remarks, signed_off_at, signed_off_by, cancelled_reason, created_at, goods_receipt_items(po_item_id, received_qty, accepted_qty, rejected_qty, condition, is_equipment, warranty_until, asset_ids)",
+        "id, code, status, received_on, delivery_note_no, notes, signed_off_at, signed_off_by, cancelled_reason, created_at, goods_receipt_items(po_item_id, received_qty, accepted_qty, rejected_qty, condition, is_equipment, warranty_until, asset_ids, spare_id, new_item_name, new_item_sub_category_id)",
       )
       .eq("po_id", id)
       .order("created_at"),
+    supabase
+      .from("approvals")
+      .select("id, round, label, status, route_note, decided_by, decided_at, remarks")
+      .eq("entity_table", "purchase_orders")
+      .eq("entity_id", id)
+      .order("round", { ascending: false })
+      .order("position"),
+    myPoApprovals(supabase, orgId),
+    supabase.from("requisition_items").select("id, line_no, description, unit, spare_id, issued_qty").eq("requisition_id", p.requisition_id).order("line_no"),
+    supabase
+      .from("requisition_issues")
+      .select("id, code, issued_at, issued_by, requisition_issue_items(requisition_item_id, quantity)")
+      .eq("requisition_id", p.requisition_id)
+      .order("issued_at"),
   ]);
-  if (lines.error ?? receipts.error) throw new Error(`Could not load the purchase order: ${(lines.error ?? receipts.error)!.message}`);
+  const failed = lines.error ?? receipts.error ?? approvals.error ?? reqItems.error ?? issues.error;
+  if (failed) throw new Error(`Could not load the purchase order: ${failed.message}`);
   const receiptRows = receipts.data ?? [];
   const [dept, names, files] = await Promise.all([
     req.data ? supabase.from("departments").select("name").eq("id", req.data.department_id).maybeSingle() : Promise.resolve({ data: null }),
     loadPeopleNames(supabase, [
       req.data?.requester_id ?? null,
       p.issued_by,
-      ...receiptRows.flatMap((g) => [g.requester_checked_by, g.security_checked_by, g.signed_off_by]),
+      ...receiptRows.map((g) => g.signed_off_by),
+      ...(approvals.data ?? []).map((a) => a.decided_by),
+      ...(issues.data ?? []).map((i) => i.issued_by),
     ]),
     loadProcurementFiles(supabase, [id, ...receiptRows.map((g) => g.id)]),
   ]);
   const person = (u: string | null) => (u ? (names.get(u) ?? "Someone who has left") : null);
+
+  // Accepted per requisition line, on signed receipts.
+  const reqItemOf = new Map((lines.data ?? []).map((l) => [l.id, l.requisition_item_id]));
+  const accepted = new Map<string, number>();
+  for (const g of receiptRows) {
+    if (g.status !== "signed") continue;
+    for (const l of g.goods_receipt_items ?? []) {
+      const item = reqItemOf.get(l.po_item_id);
+      if (item) accepted.set(item, (accepted.get(item) ?? 0) + Number(l.accepted_qty));
+    }
+  }
+  const itemById = new Map((reqItems.data ?? []).map((i) => [i.id, i]));
+
   return {
     id: p.id,
     code: p.code,
@@ -168,6 +242,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
     deliverBy: p.deliver_by,
     issuedAt: p.issued_at,
     createdAt: p.created_at,
+    myApprovalId: waiting.get(p.id) ?? null,
     vendor: {
       name: vendor.data?.name ?? "A vendor",
       contactPerson: vendor.data?.contact_person ?? null,
@@ -177,18 +252,29 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
     },
     departmentName: dept.data?.name ?? "—",
     requesterName: (req.data?.requester_id && names.get(req.data.requester_id)) || "Someone who has left",
+    requisitionStatus: req.data?.status ?? null,
     quotationCode: quote.data?.code ?? "",
     deliveryAddress: p.delivery_address,
     terms: p.terms,
     notes: p.notes,
     subtotal: Number(p.subtotal),
     tax: Number(p.tax),
-    issuedByName: p.issued_by ? (names.get(p.issued_by) ?? "Someone who has left") : null,
+    issuedByName: person(p.issued_by),
     sentTo: p.sent_to,
     acknowledgedOn: p.acknowledged_on,
     acknowledgementRef: p.acknowledgement_ref,
     cancelledReason: p.cancelled_reason,
     files: files.get(id) ?? [],
+    approvals: (approvals.data ?? []).map((a) => ({
+      id: a.id,
+      round: a.round,
+      label: a.label,
+      status: a.status as ApprovalStatus,
+      routeNote: a.route_note,
+      decidedByName: person(a.decided_by),
+      decidedAt: a.decided_at,
+      remarks: a.remarks,
+    })),
     receipts: receiptRows.map((g) => ({
       id: g.id,
       code: g.code,
@@ -196,8 +282,6 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       receivedOn: g.received_on,
       deliveryNoteNo: g.delivery_note_no,
       notes: g.notes,
-      requesterCheck: g.requester_checked_at ? { at: g.requester_checked_at, by: person(g.requester_checked_by), ok: Boolean(g.requester_ok), remarks: g.requester_remarks } : null,
-      securityCheck: g.security_checked_at ? { at: g.security_checked_at, by: person(g.security_checked_by), ok: Boolean(g.security_ok), remarks: g.security_remarks } : null,
       signedOff: g.signed_off_at ? { at: g.signed_off_at, by: person(g.signed_off_by) } : null,
       cancelledReason: g.cancelled_reason,
       files: files.get(g.id) ?? [],
@@ -210,6 +294,8 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
         isEquipment: l.is_equipment,
         warrantyUntil: l.warranty_until,
         assetCount: l.asset_ids.length,
+        spareId: l.spare_id,
+        newItem: l.new_item_sub_category_id ? { name: l.new_item_name ?? "", subCategoryId: l.new_item_sub_category_id } : null,
       })),
     })),
     lines: (lines.data ?? []).map((l) => ({
@@ -223,6 +309,27 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       taxPercent: Number(l.tax_percent),
       lineTotal: Number(l.line_total),
       receivedQuantity: Number(l.received_quantity),
+      requisitionItemId: l.requisition_item_id,
+      spareId: l.requisition_item_id ? (itemById.get(l.requisition_item_id)?.spare_id ?? null) : null,
+    })),
+    issueLines: (reqItems.data ?? []).map((i) => ({
+      requisitionItemId: i.id,
+      description: i.description,
+      unit: i.unit,
+      spareId: i.spare_id,
+      accepted: accepted.get(i.id) ?? 0,
+      issued: Number(i.issued_qty),
+    })),
+    issues: (issues.data ?? []).map((i) => ({
+      id: i.id,
+      code: i.code,
+      issuedAt: i.issued_at,
+      issuedByName: person(i.issued_by),
+      lines: (i.requisition_issue_items ?? []).map((l) => ({
+        description: itemById.get(l.requisition_item_id)?.description ?? "—",
+        unit: itemById.get(l.requisition_item_id)?.unit ?? "",
+        quantity: Number(l.quantity),
+      })),
     })),
   };
 }

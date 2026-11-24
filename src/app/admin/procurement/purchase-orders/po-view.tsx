@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CircleCheck, CircleX, Download, FileText, Mail, PackageCheck, Pencil, Receipt, Send, Truck, X, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Check, CircleCheck, CircleSlash, CircleX, Download, FileText, Hourglass, Mail, PackageCheck, Pencil, Send, Truck, Undo2, X, type LucideIcon } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -15,17 +15,19 @@ import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { cancelPurchaseOrder, issuePurchaseOrder, recordAcknowledgement, updatePurchaseOrder } from "@/lib/po-actions";
-import type { InvoiceRow } from "@/lib/invoices-server";
-import { INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE, PO_STATUS_LABEL, PO_STATUS_TONE, type PoStatus } from "@/lib/procurement";
+import { cancelPurchaseOrder, decidePurchaseOrder, issuePurchaseOrder, recordAcknowledgement, submitPurchaseOrder, updatePurchaseOrder } from "@/lib/po-actions";
+import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, PO_STATUS_TONE, type ApprovalStatus, type PoStatus } from "@/lib/procurement";
 import type { PoDetail, PoRow } from "@/lib/purchase-orders-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
-import { ReceiptsSection, type ReceiptAccess } from "./receipts-section";
+import { IssueSection } from "./issue-section";
+import { ReceiptsSection, type ReceiptAccess, type StoreChoices } from "./receipts-section";
 
 const PO_ICON: Record<PoStatus, LucideIcon> = {
   draft: FileText,
+  pending_approval: Hourglass,
+  approved: BadgeCheck,
   issued: Send,
   acknowledged: Mail,
   part_received: Truck,
@@ -42,8 +44,20 @@ export function PoChip({ status }: { status: PoStatus }) {
   );
 }
 
+const STEP_ICON: Record<ApprovalStatus, LucideIcon> = {
+  waiting: Hourglass,
+  pending: Hourglass,
+  approved: CircleCheck,
+  sent_back: Undo2,
+  rejected: CircleX,
+  cancelled: CircleSlash,
+};
+
 type Notice = { error: string | null; success: string | null };
-type Dialogs = "change" | "issue" | "ack" | "cancel" | null;
+type Dialogs = "change" | "issue" | "ack" | "cancel" | "approve" | "send_back" | null;
+
+// Before it goes to the vendor, nothing can be received.
+const NOT_SENT: readonly PoStatus[] = ["draft", "pending_approval", "approved", "cancelled"];
 
 export function PoView({
   rows,
@@ -52,12 +66,13 @@ export function PoView({
   view,
   counts,
   open,
-  invoices,
   currency,
   timeZone,
   canAct,
+  isPm,
   today,
   receiptAccess,
+  store,
 }: {
   rows: PoRow[];
   total: number;
@@ -65,15 +80,16 @@ export function PoView({
   view: "open" | "all";
   counts: { open: number; all: number };
   open: PoDetail | null;
-  /** The open purchase order's invoices. */
-  invoices: InvoiceRow[];
   currency: string;
   timeZone: string;
-  /** The Procurement Executive or Manager. */
+  /** The Procurement Executive or Manager: sends it to the vendor, records the acknowledgement. */
   canAct: boolean;
+  /** The Procurement Manager: generates, changes, sends to Accounts, cancels. */
+  isPm: boolean;
   /** Today, DD-MM-YYYY (the default acknowledgement and arrival date). */
   today: string;
   receiptAccess: ReceiptAccess;
+  store: StoreChoices;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
@@ -154,7 +170,7 @@ export function PoView({
         searchPlaceholder="Search number, vendor or requisition"
         openRowId={open?.id ?? null}
         onOpenRow={(r) => go({ open: open?.id === r.id ? null : r.id })}
-        empty={<TableMessage icon={FileText}>No purchase orders yet. Raise one from an approved requisition.</TableMessage>}
+        empty={<TableMessage icon={FileText}>No purchase orders yet. The Procurement Manager generates one once a requisition has every approval.</TableMessage>}
         renderCard={(r) => (
           <span className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1">
             <span className="id text-text-3">{r.code}</span>
@@ -178,15 +194,30 @@ export function PoView({
               chips={<PoChip status={open.status} />}
               actions={
                 <>
-                  {canAct && open.status === "draft" && (
+                  {isPm && open.status === "draft" && (
                     <>
-                      <Button onClick={() => setDialog("issue")}>
-                        <Send aria-hidden /> Issue
+                      <Button disabled={busy} onClick={() => start(async () => setNotice(await submitPurchaseOrder(open.id)))}>
+                        <Send aria-hidden /> Send to Accounts
                       </Button>
                       <Button variant="secondary" onClick={() => setDialog("change")}>
                         <Pencil aria-hidden /> Change
                       </Button>
                     </>
+                  )}
+                  {open.myApprovalId && open.status === "pending_approval" && (
+                    <>
+                      <Button onClick={() => setDialog("approve")}>
+                        <Check aria-hidden /> Approve
+                      </Button>
+                      <Button variant="secondary" onClick={() => setDialog("send_back")}>
+                        <Undo2 aria-hidden /> Send back
+                      </Button>
+                    </>
+                  )}
+                  {canAct && open.status === "approved" && (
+                    <Button onClick={() => setDialog("issue")}>
+                      <Send aria-hidden /> Send to the vendor
+                    </Button>
                   )}
                   {canAct && open.status === "issued" && (
                     <Button onClick={() => setDialog("ack")}>
@@ -198,7 +229,7 @@ export function PoView({
                       <Download aria-hidden /> PDF
                     </a>
                   </Button>
-                  {canAct && ["draft", "issued", "acknowledged"].includes(open.status) && (
+                  {isPm && ["draft", "pending_approval", "approved", "issued", "acknowledged"].includes(open.status) && (
                     <Button variant="ghost" onClick={() => setDialog("cancel")}>
                       <X aria-hidden /> Cancel
                     </Button>
@@ -223,7 +254,7 @@ export function PoView({
                     { label: "Vendor", value: [open.vendor.contactPerson, open.vendor.phone, open.vendor.email].filter(Boolean).join(" · ") || "—" },
                     { label: "Deliver to", value: open.deliveryAddress ?? "—" },
                     { label: "Deliver by", value: open.deliverBy ? formatDate(open.deliverBy) : "—" },
-                    ...(open.issuedAt ? [{ label: "Issued", value: `${when(open.issuedAt)} by ${open.issuedByName ?? "—"} · sent to ${open.sentTo ?? "—"}` }] : []),
+                    ...(open.issuedAt ? [{ label: "Sent to the vendor", value: `${when(open.issuedAt)} by ${open.issuedByName ?? "—"} · to ${open.sentTo ?? "—"}` }] : []),
                     ...(open.acknowledgedOn
                       ? [{ label: "Acknowledged", value: `${formatDate(open.acknowledgedOn)}${open.acknowledgementRef ? ` · ref ${open.acknowledgementRef}` : ""}` }]
                       : []),
@@ -272,43 +303,46 @@ export function PoView({
                   </tbody>
                 </table>
               </DrawerSection>
-              {open.status !== "draft" && open.status !== "cancelled" && (
+              <DrawerSection title="Accounts approval">
+                {open.approvals.length === 0 ? (
+                  <p className="text-small text-text-3">
+                    {open.status === "draft" ? "Not sent to Accounts yet." : "No approval was needed."}
+                  </p>
+                ) : (
+                  <ol className="flex flex-col gap-2.5">
+                    {open.approvals.map((a) => (
+                      <li key={a.id} className="flex flex-col gap-0.5 border-l-2 border-border pl-3">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="text-[13.5px] font-medium">{a.label}</span>
+                          <StatusChip tone={a.status === "approved" ? "success" : a.status === "sent_back" ? "warning" : a.status === "pending" ? "info" : "neutral"} icon={STEP_ICON[a.status]}>
+                            {APPROVAL_STATUS_LABEL[a.status]}
+                          </StatusChip>
+                          {open.approvals.some((x) => x.round !== a.round) && <span className="text-xs text-text-3">round {a.round}</span>}
+                        </span>
+                        {a.routeNote && a.status === "pending" && <span className="text-small text-text-3">{a.routeNote}</span>}
+                        {a.decidedAt && (
+                          <span className="text-small text-text-2">
+                            {a.decidedByName}, {when(a.decidedAt)}
+                            {a.remarks ? `: “${a.remarks}”` : ""}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </DrawerSection>
+              {!NOT_SENT.includes(open.status) && (
                 <DrawerSection title="Goods received">
-                  <ReceiptsSection key={open.id} po={open} access={receiptAccess} today={today} timeZone={timeZone} onNotice={setNotice} />
+                  <ReceiptsSection key={open.id} po={open} access={receiptAccess} store={store} today={today} timeZone={timeZone} onNotice={setNotice} />
                 </DrawerSection>
               )}
-              {open.status !== "draft" && open.status !== "cancelled" && (
-                <DrawerSection title="Invoices">
-                  {invoices.length === 0 ? (
-                    <p className="text-small text-text-2">No invoice recorded yet.</p>
-                  ) : (
-                    <ul className="flex flex-col divide-y divide-border text-[13.5px]">
-                      {invoices.map((i) => (
-                        <li key={i.id} className="flex items-center justify-between gap-3 py-1.5">
-                          <Link href={`/admin/procurement/invoices?open=${i.id}&view=all`} className="min-w-0">
-                            <span className="id">{i.code}</span> · their no. {i.vendorInvoiceNo}
-                          </Link>
-                          <span className="flex flex-none items-center gap-2">
-                            <span className="tabular-nums">{formatAmount(i.total)}</span>
-                            <StatusChip tone={INVOICE_STATUS_TONE[i.status]} icon={Receipt}>
-                              {INVOICE_STATUS_LABEL[i.status]}
-                            </StatusChip>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {canAct && open.status !== "closed" && (
-                    <Button variant="secondary" className="self-start" asChild>
-                      <Link href={`/admin/procurement/invoices?new=${open.id}`}>
-                        <Receipt aria-hidden /> Record an invoice
-                      </Link>
-                    </Button>
-                  )}
+              {open.issueLines.some((l) => l.accepted > 0) && (
+                <DrawerSection title="Issued to the requester">
+                  <IssueSection key={`${open.id}-${open.issues.length}`} po={open} canIssue={receiptAccess.canRecord} timeZone={timeZone} onNotice={setNotice} />
                 </DrawerSection>
               )}
               <DrawerSection title="Files">
-                <ProcurementFilesPanel table="purchase_orders" recordId={open.id} files={open.files} kinds={["acknowledgement", "invoice", "other"]} canAdd={canAct} />
+                <ProcurementFilesPanel table="purchase_orders" recordId={open.id} files={open.files} kinds={["acknowledgement", "other"]} canAdd={canAct} />
               </DrawerSection>
               <DrawerSection title="Terms and conditions">
                 <p className="text-small whitespace-pre-line text-text-2">{open.terms ?? "None set. Add the standard terms on \"Who approves what\" → Rules, or here while it is a draft."}</p>
@@ -324,10 +358,10 @@ export function PoView({
       )}
       {open && dialog === "issue" && (
         <SimpleDialog
-          title={`Issue ${open.code}`}
-          description="The app can't email yet: download the PDF and email it to the vendor (copies to the Principal and Head of Accounts), then record it here. The requester and the PO copy recipients are told."
+          title={`Send ${open.code} to the vendor`}
+          description="Accounts has approved it. The app can't email yet: download the PDF and email it to the vendor (copies to the Principal and Head of Accounts), then record it here. The requester and the PO copy recipients are told."
           fields={[{ key: "to", label: "Sent to", initial: open.vendor.email ?? "", required: true, placeholder: "The vendor's email" }]}
-          button="Mark as issued"
+          button="Mark as sent"
           pending={busy}
           onClose={() => setDialog(null)}
           onConfirm={(v) => start(async () => finish(await issuePurchaseOrder(open.id, v.to)))}
@@ -357,13 +391,32 @@ export function PoView({
       {open && dialog === "cancel" && (
         <SimpleDialog
           title={`Cancel ${open.code}?`}
-          description="Only before anything is received. The requisition goes back to approved, so another quotation can be chosen or a new purchase order raised."
+          description="Only before anything is received. The requisition goes back to approved, so a new purchase order can be generated."
           fields={[{ key: "why", label: "Why?", initial: "", required: true, multiline: true }]}
           button="Cancel the purchase order"
           destructive
           pending={busy}
           onClose={() => setDialog(null)}
           onConfirm={(v) => start(async () => finish(await cancelPurchaseOrder(open.id, v.why)))}
+        />
+      )}
+      {open && open.myApprovalId && (dialog === "approve" || dialog === "send_back") && (
+        <SimpleDialog
+          title={dialog === "approve" ? `Approve ${open.code}` : `Send ${open.code} back`}
+          description={
+            dialog === "approve"
+              ? "It can then go to the vendor."
+              : "It goes back to the Procurement Manager as a draft, to change and send to you again."
+          }
+          fields={[
+            dialog === "approve"
+              ? { key: "remarks", label: "Remarks (optional)", initial: "", multiline: true }
+              : { key: "remarks", label: "What should change?", initial: "", required: true, multiline: true },
+          ]}
+          button={dialog === "approve" ? "Approve" : "Send back"}
+          pending={busy}
+          onClose={() => setDialog(null)}
+          onConfirm={(v) => start(async () => finish(await decidePurchaseOrder(open.myApprovalId!, dialog, v.remarks)))}
         />
       )}
     </>
@@ -390,7 +443,7 @@ function ChangeDialog({
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle className="text-card-title">Change {po.code}</DialogTitle>
-          <DialogDescription>Items and prices come from the chosen quotation and don&apos;t change here.</DialogDescription>
+          <DialogDescription>Items and prices come from the selected quotation and don&apos;t change here.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
           <TextField label="Deliver by" name="po-by" optional placeholder="DD-MM-YYYY" value={deliverBy} onChange={(e) => setDeliverBy(e.target.value)} className="sm:max-w-48" />
@@ -424,7 +477,7 @@ function Area({ id, label, value, onChange, max, rows }: { id: string; label: st
 
 type Field = { key: string; label: string; initial: string; required?: boolean; placeholder?: string; multiline?: boolean };
 
-/** A short confirm-with-a-few-fields dialog (also used by invoices). */
+/** A short confirm-with-a-few-fields dialog. */
 export function SimpleDialog({
   title,
   description,
