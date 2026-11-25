@@ -55,7 +55,7 @@ describe("desk access", () => {
 describe("who approves what", () => {
   it("says who a step is for", () => {
     expect(approverText({ approverKind: "department_head", roles: [] })).toBe("Head of the requester's department");
-    expect(approverText({ approverKind: "role", roles: ["dean", "director"] })).toBe("Dean or Director / Principal");
+    expect(approverText({ approverKind: "role", roles: ["dean", "director"] })).toBe("Dean or Director");
   });
 
   it("writes bands plainly: above X, up to and including Y", () => {

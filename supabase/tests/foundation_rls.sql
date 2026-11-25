@@ -107,7 +107,7 @@ begin
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n';
   if ok then passed := passed + 1; else failed := failed + 1; end if;
 
-  update public.memberships set roles = '{technician,store_incharge}'
+  update public.memberships set roles = '{technician,accounts}'
     where user_id = u_tech_a and organization_id = org_a;
   get diagnostics n = row_count;
   ok := n = 1; label := 'Admin A can change Tech A''s roles';

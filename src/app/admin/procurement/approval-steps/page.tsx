@@ -7,7 +7,7 @@ import { loadPeopleNames } from "@/lib/people-names";
 import { roleSummary } from "@/lib/roles";
 import { StepsView, type StepRow } from "./steps-view";
 
-const COPY_ROLES = ["director", "accounts", "dean", "procurement_manager", "procurement_executive", "quality_manager", "admin"] as const;
+const COPY_ROLES = ["director", "accounts", "dean", "procurement_manager", "procurement_executive", "admin"] as const;
 
 export const metadata: Metadata = { title: "Who approves what" };
 
@@ -23,7 +23,7 @@ export default async function ApprovalStepsPage() {
     supabase.from("memberships").select("user_id, roles").eq("organization_id", ctx.brand.id).eq("support_access", false),
   ]);
   if (steps.error) throw new Error(`Could not load the steps: ${steps.error.message}`);
-  // Who can get a copy of each purchase order (the Principal, the Head of
+  // Who can get a copy of each purchase order (the Director, the Head of
   // Accounts…): staff with a role that takes part in procurement.
   const people = (members.data ?? []).filter((m) => m.roles.some((r) => (COPY_ROLES as readonly string[]).includes(r)));
   const names = await loadPeopleNames(supabase, people.map((m) => m.user_id));

@@ -199,7 +199,7 @@ export async function requireStoreDesk() {
   if (!member.ctx.modules.includes("spares")) notFound();
   const access = deskAccess(member.ctx.roles, member.ctx.modules);
   if (!access.procurement && !access.admin) notFound();
-  const isStore = (["store_incharge", "procurement_executive", "procurement_manager"] as const).some((r) => member.ctx.roles.includes(r));
+  const isStore = (["procurement_executive", "procurement_manager"] as const).some((r) => member.ctx.roles.includes(r));
   return { ...member, access, isStore };
 }
 

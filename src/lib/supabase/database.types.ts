@@ -3980,10 +3980,7 @@ export type Database = {
         | "hod"
         | "accounts"
         | "director"
-        | "security_supervisor"
-        | "store_incharge"
         | "dean"
-        | "quality_manager"
       asset_status: "operational" | "under_maintenance" | "in_storage" | "retired"
       checklist_kind: "pm" | "inspection"
       contract_kind: "amc" | "camc" | "warranty" | "extended_warranty"
@@ -4187,10 +4184,7 @@ export const Constants = {
         "hod",
         "accounts",
         "director",
-        "security_supervisor",
-        "store_incharge",
         "dean",
-        "quality_manager",
       ],
       asset_status: ["operational", "under_maintenance", "in_storage", "retired"],
       checklist_kind: ["pm", "inspection"],

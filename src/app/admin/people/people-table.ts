@@ -33,7 +33,7 @@ export type PersonRow = {
 };
 
 export type Approval = {
-  /** A person, or null when it goes to the Director / Principal role. */
+  /** A person, or null when it goes to the Director role. */
   approverName: string | null;
   toDirectorRole: boolean;
   /** Plain sentence from the database, e.g. "Asha Rao, head of Academics". */

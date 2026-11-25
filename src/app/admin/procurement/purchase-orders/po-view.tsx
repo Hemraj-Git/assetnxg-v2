@@ -359,7 +359,7 @@ export function PoView({
       {open && dialog === "issue" && (
         <SimpleDialog
           title={`Send ${open.code} to the vendor`}
-          description="Accounts has approved it. The app can't email yet: download the PDF and email it to the vendor (copies to the Principal and Head of Accounts), then record it here. The requester and the PO copy recipients are told."
+          description="Accounts has approved it. The app can't email yet: download the PDF and email it to the vendor (copies to the Director and Head of Accounts), then record it here. The requester and the PO copy recipients are told."
           fields={[{ key: "to", label: "Sent to", initial: open.vendor.email ?? "", required: true, placeholder: "The vendor's email" }]}
           button="Mark as sent"
           pending={busy}

@@ -54,7 +54,7 @@ export function StoreView({
   counts: Record<StoreTab, number>;
   open: MaterialRequestDetail | null;
   timeZone: string;
-  /** The Store In-charge, or the Procurement Executive or Manager: gives and closes. */
+  /** The Procurement Executive or Manager: gives and closes. */
   isStore: boolean;
   /** Admins: the Spares page is theirs. */
   sparesLink: boolean;

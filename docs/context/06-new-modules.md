@@ -57,12 +57,12 @@
 - **DoFA bands are configurable** per organisation ("Who approves what" settings). No code change is needed when the values arrive.
 - **The step order is confirmed:** HOD → Procurement Manager review → Executive collects quotes → Accounts → Director above the DoFA limit → PO.
 - **Hierarchy = departments with heads, nested.** A person belongs to one department. There's no per-person "reports to".
-- **Requester heads their own department, or the department has no head:** the approval goes **up** to the parent department's head. At the top, it goes to the Director / Principal.
-- **New roles:** Dean and Quality Manager.
+- **Requester heads their own department, or the department has no head:** the approval goes **up** to the parent department's head. At the top, it goes to the Director.
+- **New roles:** Dean and Quality Manager (Quality Manager retired on 25-11-2026).
 
 ### Decision (owner, 19-11-2026): where procurement people work
 
-- **Procurement roles use the desk**, which shows them only the procurement pages: Procurement Manager, Procurement Executive, Accounts, Director, Dean, Quality Manager, Store In-charge and Building Security Supervisor. Everything else on the desk stays Admin-only. This is an exception to 01 "non-Admins never reach desktop pages".
+- **Procurement roles use the desk**, which shows them only the procurement pages: Procurement Manager, Procurement Executive, Accounts, Director and Dean (since 25-11-2026; Quality Manager, Store In-charge and Building Security Supervisor are retired). Everything else on the desk stays Admin-only. This is an exception to 01 "non-Admins never reach desktop pages".
 - **HODs and other staff raise and track requisitions, and approve them, on the phone app** (`/mobile`).
 
 ### Decision (owner, 19-11-2026): scope, the flow only
@@ -89,7 +89,7 @@
 ### Built 21-11-2026: the store (5.11, 5.9), with defaults for the owner to confirm
 
 - **Store requests** (FL7, "material request") are raised on the phone (Profile → Store requests) by staff with a department, for items on the store's list (the spares list; both modules on). No approval step: the procedure has none.
-- **The store gives** (Store In-charge, or the Procurement Executive or Manager) on the desk: Procurement → Store requests. Giving everything closes it; otherwise the store closes it with a reason. The requester is told each time.
+- **The store gives** (the Procurement Executive, or the Manager) on the desk: Procurement → Store requests. Giving everything closes it; otherwise the store closes it with a reason. The requester is told each time.
 - **Not in stock:** the **requester** raises a draft purchase request from the store request for what the store can't give, then checks and sends it as usual. Its lines point to the spares, so the receipt adds to stock.
 - **Monthly stock count** (FL8) on the desk: Procurement → Stock counts. One per month, every item, a reason for each difference; finishing corrects the stock and tells the Procurement Manager and Admins. Reminders on the 1st and the 25th.
 - **Admins** see store requests and counts (they keep the spares list); the other procurement roles see the pages.
@@ -149,6 +149,8 @@ From the owner's "Procurement Management Workflow" (infographic and approval tab
 
 Roles are per membership and combinable.
 
+> **Roles (owner, 25-11-2026):** Quality Manager, Building Security Supervisor and Store In-charge are not used in procurement and are retired: nobody can be given them, and their rows below are history. The store (store requests, the monthly count) is run by the Procurement Executive, with the Manager as the fallback, and they are the ones told about store requests and counts. "Director / Principal" is now just **Director**. In the database the three values stay in `app_role` (Postgres can't drop an enum value without rebuilding everything that uses it); check constraints on `memberships.roles` and `approval_steps.roles` block them, and no function or policy names them.
+
 | In the procedure | In AssetNXG | Can do |
 |---|---|---|
 | Requisitioner (§5.1) | Any member with a department | Raise requisitions and material requests; track their own; join the receipt check (§5.8) |
@@ -156,11 +158,11 @@ Roles are per membership and combinable.
 | Procurement Manager | `procurement_manager` | Review step; approve vendor registrations and evaluations (FL2, FL4); monthly urgent review (§5.6.3); all procurement records |
 | Procurement Executive | `procurement_executive` | Quotes, chosen quote, PO (FL5), receipt sign-off (FL6), feedback (FL3), invoice check (§5.10), stock |
 | Accounts Team | `accounts` | Spend approval per DoFA; payments |
-| Director / Principal | `director` | High-value approval; urgent approval; quality review of significant purchases |
+| Director (was "Director / Principal") | `director` | High-value approval; urgent approval; quality review of significant purchases |
 | Dean | `dean` (new) | Urgent approval with the Director (§5.6.2); can sit in DoFA bands |
-| Building Security Supervisor | `security_supervisor` | Receipt check (§5.8) |
-| Store In-charge | `store_incharge` | Issues against material requests (FL7); monthly stock count (FL8) |
-| Quality Manager / Head of Compliance | `quality_manager` (new) | Non-conformity flags (§9.2), recurring-urgent alerts (§5.6.3), KPI page (§8); read-only on procurement records |
+| Building Security Supervisor | `security_supervisor` (retired 25-11-2026) | Receipt check (§5.8), removed 24-11-2026 |
+| Store In-charge | `store_incharge` (retired 25-11-2026; the Procurement Executive does this) | Issues against material requests (FL7); monthly stock count (FL8) |
+| Quality Manager / Head of Compliance | `quality_manager` (retired 25-11-2026) | Non-conformity flags (§9.2), recurring-urgent alerts (§5.6.3), KPI page (§8); read-only on procurement records |
 | Principal, Head of Accounts (PO copies, §5.7) | Setting: **PO copy recipients** | Get the PO email copy |
 
 ### Approvals and hierarchy
@@ -199,7 +201,7 @@ Roles are per membership and combinable.
 - Who sees a requisition:
   - the requester;
   - the heads of its department and of every department above it;
-  - Procurement Manager, Procurement Executive, Accounts, Director, Dean and Quality Manager;
+  - Procurement Manager, Procurement Executive, Accounts, Director and Dean;
   - anyone with a pending approval on it.
 
 ### Cross-cutting

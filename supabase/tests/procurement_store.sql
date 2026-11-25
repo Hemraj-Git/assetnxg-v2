@@ -25,8 +25,8 @@ begin
     (u_adm, 'adm@test.invalid'), (u_pm, 'pm@test.invalid'), (u_b, 'b@test.invalid');
   insert into public.organizations (id, name, short_name, slug) values (org_a, 'Test Org A', 'TOA', 'zz-test-a'), (org_b, 'Test Org B', 'TOB', 'zz-test-b');
   insert into public.memberships (organization_id, user_id, roles) values
-    (org_a, u_req, '{faculty}'), (org_a, u_hod, '{faculty}'), (org_a, u_oth, '{faculty}'), (org_a, u_store, '{store_incharge}'),
-    (org_a, u_adm, '{admin}'), (org_a, u_pm, '{procurement_manager}'), (org_b, u_b, '{store_incharge}');
+    (org_a, u_req, '{faculty}'), (org_a, u_hod, '{faculty}'), (org_a, u_oth, '{faculty}'), (org_a, u_store, '{procurement_executive}'),
+    (org_a, u_adm, '{admin}'), (org_a, u_pm, '{procurement_manager}'), (org_b, u_b, '{procurement_executive}');
   insert into public.departments (organization_id, name, head_user_id) values (org_a, 'Workshop', u_hod) returning id into d1;
   insert into public.departments (organization_id, name) values (org_a, 'Library') returning id into d2;
   update public.memberships set department_id = d1 where organization_id = org_a and user_id in (u_req, u_hod);

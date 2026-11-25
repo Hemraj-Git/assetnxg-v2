@@ -14,14 +14,11 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   procurement_executive: "Procurement Executive",
   hod: "Head of Department",
   accounts: "Accounts",
-  director: "Director / Principal",
-  security_supervisor: "Building Security Supervisor",
-  store_incharge: "Store In-charge",
+  director: "Director",
   dean: "Dean",
-  quality_manager: "Quality Manager",
 };
 
-/** "Admin, Store In-charge": the role list for a person, Admin first. */
+/** "Admin, Accounts": the role list for a person, Admin first. */
 export function roleSummary(roles: readonly AppRole[]): string {
   const order = Object.keys(ROLE_LABELS) as AppRole[];
   return [...new Set(roles)]
@@ -60,9 +57,6 @@ export const ROLE_GROUPS: readonly RoleGroup[] = [
       { role: "accounts", description: "Approves purchase orders before they go to the vendor" },
       { role: "director", description: "Approves purchases above ₹1,00,000" },
       { role: "dean", description: "Approves purchases after the Procurement Manager" },
-      { role: "security_supervisor", description: "Building security (no step in purchases now)" },
-      { role: "store_incharge", description: "Issues stock and runs the monthly count" },
-      { role: "quality_manager", description: "Sees non-conformities and procurement KPIs" },
     ],
   },
 ];

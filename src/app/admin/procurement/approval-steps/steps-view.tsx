@@ -342,7 +342,7 @@ function RulesPanel({ rules, copyChoices }: { rules: Rules; copyChoices: CopyCho
               ))}
             </div>
           )}
-          <p className="text-xs text-text-3">E.g. the Principal and the Head of Accounts (SOMSQP-PRO-01 5.7).</p>
+          <p className="text-xs text-text-3">E.g. the Director and the Head of Accounts (SOMSQP-PRO-01 5.7).</p>
         </fieldset>
         <Button type="submit" className="w-fit" loading={pending}>
           Save rules

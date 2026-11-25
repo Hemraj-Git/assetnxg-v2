@@ -88,14 +88,14 @@ begin
   if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   select * into r from private.resolve_department_approver(org_a, d_acad, u_h1);
-  ok := r.approver_user_id is null and r.approver_role = 'director' and r.note like 'The Director / Principal, because the requester heads Academics%';
-  label := 'past the top of the tree it goes to the Director / Principal';
+  ok := r.approver_user_id is null and r.approver_role = 'director' and r.note like 'The Director, because the requester heads Academics%';
+  label := 'past the top of the tree it goes to the Director';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n';
   if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   select * into r from private.resolve_department_approver(org_a, null, u_nodept);
-  ok := r.approver_role = 'director' and r.note = 'The Director / Principal, because the requester has no department';
-  label := 'someone with no department goes to the Director / Principal';
+  ok := r.approver_role = 'director' and r.note = 'The Director, because the requester has no department';
+  label := 'someone with no department goes to the Director';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n';
   if ok then passed := passed + 1; else failed := failed + 1; end if;
 

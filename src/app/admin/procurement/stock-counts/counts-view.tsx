@@ -39,7 +39,7 @@ export function CountsView({
   counts: StockCountRow[];
   open: StockCountDetail | null;
   timeZone: string;
-  /** The Store In-charge, or the Procurement Executive or Manager. */
+  /** The Procurement Executive or Manager. */
   isStore: boolean;
   canStart: boolean;
   thisMonth: string;

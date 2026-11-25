@@ -16,9 +16,6 @@ export const PROCUREMENT_DESK_ROLES: readonly AppRole[] = [
   "accounts",
   "director",
   "dean",
-  "quality_manager",
-  "store_incharge",
-  "security_supervisor",
 ];
 
 /** Roles that see every requisition of the client (06 §B "Who sees a requisition"). */
@@ -28,7 +25,6 @@ export const SEES_ALL_REQUISITIONS: readonly AppRole[] = [
   "accounts",
   "director",
   "dean",
-  "quality_manager",
 ];
 
 export type DeskAccess = { admin: boolean; procurement: boolean };
@@ -112,9 +108,6 @@ export const STEP_ROLES: readonly AppRole[] = [
   "accounts",
   "director",
   "dean",
-  "quality_manager",
-  "store_incharge",
-  "security_supervisor",
   "faculty",
   "technician",
   "housekeeping",
@@ -132,7 +125,7 @@ export type StepLike = {
   active: boolean;
 };
 
-/** "Head of the requester's department" / "Accounts or Director / Principal". */
+/** "Head of the requester's department" / "Accounts or Director". */
 export function approverText(step: Pick<StepLike, "approverKind" | "roles">): string {
   if (step.approverKind === "department_head") return "Head of the requester's department";
   return step.roles.map((r) => ROLE_LABELS[r]).join(" or ");

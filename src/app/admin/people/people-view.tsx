@@ -82,7 +82,7 @@ export function PeopleView({
   timeZone: string;
   /** Everyone on the staff (all pages), for the stand-in picker. */
   staff: StaffOption[];
-  /** Someone holds the Director / Principal role (the top of the hierarchy). */
+  /** Someone holds the Director role (the top of the hierarchy). */
   hasDirector: boolean;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -517,7 +517,7 @@ function ApprovalFacts({
         {approval?.toDirectorRole && !hasDirector && (
           <span className="flex items-start gap-1.5 text-small text-warning-ink">
             <TriangleAlert aria-hidden className="mt-0.5 size-3.5 flex-none" />
-            No one has the Director / Principal role yet. Give it to someone, or set a head for their department.
+            No one has the Director role yet. Give it to someone, or set a head for their department.
           </span>
         )}
       </div>

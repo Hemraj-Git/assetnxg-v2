@@ -13,7 +13,7 @@ describe("ROLE_LABELS", () => {
 
 describe("roleSummary", () => {
   it("puts Admin first and removes duplicates", () => {
-    expect(roleSummary(["store_incharge", "admin", "admin"])).toBe("Admin, Store In-charge");
+    expect(roleSummary(["accounts", "admin", "admin"])).toBe("Admin, Accounts");
   });
 
   it("is empty for no roles", () => {

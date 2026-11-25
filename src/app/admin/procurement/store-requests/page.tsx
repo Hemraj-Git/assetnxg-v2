@@ -21,7 +21,7 @@ const sortValue = (r: MaterialRequestRow, c: string) =>
   c === "code" ? r.createdAt : c === "department" ? r.departmentName : c === "needed" ? (r.neededBy ?? "9999") : c === "status" ? MATERIAL_STATUS_LABEL[r.status] : null;
 
 // Store requests (06 §B 5.11, FL7): departments ask the store on the phone;
-// the Store In-charge (or the Executive or Manager) gives from stock and
+// the Procurement Executive (or Manager) gives from stock and
 // closes them. Admins and the other procurement roles see them.
 export default async function StoreRequestsPage({ searchParams }: PageProps<"/admin/procurement/store-requests">) {
   const { ctx, supabase, isStore, access } = await requireStoreDesk();
