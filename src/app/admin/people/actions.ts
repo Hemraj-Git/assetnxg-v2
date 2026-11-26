@@ -422,6 +422,24 @@ export async function saveDepartment(id: string | null, _prev: ActionState, form
   return ok("Saved.");
 }
 
+/** Make a person the head of a department (userId), or leave it with no
+ *  head (null). The database checks they are staff of this client. */
+export async function setDepartmentHead(departmentId: string, userId: string | null): Promise<ActionState> {
+  const { ctx, supabase } = await requireAdmin();
+  if (!z.uuid().safeParse(departmentId).success) return fail(TRY_AGAIN);
+  if (userId !== null && !z.uuid().safeParse(userId).success) return fail(TRY_AGAIN);
+  const { data, error } = await supabase
+    .from("departments")
+    .update({ head_user_id: userId })
+    .eq("id", departmentId)
+    .eq("organization_id", ctx.brand.id)
+    .select("name");
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  if (!data?.length) return fail("This department no longer exists. Refresh the page.");
+  refresh();
+  return ok(userId ? `Head of ${data[0].name} set. Its requisitions go to them now.` : `${data[0].name} has no head now.`);
+}
+
 export async function deleteDepartment(id: string): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (!z.uuid().safeParse(id).success) return fail(TRY_AGAIN);

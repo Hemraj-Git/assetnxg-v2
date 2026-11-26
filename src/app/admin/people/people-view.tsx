@@ -2,11 +2,12 @@
 
 import { useActionState, useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CalendarClock, CircleCheck, Clock, Eye, Mail, Pencil, TriangleAlert, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { CalendarClock, CircleCheck, Clock, Crown, Eye, Mail, Pencil, TriangleAlert, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Avatar } from "@/components/shell/avatar";
 import { AccountDetailsDialog } from "@/components/ui/account-details-dialog";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -38,13 +39,14 @@ import {
   removePerson,
   removeStandIn,
   resendInvite,
+  setDepartmentHead,
   updatePerson,
   type ActionState,
   type PersonResult,
 } from "./actions";
 import { NEW_DESIGNATION, PEOPLE_TABLE, type PersonRow, type StandIn } from "./people-table";
 
-type DepartmentOption = { id: string; path: string };
+type DepartmentOption = { id: string; path: string; headUserId: string | null; headName: string | null };
 type DesignationOption = { id: string; name: string };
 type StaffOption = { userId: string; name: string; email: string };
 
@@ -94,6 +96,7 @@ export function PeopleView({
   const [editId, setEditId] = useState<string | null>(null);
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [standInFor, setStandInFor] = useState<PersonRow | null>(null);
+  const [headFor, setHeadFor] = useState<PersonRow | null>(null);
   const [notice, setNotice] = useState<PersonResult>(initial);
   // The details modal closes on Done; a new result (a new object) opens it again.
   const [closedFor, setClosedFor] = useState<PersonResult | null>(null);
@@ -278,7 +281,6 @@ export function PeopleView({
                     { label: "Designation", value: open.designation ?? "—" },
                     { label: "Roles", value: roleSummary(open.roles) },
                     { label: "Department", value: open.departmentPath ?? "—" },
-                    { label: "Head of", value: open.heads.length ? open.heads.join("; ") : "—" },
                     { label: "Added", value: formatDate(open.addedAt, timeZone) },
                     {
                       label: "First signed in",
@@ -295,6 +297,8 @@ export function PeopleView({
                   busy={busy}
                   onAdd={() => setStandInFor(open)}
                   onRemove={(id) => run(() => removeStandIn(id))}
+                  onMakeHead={() => setHeadFor(open)}
+                  onStopHead={(departmentId) => run(() => setDepartmentHead(departmentId, null))}
                 />
               </DrawerSection>
               <p className="text-small text-text-3">
@@ -334,6 +338,18 @@ export function PeopleView({
           onOpenChange={(o) => !o && setEditId(null)}
           onDone={(message) => {
             setEditId(null);
+            setNotice({ error: null, success: message });
+          }}
+        />
+      )}
+
+      {headFor && (
+        <HeadDialog
+          person={headFor}
+          departments={departments.filter((d) => !headFor.heads.some((h) => h.id === d.id))}
+          onOpenChange={(o) => !o && setHeadFor(null)}
+          onDone={(message) => {
+            setHeadFor(null);
             setNotice({ error: null, success: message });
           }}
         />
@@ -519,6 +535,8 @@ function ApprovalFacts({
   busy,
   onAdd,
   onRemove,
+  onMakeHead,
+  onStopHead,
 }: {
   person: PersonRow;
   hasDirector: boolean;
@@ -526,10 +544,35 @@ function ApprovalFacts({
   busy: boolean;
   onAdd: () => void;
   onRemove: (id: string) => void;
+  onMakeHead: () => void;
+  onStopHead: (departmentId: string) => void;
 }) {
   const approval = person.approval;
   return (
     <div className="flex flex-col gap-4 text-cell">
+      <div className="flex flex-col gap-2">
+        <span className="text-small text-text-3">Head of (approves these departments&apos; requisitions)</span>
+        {person.heads.length === 0 ? (
+          <span className="text-text-2">No department</span>
+        ) : (
+          <ul className="flex flex-col gap-1.5">
+            {person.heads.map((h) => (
+              <li key={h.id} className="flex items-center justify-between gap-2">
+                <span className="font-medium">{h.path}</span>
+                <Button variant="ghost" size="icon-sm" aria-label={"Stop being head of " + h.path} disabled={busy} onClick={() => onStopHead(h.id)}>
+                  <X aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div>
+          <Button variant="secondary" size="sm" onClick={onMakeHead}>
+            <Crown aria-hidden /> Make head of a department…
+          </Button>
+        </div>
+      </div>
+
       <div className="flex flex-col gap-1">
         <span className="text-small text-text-3">Their requisitions go first to</span>
         <span>{approval ? approval.note : "—"}</span>
@@ -583,6 +626,91 @@ function ApprovalFacts({
         </div>
       )}
     </div>
+  );
+}
+
+function HeadDialog({
+  person,
+  departments,
+  onOpenChange,
+  onDone,
+}: {
+  person: PersonRow;
+  /** Departments they don't head yet. */
+  departments: DepartmentOption[];
+  onOpenChange: (open: boolean) => void;
+  onDone: (message: string) => void;
+}) {
+  const [departmentId, setDepartmentId] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const chosen = departments.find((d) => d.id === departmentId) ?? null;
+
+  return (
+    <Dialog open onOpenChange={(o) => !pending && onOpenChange(o)}>
+      <DialogContent size="md">
+        <form
+          noValidate
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!chosen) {
+              setError("Choose a department.");
+              return;
+            }
+            startTransition(async () => {
+              const result = await setDepartmentHead(chosen.id, person.userId);
+              if (result.success) onDone(result.success);
+              else setError(result.error);
+            });
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle className="text-card-title">Make {person.name} a head of department</DialogTitle>
+            <DialogDescription>
+              The department&apos;s requisitions go to them for the first approval. Their own requisitions go to the
+              department above.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            {departments.length === 0 ? (
+              <p className="text-small text-text-2">
+                {person.heads.length ? "They already head every department." : "Add departments on the Departments tab first."}
+              </p>
+            ) : (
+              <SelectField
+                label="Department"
+                name="department_id"
+                value={departmentId}
+                onChange={(e) => {
+                  setDepartmentId(e.target.value);
+                  setError(null);
+                }}
+                options={[
+                  { value: "", label: "Choose a department" },
+                  ...departments.map((d) => ({ value: d.id, label: `${d.path}${d.headName ? ` (head now: ${d.headName})` : " (no head)"}` })),
+                ]}
+              />
+            )}
+            {chosen?.headName && (
+              <Alert tone="warning">
+                {chosen.headName} is the head of {chosen.path} now and stops being its head. Requests already waiting
+                for their approval stay with them; new ones go to {person.name}.
+              </Alert>
+            )}
+            {error && <FormMessage tone="error">{error}</FormMessage>}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={pending} disabled={departments.length === 0}>
+              Make head
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -32,7 +32,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/admin/peo
         total={result.total}
         params={{ ...params, page: result.page }}
         everyone={people.length}
-        departments={departmentTree(departments).map((d) => ({ id: d.id, path: d.path }))}
+        departments={departmentTree(departments).map((d) => ({ id: d.id, path: d.path, headUserId: d.headUserId, headName: d.headName }))}
         designations={designations.map((d) => ({ id: d.id, name: d.name }))}
         roleGroups={roleGroupsFor(ctx.modules)}
         timeZone={ctx.timeZone}

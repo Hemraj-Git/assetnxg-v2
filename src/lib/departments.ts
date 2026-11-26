@@ -66,3 +66,32 @@ export function parentChoices<T extends DepartmentNode>(rows: readonly T[], id: 
   const blocked = id ? selfAndDescendants(rows, id) : new Set<string>();
   return departmentTree(rows).filter((r) => !blocked.has(r.id));
 }
+
+export type HeadedNode = DepartmentNode & {
+  /** The head's name, or null when there is no head (or they are no longer staff). */
+  headName: string | null;
+};
+
+/** Who a department's requisitions go to when it has no head: the nearest
+ *  head above it, or the Director at the top (06 §B; the database's
+ *  resolve_department_approver decides it for real). */
+export function approverForHeadless(rows: readonly HeadedNode[], id: string): string {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  let cur = byId.get(id)?.parentId ?? null;
+  const seen = new Set([id]);
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const d = byId.get(cur);
+    if (!d) break;
+    if (d.headName) return `${d.headName}, head of ${d.name}`;
+    cur = d.parentId;
+  }
+  return "the Director";
+}
+
+/** Departments without a head, in tree order, with who approves instead. */
+export function departmentsWithoutHead<T extends HeadedNode>(rows: readonly T[]): (TreeRow<T> & { goesTo: string })[] {
+  return departmentTree(rows)
+    .filter((d) => !d.headName)
+    .map((d) => ({ ...d, goesTo: approverForHeadless(rows, d.id) }));
+}

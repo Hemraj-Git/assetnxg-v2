@@ -154,6 +154,7 @@ Asset master · Location-wise summary · Room-wise assets · Room access & activ
   - edit user (role, department, phone); delete user; view user.
 - **Guests list:** grouped by email, with their requests.
 - **Departments:** add, edit, delete (refused while users are linked); head of department = a registered user.
+- **Heads of department (v2, owner, 26-11-2026):** the Departments tab warns about departments with no head and says who approves their requisitions instead (the nearest head above, or the Director); each row says the same. A person's details list the departments they head (remove with ×) and offer "Make head of a department…" (replacing a head keeps the approvals already waiting with the old head; new ones go to the new head).
 - **Designations (v2, owner, 26-11-2026):** each person can have a job title ("Assistant Professor", "Lab Technician"), optional, chosen from the client's own list so everyone is spelled the same. Admins add one while adding or editing a person ("Add a new designation…"), or on the Designations tab (add, rename, delete; deleting leaves its people with none). Shown on the People list (column, search, sort) and in a person's details. It gives no access; roles do.
 
 ## Sign-in and account

@@ -92,7 +92,7 @@ export async function loadPeopleAndDepartments(
     departmentPath: m.department_id ? (pathOf.get(m.department_id) ?? null) : null,
     heads: depts.data
       .filter((d) => d.head_user_id === m.user_id)
-      .map((d) => pathOf.get(d.id) ?? d.name),
+      .map((d) => ({ id: d.id, path: pathOf.get(d.id) ?? d.name })),
     // Not yet on their own password: never signed in, or still on the temporary one.
     pending: !m.profile?.first_signed_in_at || Boolean(m.profile?.must_set_password),
     addedAt: m.created_at,

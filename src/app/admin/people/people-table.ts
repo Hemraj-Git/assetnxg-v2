@@ -20,8 +20,8 @@ export type PersonRow = {
   departmentId: string | null;
   /** "Academics › Marine Engineering", or null. */
   departmentPath: string | null;
-  /** Departments this person heads, by path. */
-  heads: string[];
+  /** Departments this person heads. */
+  heads: { id: string; path: string }[];
   /** Never signed in: the invite hasn't been accepted. */
   pending: boolean;
   addedAt: string;

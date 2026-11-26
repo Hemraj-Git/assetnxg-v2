@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { Building, CornerDownRight, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { TableMessage } from "@/components/data-table/table-message";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -22,7 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
-import { departmentTree, parentChoices } from "@/lib/departments";
+import { approverForHeadless, departmentTree, departmentsWithoutHead, parentChoices } from "@/lib/departments";
 import { formatCount } from "@/lib/table-params";
 import { deleteDepartment, saveDepartment, type ActionState } from "../actions";
 import type { DepartmentRow } from "../people-table";
@@ -41,6 +42,8 @@ export function DepartmentsView({ departments, people }: { departments: Departme
   const [busy, startTransition] = useTransition();
 
   const tree = departmentTree(departments);
+  const nodes = departments.map((d) => ({ id: d.id, name: d.name, parentId: d.parentId, headName: d.headName }));
+  const headless = departmentsWithoutHead(nodes);
   const deleting = departments.find((d) => d.id === deleteId) ?? null;
   const childCount = (id: string) => departments.filter((d) => d.parentId === id).length;
 
@@ -57,6 +60,23 @@ export function DepartmentsView({ departments, people }: { departments: Departme
           <Plus aria-hidden /> Add department
         </Button>
       </div>
+
+      {headless.length > 0 && (
+        <Alert tone="warning" title={headless.length === 1 ? "1 department has no head." : `${headless.length} departments have no head.`}>
+          Their requisitions go to someone else for the first approval:
+          <ul className="mt-1.5 flex flex-col gap-1">
+            {headless.map((d) => (
+              <li key={d.id}>
+                <button type="button" onClick={() => setEditing({ id: d.id, parentId: d.parentId })} className="font-medium underline-offset-2 hover:underline">
+                  {d.path}
+                </button>{" "}
+                → {d.goesTo}
+              </li>
+            ))}
+          </ul>
+          <span className="mt-1.5 block">Click a department to set its head, or leave it if that&apos;s intended.</span>
+        </Alert>
+      )}
 
       <div className="overflow-x-auto rounded-md border border-border bg-surface">
         {tree.length === 0 ? (
@@ -109,7 +129,7 @@ export function DepartmentsView({ departments, people }: { departments: Departme
                     </span>
                   </th>
                   <td className="border-b border-border px-4 py-2.5 text-text-2">
-                    {d.headName ?? <span className="text-text-3">No head: goes to the department above</span>}
+                    {d.headName ?? <span className="text-warning-ink">No head: goes to {approverForHeadless(nodes, d.id)}</span>}
                   </td>
                   <td className="border-b border-border px-4 py-2.5 text-right tabular-nums">{formatCount(d.peopleCount)}</td>
                   <td className="border-b border-border px-2 py-1.5 text-right">

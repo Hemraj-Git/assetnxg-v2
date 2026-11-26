@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { departmentTree, parentChoices, selfAndDescendants } from "./departments";
+import { approverForHeadless, departmentTree, departmentsWithoutHead, parentChoices, selfAndDescendants } from "./departments";
 
 const rows = [
   { id: "w", name: "Workshop", parentId: "m" },
@@ -47,5 +47,31 @@ describe("selfAndDescendants / parentChoices", () => {
   it("offers every department except itself and its own sub-departments", () => {
     expect(parentChoices(rows, "m").map((r) => r.id)).toEqual(["a", "n", "f"]);
     expect(parentChoices(rows, null)).toHaveLength(5);
+  });
+});
+
+describe("departments without a head", () => {
+  const tree = [
+    { id: "acad", name: "Academics", parentId: null, headName: "Asha Rao" },
+    { id: "mar", name: "Marine Engineering", parentId: "acad", headName: null },
+    { id: "ws", name: "Workshop", parentId: "mar", headName: null },
+    { id: "adm", name: "Administration", parentId: null, headName: null },
+    { id: "tech", name: "Technical", parentId: null, headName: "Bala Iyer" },
+  ];
+
+  it("lists them in tree order, with who approves instead", () => {
+    expect(departmentsWithoutHead(tree).map((d) => [d.path, d.goesTo])).toEqual([
+      ["Academics › Marine Engineering", "Asha Rao, head of Academics"],
+      ["Academics › Marine Engineering › Workshop", "Asha Rao, head of Academics"],
+      ["Administration", "the Director"],
+    ]);
+  });
+
+  it("goes to the Director when nothing above has a head", () => {
+    expect(approverForHeadless(tree, "adm")).toBe("the Director");
+  });
+
+  it("is empty when every department has a head", () => {
+    expect(departmentsWithoutHead(tree.map((d) => ({ ...d, headName: "Someone" })))).toEqual([]);
   });
 });
