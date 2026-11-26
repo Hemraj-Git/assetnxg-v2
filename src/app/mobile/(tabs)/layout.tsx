@@ -5,12 +5,14 @@ import { loadBell } from "@/lib/notifications-server";
 import { requireField } from "../field-context";
 import { FieldSkeleton } from "../field-skeleton";
 import { LiveRefresh } from "../live-refresh";
+import { openWorkCounts } from "../work-counts";
 import { CheckedInBanner } from "./checked-in-banner";
 import { DoneToast } from "./done-toast";
 import { OnlineBanner } from "./online-banner";
 
 // The frame of the tab screens (v1 field app): top bar with the role and the
 // bell, "Active in" while checked in to a room, the content, the bottom bar.
+// On a desktop the side menu (../desktop-rail) takes the top and bottom bars' place.
 export default function TabsLayout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<FieldSkeleton />}>
@@ -36,27 +38,17 @@ async function Chrome({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <AppBar role={role} unread={bell.unread} />
+      <div className="shrink-0 lg:hidden">
+        <AppBar role={role} unread={bell.unread} />
+      </div>
       <OnlineBanner />
       {open.data && <CheckedInBanner room={room?.data?.name ?? "a room"} since={formatTime(open.data.checked_in_at, ctx.timeZone)} />}
       <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
-      <BottomNav role={role} badges={counts} />
+      <div className="shrink-0 lg:hidden">
+        <BottomNav role={role} badges={counts} />
+      </div>
       <DoneToast />
       <LiveRefresh userId={ctx.user.id} orgId={ctx.brand.id} />
     </>
   );
-}
-
-/** Open work per tab, for the badges on the bottom bar. */
-async function openWorkCounts(supabase: Awaited<ReturnType<typeof requireField>>["supabase"], orgId: string, userId: string) {
-  const [jobs, insp] = await Promise.all([
-    supabase.from("work_orders").select("kind").eq("organization_id", orgId).eq("assigned_to", userId).in("status", ["scheduled", "in_progress"]),
-    supabase.from("inspections").select("id").eq("organization_id", orgId).eq("assigned_to", userId).in("status", ["scheduled", "in_progress"]),
-  ]);
-  const list = jobs.data ?? [];
-  return {
-    Tasks: list.filter((j) => j.kind !== "housekeeping").length,
-    Cleaning: list.filter((j) => j.kind === "housekeeping").length,
-    Inspections: (insp.data ?? []).length,
-  };
 }

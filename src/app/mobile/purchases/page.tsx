@@ -15,7 +15,8 @@ import { LiveRefresh } from "../live-refresh";
 export const metadata: Metadata = { title: "Purchase requests" };
 
 // Purchase requests on the phone (owner, 19-11-2026): HODs and staff raise
-// requisitions here and approve the ones waiting for them.
+// requisitions here and approve the ones waiting for them. On a desktop the
+// lists are tables (owner, 26-11-2026).
 export default function PurchasesPage() {
   return (
     <Suspense fallback={<FieldSkeleton />}>
@@ -50,31 +51,106 @@ async function Purchases() {
   return (
     <>
       <ScreenHeader title="Purchase requests" backHref="/mobile/profile" backLabel="Back to profile" />
-      <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0">
-        <ButtonLink href="/mobile/purchases/new" icon={Plus}>
-          New purchase request
-        </ButtonLink>
+      <main data-wide className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:px-8 lg:py-6 [&>*]:shrink-0">
+        <div className="flex flex-col gap-4 lg:mx-auto lg:w-full lg:max-w-[1120px] lg:gap-6">
+          <div className="lg:flex lg:justify-end">
+            <ButtonLink href="/mobile/purchases/new" icon={Plus} block={false} className="max-lg:w-full">
+              New purchase request
+            </ButtonLink>
+          </div>
 
-        {waiting.length > 0 && (
-          <section aria-label="Waiting for your approval" className="flex flex-col gap-2">
-            <CardTitle as="h2">Waiting for your approval ({waiting.length})</CardTitle>
-            {waiting.map((r) => (
-              <Row key={r.id} r={r} currency={currency} timeZone={ctx.timeZone} note={r.currentStep ?? "Your decision"} />
-            ))}
-          </section>
-        )}
-
-        <section aria-label="My requests" className="flex flex-col gap-2">
-          <CardTitle as="h2">My requests</CardTitle>
-          {mine.length === 0 ? (
-            <p className="m-0 text-[15px] text-text-2">You haven&apos;t asked for anything yet.</p>
-          ) : (
-            mine.map((r) => <Row key={r.id} r={r} currency={currency} timeZone={ctx.timeZone} note={r.currentStep ? `With: ${r.currentStep}` : REQUISITION_STATUS_LABEL[r.status]} />)
+          {waiting.length > 0 && (
+            <section aria-label="Waiting for your approval" className="flex flex-col gap-2">
+              <CardTitle as="h2">Waiting for your approval ({waiting.length})</CardTitle>
+              <div className="flex flex-col gap-2 lg:hidden">
+                {waiting.map((r) => (
+                  <Row key={r.id} r={r} currency={currency} timeZone={ctx.timeZone} note={r.currentStep ?? "Your decision"} />
+                ))}
+              </div>
+              <Table rows={waiting} currency={currency} timeZone={ctx.timeZone} label="Waiting for your approval" showRequester note={(r) => (r.myStage === "selection" ? "Select a quotation" : (r.currentStep ?? "Your decision"))} />
+            </section>
           )}
-        </section>
+
+          <section aria-label="My requests" className="flex flex-col gap-2">
+            <CardTitle as="h2">My requests</CardTitle>
+            {mine.length === 0 ? (
+              <p className="m-0 text-[15px] text-text-2">You haven&apos;t asked for anything yet.</p>
+            ) : (
+              <>
+                <div className="flex flex-col gap-2 lg:hidden">
+                  {mine.map((r) => (
+                    <Row key={r.id} r={r} currency={currency} timeZone={ctx.timeZone} note={r.currentStep ? `With: ${r.currentStep}` : REQUISITION_STATUS_LABEL[r.status]} />
+                  ))}
+                </div>
+                <Table rows={mine} currency={currency} timeZone={ctx.timeZone} label="My requests" note={(r) => (r.currentStep ? `With: ${r.currentStep}` : REQUISITION_STATUS_LABEL[r.status])} />
+              </>
+            )}
+          </section>
+        </div>
       </main>
       <LiveRefresh userId={ctx.user.id} orgId={ctx.brand.id} />
     </>
+  );
+}
+
+/** The desktop list: one row per request, the whole row opens it. */
+function Table({
+  rows,
+  currency,
+  timeZone,
+  label,
+  note,
+  showRequester = false,
+}: {
+  rows: RequisitionRow[];
+  currency: string;
+  timeZone: string;
+  label: string;
+  note: (r: RequisitionRow) => string;
+  showRequester?: boolean;
+}) {
+  const th = "border-b border-border bg-surface px-4 py-2.5 text-left text-[13px] font-semibold text-text-2";
+  const td = "border-b border-border px-4 py-3 align-top";
+  return (
+    <div className="hidden overflow-hidden rounded-[14px] border border-border bg-surface shadow-1 lg:block">
+      <table className="w-full border-separate border-spacing-0 text-[15px]" aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col" className={th}>Request</th>
+            {showRequester ? <th scope="col" className={th}>Asked by</th> : null}
+            <th scope="col" className={th}>Where it is</th>
+            <th scope="col" className={cn(th, "text-right")}>Amount</th>
+            <th scope="col" className={cn(th, "text-right")}>Raised</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="group relative hover:bg-sunken">
+              <td className={td}>
+                <Link href={`/mobile/purchases/${r.id}`} className="flex flex-col gap-0.5 no-underline after:absolute after:inset-0 after:content-['']">
+                  <span className="flex items-center gap-2">
+                    <IdText>{r.code}</IdText>
+                    {r.urgent ? <span className="rounded-md bg-danger-tint px-1.5 text-xs font-semibold text-danger-ink">Urgent</span> : null}
+                  </span>
+                  <span className="font-semibold text-text group-hover:underline">{r.title}</span>
+                </Link>
+              </td>
+              {showRequester ? (
+                <td className={cn(td, "text-text-2")}>
+                  {r.requesterName}
+                  <span className="block text-sm text-text-3">{r.departmentName}</span>
+                </td>
+              ) : null}
+              <td className={cn(td, r.myApprovalId ? "font-semibold text-primary-ink" : "text-text-2")}>{note(r)}</td>
+              <td className={cn(td, "text-right tabular-nums")}>
+                {currency} {formatAmount(r.estimatedTotal)}
+              </td>
+              <td className={cn(td, "text-right tabular-nums text-text-2")}>{formatDate(r.createdAt, timeZone)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

@@ -8,7 +8,8 @@ import { Button } from './Button'
 
 // A panel that slides up from the bottom of the phone (v1 field kit, redesign
 // canvas "Bottom sheet"), on Radix Dialog: Escape, focus trapping and "nothing
-// behind it scrolls" come with it.
+// behind it scrolls" come with it. On a desktop (1024 px and up) it opens as a
+// dialog in the middle of the screen instead.
 
 export function BottomSheet({
   title,
@@ -41,11 +42,12 @@ export function BottomSheet({
           className={cn(
             'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-[480px] flex-col gap-4 overflow-y-auto rounded-t-[22px] bg-surface px-4 pt-2.5 font-sans text-text shadow-field-sheet [&>*]:shrink-0',
             'pb-[max(20px,env(safe-area-inset-bottom))] data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom',
+            'lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:max-h-[85dvh] lg:max-w-[520px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[22px] lg:p-6 lg:data-[state=open]:slide-in-from-bottom-0 lg:data-[state=open]:zoom-in-95',
             className,
           )}
         >
           <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
-          <span className="h-[5px] w-10 shrink-0 self-center rounded-full bg-border-strong" aria-hidden />
+          <span className="h-[5px] w-10 shrink-0 self-center rounded-full bg-border-strong lg:hidden" aria-hidden />
           {children}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

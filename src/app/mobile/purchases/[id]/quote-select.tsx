@@ -38,14 +38,14 @@ export function QuoteSelect({ quotes, cheapest, currency }: { quotes: Quote[]; c
   return (
     <>
       <p className="m-0 text-[15px] font-semibold text-primary-ink">Select the quotation to buy from.</p>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul className="m-0 flex list-none flex-col gap-2 p-0 lg:grid lg:grid-cols-2 xl:grid-cols-3">
         {quotes.map((q) => (
           <li key={q.id}>
             <button
               type="button"
               onClick={() => pick(q)}
               className={cn(
-                "flex w-full flex-col gap-1 rounded-lg border border-border bg-surface p-3 text-left active:bg-sunken",
+                "flex h-full w-full flex-col gap-1 rounded-lg border border-border bg-surface p-3 text-left hover:bg-sunken active:bg-sunken",
                 q.id === cheapest && "border-success",
               )}
             >

@@ -27,6 +27,8 @@ v2 adds **warranty/AMC reminders**, **procurement** and an **AI assistant** (see
 | What | Set up, plan, assign, watch SLAs, report | Do the work: jobs, cleaning, inspections, requests, QR scan, room check-in/out |
 | Rule | Admins do not use the field app; non-Admins never reach desktop pages | |
 
+**Screen size (owner, 26-11-2026):** the role decides which app and what a person can do; the screen size decides how it looks. The field app on a phone is unchanged. From 1024 px wide (laptop, desktop, tablet in landscape) it has a desktop layout: a side menu (the role's tabs, Scan, Purchase requests, Store requests, Notifications, Profile) instead of the top bar and bottom tabs, screens at a reading width, bottom sheets as centred dialogs, and wide versions of the busiest screens (Purchase requests as tables; one request in two columns, with the HOD's quotation comparison side by side). The desk already adapts to phones. So an HOD such as the Principal can approve on a desktop without desk access.
+
 Field app tabs per role: Scan is always in the centre.
 
 | Role | Tabs | Opens on |
