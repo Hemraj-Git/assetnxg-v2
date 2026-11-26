@@ -42,9 +42,10 @@ import {
   type ActionState,
   type PersonResult,
 } from "./actions";
-import { PEOPLE_TABLE, type PersonRow, type StandIn } from "./people-table";
+import { NEW_DESIGNATION, PEOPLE_TABLE, type PersonRow, type StandIn } from "./people-table";
 
 type DepartmentOption = { id: string; path: string };
+type DesignationOption = { id: string; name: string };
 type StaffOption = { userId: string; name: string; email: string };
 
 const initial: ActionState = { error: null, success: null };
@@ -67,6 +68,7 @@ export function PeopleView({
   params,
   everyone,
   departments,
+  designations,
   roleGroups,
   timeZone,
   staff,
@@ -78,6 +80,8 @@ export function PeopleView({
   /** People in the organisation before any search. */
   everyone: number;
   departments: DepartmentOption[];
+  /** The client's list of designations, by name. */
+  designations: DesignationOption[];
   roleGroups: RoleGroup[];
   timeZone: string;
   /** Everyone on the staff (all pages), for the stand-in picker. */
@@ -117,6 +121,12 @@ export function PeopleView({
           </span>
         </span>
       ),
+    },
+    {
+      id: "designation",
+      header: "Designation",
+      meta: { priority: 2 },
+      cell: ({ row }) => <span className="block max-w-[220px] truncate text-text-2">{row.original.designation ?? "—"}</span>,
     },
     {
       id: "roles",
@@ -169,7 +179,7 @@ export function PeopleView({
         getRowId={(r) => r.membershipId}
         params={params}
         defaults={PEOPLE_TABLE}
-        searchPlaceholder="Search by name, email, role or department"
+        searchPlaceholder="Search by name, email, designation, role or department"
         openRowId={openId}
         onOpenRow={(r) => setOpenId((cur) => (cur === r.membershipId ? null : r.membershipId))}
         toolbar={
@@ -183,7 +193,7 @@ export function PeopleView({
               <Eye aria-hidden /> Open details
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setEditId(r.membershipId)}>
-              <Pencil aria-hidden /> Edit roles and department
+              <Pencil aria-hidden /> Edit designation, roles and department
             </DropdownMenuItem>
             {r.pending && (
               <DropdownMenuItem onSelect={() => run(() => resendInvite(r.userId))}>
@@ -204,7 +214,7 @@ export function PeopleView({
           <span className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1">
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-sm font-medium">{r.name}</span>
-              <span className="truncate text-small text-text-3">{r.email}</span>
+              <span className="truncate text-small text-text-3">{r.designation ? `${r.designation} · ${r.email}` : r.email}</span>
             </span>
             <Status person={r} />
             <span className="col-span-2 truncate text-small text-text-2">
@@ -265,6 +275,7 @@ export function PeopleView({
               <DrawerSection title="In this organisation">
                 <DrawerFacts
                   items={[
+                    { label: "Designation", value: open.designation ?? "—" },
                     { label: "Roles", value: roleSummary(open.roles) },
                     { label: "Department", value: open.departmentPath ?? "—" },
                     { label: "Head of", value: open.heads.length ? open.heads.join("; ") : "—" },
@@ -304,6 +315,7 @@ export function PeopleView({
         <InviteDialog
           onOpenChange={setInviteOpen}
           departments={departments}
+          designations={designations}
           roleGroups={roleGroups}
           onDone={(result) => {
             setInviteOpen(false);
@@ -317,6 +329,7 @@ export function PeopleView({
           key={editing.membershipId}
           person={editing}
           departments={departments}
+          designations={designations}
           roleGroups={roleGroups}
           onOpenChange={(o) => !o && setEditId(null)}
           onDone={(message) => {
@@ -366,11 +379,13 @@ export function PeopleView({
 function InviteDialog({
   onOpenChange,
   departments,
+  designations,
   roleGroups,
   onDone,
 }: {
   onOpenChange: (open: boolean) => void;
   departments: DepartmentOption[];
+  designations: DesignationOption[];
   roleGroups: RoleGroup[];
   onDone: (result: PersonResult) => void;
 }) {
@@ -396,6 +411,7 @@ function InviteDialog({
               <TextField label="Full name" name="full_name" autoComplete="off" required />
               <TextField label="Mobile number" name="phone" type="tel" autoComplete="off" optional />
             </div>
+            <DesignationSelect designations={designations} />
             <DepartmentSelect departments={departments} />
             <RolePicker roleGroups={roleGroups} />
             {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
@@ -419,12 +435,14 @@ function InviteDialog({
 function EditDialog({
   person,
   departments,
+  designations,
   roleGroups,
   onOpenChange,
   onDone,
 }: {
   person: PersonRow;
   departments: DepartmentOption[];
+  designations: DesignationOption[];
   roleGroups: RoleGroup[];
   onOpenChange: (open: boolean) => void;
   onDone: (message: string) => void;
@@ -447,6 +465,7 @@ function EditDialog({
             <DialogDescription>{person.email}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
+            <DesignationSelect designations={designations} defaultValue={person.designationId ?? ""} />
             <DepartmentSelect departments={departments} defaultValue={person.departmentId ?? ""} />
             {person.isMe ? (
               <p className="text-small text-text-2">
@@ -627,6 +646,40 @@ function StandInDialog({
 }
 
 // ───────────── Shared fields ─────────────
+
+/** One from the client's list, none, or a new one typed in (added to the
+ *  list when the form is saved). */
+function DesignationSelect({ designations, defaultValue = "" }: { designations: DesignationOption[]; defaultValue?: string }) {
+  const [value, setValue] = useState(defaultValue);
+  return (
+    <div className="flex flex-col gap-2">
+      <SelectField
+        label="Designation"
+        name="designation_id"
+        optional
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        options={[
+          { value: "", label: "No designation" },
+          ...designations.map((d) => ({ value: d.id, label: d.name })),
+          { value: NEW_DESIGNATION, label: "Add a new designation…" },
+        ]}
+        help={value === NEW_DESIGNATION ? undefined : "Their job title, e.g. Assistant Professor. It gives no access; roles do."}
+      />
+      {value === NEW_DESIGNATION && (
+        <TextField
+          label="New designation"
+          name="new_designation"
+          maxLength={80}
+          autoComplete="off"
+          autoFocus
+          placeholder="e.g. Lab Technician"
+          help="Added to the list for everyone in this organisation."
+        />
+      )}
+    </div>
+  );
+}
 
 function DepartmentSelect({ departments, defaultValue = "" }: { departments: DepartmentOption[]; defaultValue?: string }) {
   return (

@@ -11,7 +11,7 @@ import { requestOrigin } from "@/lib/request-origin";
 import { deliverSignInDetails, noticeAddedToOrg } from "@/lib/sign-in-details";
 import { createWithPassword, setTemporaryPassword } from "@/lib/supabase/auth-admin";
 import { makeTempPassword, type AccountDetails } from "@/lib/temp-password";
-import { mergeRoles } from "./people-table";
+import { cleanDesignationName, designationNameProblem, mergeRoles, parseDesignationChoice, type DesignationChoice } from "./people-table";
 
 // People & departments (Admins only). Each action re-checks the Admin on the
 // server (requireAdmin); the database checks again (RLS, org_add_member,
@@ -53,6 +53,8 @@ export async function invitePerson(_prev: PersonResult, formData: FormData): Pro
   if (roles.length === 0) return fail("Choose at least one role.");
   const department = optionalId(formData, "department_id");
   if (department === undefined) return fail("Choose a department from the list.");
+  const title = parseDesignationChoice(text(formData, "designation_id"), text(formData, "new_designation"));
+  if ("error" in title) return fail(title.error);
 
   const add = () =>
     supabase.rpc("org_add_member", {
@@ -66,9 +68,10 @@ export async function invitePerson(_prev: PersonResult, formData: FormData): Pro
   const first = await add();
   if (first.error) return fail(plainDbError(first.error, TRY_AGAIN));
   if (first.data === "added") {
+    const titled = await setDesignationByEmail(supabase, ctx.brand.id, parsed.data.email, title.choice);
     await noticeAddedToOrg({ email: parsed.data.email, personName: parsed.data.full_name, orgName: ctx.brand.name, origin });
     refresh();
-    return ok(`${parsed.data.email} already had an AssetNXG account and can sign in now with their own password.`);
+    return ok(`${parsed.data.email} already had an AssetNXG account and can sign in now with their own password.${titled}`);
   }
   if (first.data === "already_member") return fail(`${parsed.data.email} is already in ${ctx.brand.name}.`);
 
@@ -87,10 +90,11 @@ export async function invitePerson(_prev: PersonResult, formData: FormData): Pro
   if (second.data !== "added" && second.data !== "already_member") {
     return fail("The account was made, but it wasn't ready yet. Try again in a minute.");
   }
+  const titled = await setDesignationByEmail(supabase, ctx.brand.id, parsed.data.email, title.choice);
   refresh();
-  if (!created.ok) return ok(`${parsed.data.email} already had an AssetNXG account and can sign in now with their own password.`);
+  if (!created.ok) return ok(`${parsed.data.email} already had an AssetNXG account and can sign in now with their own password.${titled}`);
 
-  return deliver(ctx, supabase, origin, {
+  const result = await deliver(ctx, supabase, origin, {
     kind: "created",
     userId: created.userId,
     email: parsed.data.email,
@@ -100,6 +104,7 @@ export async function invitePerson(_prev: PersonResult, formData: FormData): Pro
     departmentId: department ?? null,
     password,
   });
+  return result.success && titled ? { ...result, success: result.success + titled } : result;
 }
 
 /** Mark the temporary password, email it, and hand the details back to
@@ -144,7 +149,47 @@ async function deliver(
   };
 }
 
-/** Change a person's roles and department. Your own roles can't change. */
+/** The designation chosen on the form, as an id: a new one is added to the
+ *  client's list first (or the existing one with that name is used). */
+async function resolveDesignation(
+  supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"],
+  orgId: string,
+  choice: DesignationChoice,
+): Promise<{ id: string | null } | { error: string }> {
+  if (choice.kind === "none") return { id: null };
+  if (choice.kind === "existing") return { id: choice.id };
+  const added = await supabase.from("designations").insert({ organization_id: orgId, name: choice.name }).select("id").single();
+  if (!added.error) return { id: added.data.id };
+  if (added.error.code !== "23505") return { error: plainDbError(added.error, TRY_AGAIN) };
+  // Already on the list (names ignore case): use that one.
+  const existing = await supabase.from("designations").select("id").eq("organization_id", orgId).eq("name", choice.name).maybeSingle();
+  return existing.data ? { id: existing.data.id } : { error: TRY_AGAIN };
+}
+
+/** After adding someone: set their designation. Returns "" when done, or a
+ *  sentence to add to the message when it couldn't be saved. */
+async function setDesignationByEmail(
+  supabase: Awaited<ReturnType<typeof requireAdmin>>["supabase"],
+  orgId: string,
+  email: string,
+  choice: DesignationChoice,
+): Promise<string> {
+  if (choice.kind === "none") return "";
+  const notSaved = " Their designation wasn't saved: edit them to set it.";
+  const title = await resolveDesignation(supabase, orgId, choice);
+  if ("error" in title) return notSaved;
+  const member = await supabase
+    .from("memberships")
+    .select("id, profile:profiles!memberships_user_id_fkey!inner(email)")
+    .eq("organization_id", orgId)
+    .eq("profile.email", email)
+    .maybeSingle();
+  if (member.error || !member.data) return notSaved;
+  const { error } = await supabase.from("memberships").update({ designation_id: title.id }).eq("id", member.data.id).eq("organization_id", orgId);
+  return error ? notSaved : "";
+}
+
+/** Change a person's designation, roles and department. Your own roles can't change. */
 export async function updatePerson(membershipId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (!z.uuid().safeParse(membershipId).success) return fail(TRY_AGAIN);
@@ -162,6 +207,11 @@ export async function updatePerson(membershipId: string, _prev: ActionState, for
   const department = optionalId(formData, "department_id");
   if (department === undefined) return fail("Choose a department from the list.");
 
+  const choice = parseDesignationChoice(text(formData, "designation_id"), text(formData, "new_designation"));
+  if ("error" in choice) return fail(choice.error);
+  const title = await resolveDesignation(supabase, ctx.brand.id, choice.choice);
+  if ("error" in title) return fail(title.error);
+
   const isMe = current.data.user_id === ctx.user.id;
   const offered = roleGroupsFor(ctx.modules).flatMap((g) => g.roles.map((r) => r.role));
   const roles = isMe
@@ -171,7 +221,7 @@ export async function updatePerson(membershipId: string, _prev: ActionState, for
 
   const { error } = await supabase
     .from("memberships")
-    .update(isMe ? { department_id: department } : { roles, department_id: department })
+    .update(isMe ? { designation_id: title.id, department_id: department } : { roles, designation_id: title.id, department_id: department })
     .eq("id", membershipId)
     .eq("organization_id", ctx.brand.id);
   if (error) return fail(plainDbError(error, TRY_AGAIN));
@@ -286,6 +336,41 @@ export async function removeStandIn(id: string): Promise<ActionState> {
 
   refresh();
   return ok("Stand-in removed.");
+}
+
+// ───────────── Designations ─────────────
+
+/** Add (id = null) or rename a designation on the client's list. */
+export async function saveDesignation(id: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { ctx, supabase } = await requireAdmin();
+  if (id !== null && !z.uuid().safeParse(id).success) return fail(TRY_AGAIN);
+  const name = cleanDesignationName(text(formData, "name"));
+  const problem = designationNameProblem(name);
+  if (problem) return fail(problem);
+  const duplicate = `“${name}” is already on the list.`;
+
+  if (id === null) {
+    const { error } = await supabase.from("designations").insert({ organization_id: ctx.brand.id, name });
+    if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
+    refresh();
+    return ok(`${name} added.`);
+  }
+  const { data, error } = await supabase.from("designations").update({ name }).eq("id", id).eq("organization_id", ctx.brand.id).select("id");
+  if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
+  if (!data?.length) return fail("This designation no longer exists. Refresh the page.");
+  refresh();
+  return ok("Saved. Everyone with it shows the new name.");
+}
+
+/** Take a designation off the list; the people who had it are left with none. */
+export async function deleteDesignation(id: string): Promise<ActionState> {
+  const { ctx, supabase } = await requireAdmin();
+  if (!z.uuid().safeParse(id).success) return fail(TRY_AGAIN);
+  const { data, error } = await supabase.from("designations").delete().eq("id", id).eq("organization_id", ctx.brand.id).select("name");
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  if (!data?.length) return fail("This designation no longer exists. Refresh the page.");
+  refresh();
+  return ok(`${data[0].name} removed from the list.`);
 }
 
 // ───────────── Departments ─────────────

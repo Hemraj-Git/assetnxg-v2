@@ -122,18 +122,22 @@ export function assistantTools(ctx: ToolContext) {
         return out({ items: (data ?? []).map((r) => ({ code: r.code, place: places.get(r.id), floor: r.floor, status: r.status, link: notificationHref("rooms", r.id) })) });
       }
       if (kind === "person") {
-        const [{ data }, depts] = await Promise.all([
-          supabase.from("memberships").select("user_id, roles, department_id, profile:profiles!memberships_user_id_fkey(full_name, email, is_support)").eq("organization_id", orgId),
+        const [{ data }, depts, titles] = await Promise.all([
+          supabase.from("memberships").select("user_id, roles, department_id, designation_id, profile:profiles!memberships_user_id_fkey(full_name, email, is_support)").eq("organization_id", orgId),
           supabase.from("departments").select("id, name").eq("organization_id", orgId),
+          supabase.from("designations").select("id, name").eq("organization_id", orgId),
         ]);
         const dept = new Map((depts.data ?? []).map((d) => [d.id, d.name]));
+        const title = new Map((titles.data ?? []).map((d) => [d.id, d.name]));
+        const titleOf = (id: string | null) => (id ? (title.get(id) ?? null) : null);
         const needle = q.toLowerCase();
         const items = (data ?? [])
           .filter((m) => m.profile && !m.profile.is_support)
-          .filter((m) => `${m.profile?.full_name ?? ""} ${m.profile?.email ?? ""}`.toLowerCase().includes(needle))
+          .filter((m) => `${m.profile?.full_name ?? ""} ${m.profile?.email ?? ""} ${titleOf(m.designation_id) ?? ""}`.toLowerCase().includes(needle))
           .slice(0, n)
           .map((m) => ({
             name: m.profile?.full_name || m.profile?.email,
+            designation: titleOf(m.designation_id),
             roles: m.roles.map((r) => ROLE_LABELS[r]).join(", "),
             department: m.department_id ? (dept.get(m.department_id) ?? null) : null,
           }));

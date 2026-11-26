@@ -11,10 +11,10 @@ import { PeopleView } from "./people-view";
 
 export const metadata: Metadata = { title: "People" };
 
-// Staff of this organisation: invite, roles, department, remove (02 People).
+// Staff of this organisation: invite, designation, roles, department, remove (02 People).
 export default async function PeoplePage({ searchParams }: PageProps<"/admin/people">) {
   const { ctx, supabase } = await requireAdmin();
-  const { people, departments } = await loadPeopleAndDepartments(supabase, ctx.brand.id, ctx.user.id, ctx.timeZone);
+  const { people, departments, designations } = await loadPeopleAndDepartments(supabase, ctx.brand.id, ctx.user.id, ctx.timeZone);
 
   const params = parseTableParams(await searchParams, PEOPLE_TABLE);
   const result = applyTableParams(people, params, { searchText: personSearchText, sortValue: personSortValue });
@@ -33,6 +33,7 @@ export default async function PeoplePage({ searchParams }: PageProps<"/admin/peo
         params={{ ...params, page: result.page }}
         everyone={people.length}
         departments={departmentTree(departments).map((d) => ({ id: d.id, path: d.path }))}
+        designations={designations.map((d) => ({ id: d.id, name: d.name }))}
         roleGroups={roleGroupsFor(ctx.modules)}
         timeZone={ctx.timeZone}
         staff={people

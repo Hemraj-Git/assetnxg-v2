@@ -3,7 +3,7 @@ import "server-only";
 import { todayIso } from "@/lib/dates";
 import { departmentTree } from "@/lib/departments";
 import type { createClient } from "@/lib/supabase/server";
-import type { Approval, DepartmentRow, PersonRow, StandIn } from "./people-table";
+import type { Approval, DepartmentRow, DesignationRow, PersonRow, StandIn } from "./people-table";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -16,14 +16,14 @@ export async function loadPeopleAndDepartments(
   orgId: string,
   myId: string,
   timeZone: string,
-): Promise<{ people: PersonRow[]; departments: DepartmentRow[] }> {
+): Promise<{ people: PersonRow[]; departments: DepartmentRow[]; designations: DesignationRow[] }> {
   const today = todayIso(timeZone);
 
-  const [members, depts, approvers, standIns] = await Promise.all([
+  const [members, depts, approvers, standIns, titles] = await Promise.all([
     supabase
       .from("memberships")
       .select(
-        "id, user_id, roles, department_id, created_at, profile:profiles!memberships_user_id_fkey(full_name, email, phone, first_signed_in_at, is_support, must_set_password)",
+        "id, user_id, roles, designation_id, department_id, created_at, profile:profiles!memberships_user_id_fkey(full_name, email, phone, first_signed_in_at, is_support, must_set_password)",
       )
       .eq("organization_id", orgId)
       .eq("support_access", false),
@@ -38,11 +38,14 @@ export async function loadPeopleAndDepartments(
       .eq("organization_id", orgId)
       .gte("ends_on", today)
       .order("starts_on"),
+    supabase.from("designations").select("id, name").eq("organization_id", orgId),
   ]);
   if (members.error) throw new Error(`Could not load people: ${members.error.message}`);
   if (depts.error) throw new Error(`Could not load departments: ${depts.error.message}`);
   if (approvers.error) throw new Error(`Could not load approvers: ${approvers.error.message}`);
   if (standIns.error) throw new Error(`Could not load stand-ins: ${standIns.error.message}`);
+  if (titles.error) throw new Error(`Could not load designations: ${titles.error.message}`);
+  const titleOf = new Map(titles.data.map((t) => [t.id, t.name]));
 
   const staff = members.data.filter(
     (m) => m.profile && !m.profile.is_support && m.roles.some((r) => r !== "guest"),
@@ -83,6 +86,8 @@ export async function loadPeopleAndDepartments(
     email: m.profile?.email ?? "",
     phone: m.profile?.phone ?? null,
     roles: m.roles.filter((r) => r !== "guest"),
+    designationId: m.designation_id,
+    designation: m.designation_id ? (titleOf.get(m.designation_id) ?? null) : null,
     departmentId: m.department_id,
     departmentPath: m.department_id ? (pathOf.get(m.department_id) ?? null) : null,
     heads: depts.data
@@ -114,5 +119,9 @@ export async function loadPeopleAndDepartments(
     peopleCount: count.get(d.id) ?? 0,
   }));
 
-  return { people, departments };
+  const designations: DesignationRow[] = titles.data
+    .map((t) => ({ id: t.id, name: t.name, peopleCount: staff.filter((m) => m.designation_id === t.id).length }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+
+  return { people, departments, designations };
 }

@@ -14,6 +14,9 @@ export type PersonRow = {
   email: string;
   phone: string | null;
   roles: AppRole[];
+  /** Their job title in this client, from the client's list (owner, 26-11-2026). */
+  designationId: string | null;
+  designation: string | null;
   departmentId: string | null;
   /** "Academics › Marine Engineering", or null. */
   departmentPath: string | null;
@@ -61,20 +64,29 @@ export type DepartmentRow = {
   peopleCount: number;
 };
 
+export type DesignationRow = {
+  id: string;
+  name: string;
+  /** People on the staff list with it. */
+  peopleCount: number;
+};
+
 export const PEOPLE_TABLE: TableDefaults = {
-  sortable: ["name", "roles", "department", "status", "added"],
+  sortable: ["name", "designation", "roles", "department", "status", "added"],
   sort: "name",
   dir: "asc",
 };
 
 export function personSearchText(p: PersonRow): string {
-  return [p.name, p.email, p.phone ?? "", roleSummary(p.roles), p.departmentPath ?? ""].join(" ");
+  return [p.name, p.email, p.phone ?? "", p.designation ?? "", roleSummary(p.roles), p.departmentPath ?? ""].join(" ");
 }
 
 export function personSortValue(p: PersonRow, column: string): string | number | null {
   switch (column) {
     case "name":
       return p.name;
+    case "designation":
+      return p.designation;
     case "roles":
       return roleSummary(p.roles);
     case "department":
@@ -86,6 +98,39 @@ export function personSortValue(p: PersonRow, column: string): string | number |
     default:
       return null;
   }
+}
+
+/** The picker's value for "Add a new designation…". */
+export const NEW_DESIGNATION = "new";
+
+/** "  Lab   technician " → "Lab technician" (the database does the same). */
+export function cleanDesignationName(name: string): string {
+  return name.trim().replace(/\s+/g, " ");
+}
+
+/** A designation's name: 1 to 80 characters. Null when it's fine. */
+export function designationNameProblem(name: string): string | null {
+  const n = cleanDesignationName(name);
+  if (!n) return "Enter the designation.";
+  if (n.length > 80) return "Keep the designation under 80 characters.";
+  return null;
+}
+
+export type DesignationChoice = { kind: "none" } | { kind: "existing"; id: string } | { kind: "new"; name: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** What the person form chose: nothing, one from the list, or a new one typed in. */
+export function parseDesignationChoice(value: string, newName: string): { choice: DesignationChoice } | { error: string } {
+  const v = value.trim();
+  if (!v) return { choice: { kind: "none" } };
+  if (v === NEW_DESIGNATION) {
+    const problem = designationNameProblem(newName);
+    if (problem) return { error: problem === "Enter the designation." ? "Type the new designation, or choose one from the list." : problem };
+    return { choice: { kind: "new", name: cleanDesignationName(newName) } };
+  }
+  if (!UUID.test(v)) return { error: "Choose a designation from the list." };
+  return { choice: { kind: "existing", id: v } };
 }
 
 /**

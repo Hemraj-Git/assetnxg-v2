@@ -956,6 +956,38 @@ export type Database = {
           },
         ]
       }
+      designations: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "designations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           asset_ids: string[]
@@ -1404,6 +1436,7 @@ export type Database = {
         Row: {
           created_at: string
           department_id: string | null
+          designation_id: string | null
           id: string
           organization_id: string
           roles: Database["public"]["Enums"]["app_role"][]
@@ -1414,6 +1447,7 @@ export type Database = {
         Insert: {
           created_at?: string
           department_id?: string | null
+          designation_id?: string | null
           id?: string
           organization_id: string
           roles: Database["public"]["Enums"]["app_role"][]
@@ -1424,6 +1458,7 @@ export type Database = {
         Update: {
           created_at?: string
           department_id?: string | null
+          designation_id?: string | null
           id?: string
           organization_id?: string
           roles?: Database["public"]["Enums"]["app_role"][]
