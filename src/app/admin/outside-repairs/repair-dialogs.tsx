@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { addDays, formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -135,8 +136,8 @@ export function SendRepairDialog({
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Sent on" name="sent_on" placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(today)} />
-              <TextField label="Expected back" name="expected_back_on" placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(addDays(today, 7))} />
+              <DateField label="Sent on" name="sent_on" defaultValue={formatDate(today)} />
+              <DateField label="Expected back" name="expected_back_on" defaultValue={formatDate(addDays(today, 7))} />
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <TextField label="Gate pass / challan no." name="dispatch_ref" optional maxLength={60} />
@@ -178,11 +179,9 @@ export function EditRepairDialog({ repair, onClose, onDone }: { repair: RepairRo
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
-            <TextField
+            <DateField
               label="Expected back"
               name="expected_back_on"
-              placeholder="DD-MM-YYYY"
-              inputMode="numeric"
               defaultValue={formatDate(repair.expectedBackOn)}
               help="A new date means Admins are told again if that one passes too."
             />
@@ -223,7 +222,7 @@ export function ReturnDialog({ repair, today, onClose, onDone }: { repair: Repai
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
-            <TextField label="Came back on" name="returned_on" placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(today)} />
+            <DateField label="Came back on" name="returned_on" defaultValue={formatDate(today)} />
             <SelectField
               label="Outcome"
               name="outcome"

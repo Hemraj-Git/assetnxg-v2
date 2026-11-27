@@ -36,6 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DateField } from "@/components/ui/date-field";
 import { SelectField, TextField } from "@/components/ui/field";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
@@ -268,7 +269,7 @@ function AssignDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
             help="Sorted by skill match, then lowest workload."
           />
           <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-            <TextField label="Due date" name="due" placeholder="DD-MM-YYYY" />
+            <DateField label="Due date" name="due" />
             <TextField label="Due time" name="time" placeholder="16:00" />
           </div>
           <TextField label="Note for the technician" name="note" optional />

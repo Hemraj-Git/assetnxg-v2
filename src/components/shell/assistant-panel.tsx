@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { ArrowUp, Check, CircleCheck, History, Loader2, MessageSquarePlus, Pencil, Sparkles, Square, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DetailDrawer, DrawerHeader } from "@/components/ui/detail-drawer";
+import { DateInput } from "@/components/ui/date-field";
 import { inputClass } from "@/components/ui/field";
 import {
   cancelAssistantAction,
@@ -335,11 +336,10 @@ function ActionCard({ action, onChange, onNavigate }: { action: ChatAction; onCh
         <div className="flex flex-col gap-2">
           {fields.map((f) => (
             <label key={f.key} className="flex flex-col gap-1">
-              <span className="text-xs text-text-2">
-                {f.label}
-                {f.type === "date" ? " (DD-MM-YYYY)" : ""}
-              </span>
-              {f.type === "textarea" ? (
+              <span className="text-xs text-text-2">{f.label}</span>
+              {f.type === "date" ? (
+                <DateInput label={f.label} value={values[f.key] ?? ""} onChange={(x) => setValues((v) => ({ ...v, [f.key]: x }))} className="w-full" />
+              ) : f.type === "textarea" ? (
                 <textarea rows={3} value={values[f.key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} className={cn(inputClass, "h-auto py-1.5")} />
               ) : f.type === "priority" ? (
                 <select value={values[f.key] ?? "medium"} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} className={cn(inputClass, "h-8")}>

@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { formatDate, parseDisplayDate } from "@/lib/dates";
 import { firstDueProblem, latestFirstDue } from "@/lib/schedules";
@@ -160,13 +161,11 @@ export function StartScheduleDialog({
                 ))}
               </div>
               {when === "pick" && (
-                <TextField
+                <DateField
                   label="Date"
                   name="first_due"
-                  placeholder="DD-MM-YYYY"
-                  inputMode="numeric"
                   value={picked}
-                  onChange={(e) => setPicked(e.target.value)}
+                  onChange={setPicked}
                   help={`From today to ${formatDate(latestFirstDue(today))}.`}
                   className="sm:max-w-56"
                 />

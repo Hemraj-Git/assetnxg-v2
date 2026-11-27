@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { FormMessage, TextField, inputClass } from "@/components/ui/field";
 import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
@@ -80,7 +81,7 @@ export function RequisitionDialog({
             </label>
             <textarea id="req-why" rows={2} maxLength={2000} value={justification} onChange={(e) => setJustification(e.target.value)} className={cn(inputClass, "h-auto min-h-16 py-2")} />
           </div>
-          <TextField label="Needed by" name="req-needed" optional value={neededBy} onChange={(e) => setNeededBy(e.target.value)} placeholder="DD-MM-YYYY" className="sm:max-w-48" />
+          <DateField label="Needed by" name="req-needed" optional value={neededBy} onChange={setNeededBy} className="sm:max-w-48" />
 
           <fieldset className="flex flex-col gap-2 rounded-sm border border-border p-3">
             <label className="flex items-start gap-2 text-[13.5px]">

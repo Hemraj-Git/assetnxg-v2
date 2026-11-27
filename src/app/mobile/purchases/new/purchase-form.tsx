@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Plus, Send, Trash2, Zap } from "lucide-react";
-import { Button, Card, ScreenHeader, SelectField, SettingRow, StickyActionBar, TextAreaField, TextButton, TextField, Toast, Toggle } from "@/components/field";
+import { DateField, Button, Card, ScreenHeader, SelectField, SettingRow, StickyActionBar, TextAreaField, TextButton, TextField, Toast, Toggle } from "@/components/field";
 import { formatAmount } from "@/lib/money";
 import { URGENT_BASIS_LABEL, itemProblem, itemsTotal, type ItemDraft, type UrgentBasis } from "@/lib/procurement";
 import { saveRequisition } from "@/lib/requisition-actions";
@@ -57,7 +57,7 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
         ) : null}
         <TextField label="What is it for?" required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Two multimeters for the lab" error={tried && !title.trim() ? "Give it a short title." : undefined} />
         <TextAreaField label="Why is it needed?" rows={3} maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} hint="Optional. Helps the approvers decide." />
-        <TextField label="Needed by" inputMode="numeric" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} placeholder="DD-MM-YYYY" hint="Optional." />
+        <DateField label="Needed by" value={neededBy} onChange={setNeededBy} hint="Optional." />
 
         <Card className="gap-3">
           <SettingRow icon={Zap} title="Urgent" description="Goes straight to the Dean or Director; one quotation is enough.">

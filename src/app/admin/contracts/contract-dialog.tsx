@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { CONTRACT_KINDS, KIND_LABEL, needsVendor, type ContractKind } from "@/lib/contracts";
 import { addDays, daysBetween, formatDate } from "@/lib/dates";
@@ -106,8 +107,8 @@ export function ContractDialog({
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
-              <TextField label="Starts" name="starts_on" placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(startDefault)} />
-              <TextField label="Ends" name="ends_on" placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(endDefault)} />
+              <DateField label="Starts" name="starts_on" defaultValue={formatDate(startDefault)} />
+              <DateField label="Ends" name="ends_on" defaultValue={formatDate(endDefault)} />
               <TextField
                 label="Contract no."
                 name="contract_no"

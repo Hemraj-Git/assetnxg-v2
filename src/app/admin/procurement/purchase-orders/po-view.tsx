@@ -10,6 +10,7 @@ import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
+import { DateField } from "@/components/ui/date-field";
 import { TextField, inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -403,7 +404,7 @@ export function PoView({
           title={`Vendor acknowledged ${open.code}`}
           description="When the vendor confirmed the order, and their reference if they gave one."
           fields={[
-            { key: "on", label: "Acknowledged on", initial: today, required: true, placeholder: "DD-MM-YYYY" },
+            { key: "on", label: "Acknowledged on", initial: today, required: true, date: true },
             { key: "ref", label: "Their reference", initial: "", placeholder: "Optional" },
           ]}
           button="Record"
@@ -470,7 +471,7 @@ function ChangeDialog({
           <DialogDescription>Items and prices come from the selected quotation and don&apos;t change here.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
-          <TextField label="Deliver by" name="po-by" optional placeholder="DD-MM-YYYY" value={deliverBy} onChange={(e) => setDeliverBy(e.target.value)} className="sm:max-w-48" />
+          <DateField label="Deliver by" name="po-by" optional value={deliverBy} onChange={setDeliverBy} className="sm:max-w-48" />
           <Area id="po-address" label="Deliver to" value={address} onChange={setAddress} max={500} rows={2} />
           <Area id="po-terms" label="Terms and conditions" value={terms} onChange={setTerms} max={5000} rows={6} />
           <Area id="po-notes" label="Notes" value={notes} onChange={setNotes} max={2000} rows={2} />
@@ -499,7 +500,7 @@ function Area({ id, label, value, onChange, max, rows }: { id: string; label: st
   );
 }
 
-type Field = { key: string; label: string; initial: string; required?: boolean; placeholder?: string; multiline?: boolean };
+type Field = { key: string; label: string; initial: string; required?: boolean; placeholder?: string; multiline?: boolean; date?: boolean };
 
 /** A short confirm-with-a-few-fields dialog. */
 export function SimpleDialog({
@@ -551,6 +552,15 @@ export function SimpleDialog({
                   className={cn(inputClass, "h-auto min-h-20 py-2")}
                 />
               </div>
+            ) : f.date ? (
+              <DateField
+                key={f.key}
+                label={f.label}
+                name={`sd-${f.key}`}
+                value={values[f.key]}
+                onChange={(x) => setValues((v) => ({ ...v, [f.key]: x }))}
+                error={tried && f.required && !values[f.key].trim() ? "Needed." : undefined}
+              />
             ) : (
               <TextField
                 key={f.key}

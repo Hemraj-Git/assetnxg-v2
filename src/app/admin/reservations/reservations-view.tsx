@@ -17,6 +17,7 @@ import {
   DrawerSection,
 } from "@/components/ui/detail-drawer";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DateInput } from "@/components/ui/date-field";
 import { inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
@@ -165,7 +166,7 @@ export function ReservationsView({
               <label htmlFor="grid-date" className="sr-only">
                 Go to date
               </label>
-              <input id="grid-date" value={jump} onChange={(e) => setJump(e.target.value)} inputMode="numeric" placeholder="DD-MM-YYYY" className={cn(inputClass, "h-8 w-32")} />
+              <DateInput id="grid-date" label="Go to date" value={jump} onChange={setJump} className="w-40" />
               <Button type="submit" variant="ghost" size="sm">
                 Go
               </Button>

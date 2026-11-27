@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -119,7 +120,7 @@ export function CreateInspectionDialog({
               </div>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Due date" name="due_on" placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(today)} />
+              <DateField label="Due date" name="due_on" defaultValue={formatDate(today)} />
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="assigned_to" className="flex items-baseline gap-1.5 text-[13px] leading-[18px] font-medium">
                   Inspector <span className="text-xs font-normal text-text-3">(optional)</span>

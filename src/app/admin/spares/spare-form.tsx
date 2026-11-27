@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState, type ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
 import { SelectField, TextField } from "@/components/ui/field";
 import { specInputValue } from "@/lib/assets";
 import { formatDate } from "@/lib/dates";
@@ -143,13 +144,11 @@ export function SpareForm({ refs, spare }: { refs: AssetRefs; spare: SpareRecord
             options={[{ value: "", label: "Not recorded" }, ...refs.vendors.map((x) => ({ value: x.id, label: `${x.name} · ${x.code}` }))]}
             help={refs.vendors.length === 0 ? <>No vendors yet. <Link href="/admin/vendors">Add them in Vendors</Link>.</> : undefined}
           />
-          <TextField label="Purchase date" name="purchase_date" optional placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(spare?.purchaseDate)} />
-          <TextField
+          <DateField label="Purchase date" name="purchase_date" optional defaultValue={formatDate(spare?.purchaseDate)} />
+          <DateField
             label="Warranty until"
             name="warranty_till"
             optional
-            placeholder="DD-MM-YYYY"
-            inputMode="numeric"
             defaultValue={formatDate(spare?.warrantyTill)}
             help="Carried to the asset as a warranty when deployed."
           />
@@ -166,19 +165,28 @@ export function SpareForm({ refs, spare }: { refs: AssetRefs; spare: SpareRecord
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
-            {sub.fields.map((f) => (
-              <TextField
-                key={`${sub.id}-${f.key}`}
-                label={f.label}
-                name={`spec:${f.key}`}
-                optional={!f.required}
-                maxLength={200}
-                inputMode={f.type === "number" ? "decimal" : f.type === "date" ? "numeric" : undefined}
-                placeholder={f.type === "date" ? "DD-MM-YYYY" : undefined}
-                suffix={f.unit ?? undefined}
-                defaultValue={spare && spare.subCategoryId === sub.id ? specInputValue(f, spare.specValues[f.key]) : ""}
-              />
-            ))}
+            {sub.fields.map((f) =>
+              f.type === "date" ? (
+                <DateField
+                  key={`${sub.id}-${f.key}`}
+                  label={f.label}
+                  name={`spec:${f.key}`}
+                  optional={!f.required}
+                  defaultValue={spare && spare.subCategoryId === sub.id ? specInputValue(f, spare.specValues[f.key]) : ""}
+                />
+              ) : (
+                <TextField
+                  key={`${sub.id}-${f.key}`}
+                  label={f.label}
+                  name={`spec:${f.key}`}
+                  optional={!f.required}
+                  maxLength={200}
+                  inputMode={f.type === "number" ? "decimal" : undefined}
+                  suffix={f.unit ?? undefined}
+                  defaultValue={spare && spare.subCategoryId === sub.id ? specInputValue(f, spare.specValues[f.key]) : ""}
+                />
+              ),
+            )}
           </div>
         )}
       </Group>

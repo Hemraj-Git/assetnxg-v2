@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { ArrowDown, ArrowUp, Download, Printer, RefreshCw, Star } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-field";
 import { inputClass } from "@/components/ui/field";
 import { formatDate, formatTime, parseDisplayDate } from "@/lib/dates";
 import { currencySymbol, formatAmount } from "@/lib/money";
@@ -129,10 +130,10 @@ export function ReportFilters({
       {filters.includes("dates") && (
         <>
           <Field label={`${dateLabel ?? "Date"} from`} id="r-from">
-            <input id="r-from" value={from} onChange={(e) => setFrom(e.target.value)} inputMode="numeric" placeholder="DD-MM-YYYY" className={cn(inputClass, "h-9 w-32")} />
+            <DateInput id="r-from" label={`${dateLabel ?? "Date"} from`} value={from} onChange={setFrom} optional className="w-40" />
           </Field>
           <Field label="to" id="r-to">
-            <input id="r-to" value={to} onChange={(e) => setTo(e.target.value)} inputMode="numeric" placeholder="DD-MM-YYYY" className={cn(inputClass, "h-9 w-32")} />
+            <DateInput id="r-to" label={`${dateLabel ?? "Date"} to`} value={to} onChange={setTo} optional className="w-40" />
           </Field>
         </>
       )}

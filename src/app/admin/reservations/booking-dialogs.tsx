@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { formatDate, parseDisplayDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -92,15 +93,13 @@ export function BookDialog({
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Date" name="from" placeholder="DD-MM-YYYY" inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} />
-              <TextField
+              <DateField label="Date" name="from" value={from} onChange={setFrom} />
+              <DateField
                 label="Until"
                 name="to"
                 optional
-                placeholder="DD-MM-YYYY"
-                inputMode="numeric"
                 value={to}
-                onChange={(e) => setTo(e.target.value)}
+                onChange={setTo}
                 help="For the same hours on several days."
               />
             </div>

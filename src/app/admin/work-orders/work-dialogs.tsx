@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { PRIORITY_LABEL, SLA_PRIORITIES } from "@/lib/categories";
 import { formatDate } from "@/lib/dates";
@@ -183,7 +184,7 @@ export function CreateWorkDialog({
             )}
             <div className="grid gap-4 sm:grid-cols-3">
               <SelectField label="Priority" name="priority" defaultValue="medium" options={PRIORITY_OPTIONS} />
-              <TextField label="Due date" name="due_on" placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(today)} />
+              <DateField label="Due date" name="due_on" defaultValue={formatDate(today)} />
               {kind === "preventive" && (
                 <SelectField
                   label="Checklist"
@@ -289,7 +290,7 @@ export function EditWorkDialog({ job, onClose, onDone }: { job: WorkOrderRow; on
             <TextField label="Title" name="title" maxLength={160} defaultValue={job.title} />
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectField label="Priority" name="priority" defaultValue={job.priority} options={PRIORITY_OPTIONS} />
-              <TextField label="Due date" name="due_on" placeholder="DD-MM-YYYY" inputMode="numeric" defaultValue={formatDate(job.dueOn)} />
+              <DateField label="Due date" name="due_on" defaultValue={formatDate(job.dueOn)} />
             </div>
             <TextArea label={job.kind === "corrective" ? "What's wrong" : "Scope"} name="issue_logged" optional maxLength={2000} defaultValue={job.issueLogged ?? ""} />
             <TextArea label="Instructions to the field" name="instructions" optional maxLength={2000} defaultValue={job.instructions ?? ""} />

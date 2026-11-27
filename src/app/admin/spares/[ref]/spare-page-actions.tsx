@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { formatDate } from "@/lib/dates";
@@ -239,11 +240,9 @@ function DeployDialog({
                 defaultValue={spare.quantity === 1 ? (spare.serialNo ?? "") : ""}
                 help="Of this unit."
               />
-              <TextField
+              <DateField
                 label="Installation date"
                 name="installation_date"
-                placeholder="DD-MM-YYYY"
-                inputMode="numeric"
                 defaultValue={formatDate(today)}
                 help="Locked once saved."
               />

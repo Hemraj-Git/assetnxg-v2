@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { BadgeCheck, Pencil, Plus, Send, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
@@ -381,8 +382,8 @@ function QuotationDialog({
               help={taken.size ? "Vendors who already quoted aren't listed." : undefined}
             />
             <TextField label="Vendor's reference" name="quo-ref" optional maxLength={80} value={vendorRef} onChange={(e) => setVendorRef(e.target.value)} />
-            <TextField label="Quoted on" name="quo-on" optional placeholder="DD-MM-YYYY" value={quotedOn} onChange={(e) => setQuotedOn(e.target.value)} />
-            <TextField label="Valid until" name="quo-until" optional placeholder="DD-MM-YYYY" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+            <DateField label="Quoted on" name="quo-on" optional value={quotedOn} onChange={setQuotedOn} />
+            <DateField label="Valid until" name="quo-until" optional value={validUntil} onChange={setValidUntil} />
             <TextField label="Delivery (days)" name="quo-days" optional inputMode="numeric" value={deliveryDays} onChange={(e) => setDeliveryDays(e.target.value)} />
           </div>
 

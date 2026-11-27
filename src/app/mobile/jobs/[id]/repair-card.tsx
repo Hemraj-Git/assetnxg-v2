@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { CalendarClock, PackageCheck, Truck } from "lucide-react";
-import { BottomSheet, Button, Card, CardTitle, PhotoCapture, SegmentedControl, SelectField, TextAreaField, TextButton, TextField, Timeline } from "@/components/field";
+import { DateField, BottomSheet, Button, Card, CardTitle, PhotoCapture, SegmentedControl, SelectField, TextAreaField, TextButton, TextField, Timeline } from "@/components/field";
 import { usePhotoSlots } from "@/components/field/use-photo-slots";
 import { addDays, formatDate } from "@/lib/dates";
 import { expectedBackText } from "@/lib/field-jobs";
@@ -150,8 +150,8 @@ function SendSheet({ jobId, vendors, today, onClose, onDone, onError }: { jobId:
       <SelectField label="Vendor" required placeholder="Choose the vendor" value={vendorId} onChange={(e) => setVendorId(e.target.value)} options={vendors.map((v) => ({ value: v.id, label: v.name }))} />
       <SegmentedControl label="How it went" value={sentBy} onChange={setSentBy} options={[{ value: "technician", label: "I took it" }, { value: "vendor", label: "Vendor collected" }]} />
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="Sent on" inputMode="numeric" value={sentOn} onChange={(e) => setSentOn(e.target.value)} />
-        <TextField label="Expected back" inputMode="numeric" value={backOn} onChange={(e) => setBackOn(e.target.value)} />
+        <DateField label="Sent on" value={sentOn} onChange={setSentOn} />
+        <DateField label="Expected back" value={backOn} onChange={setBackOn} />
       </div>
       <TextField label="Gate pass / challan no." maxLength={60} value={ref} onChange={(e) => setRef(e.target.value)} />
       <TextField label="Estimated cost (₹)" inputMode="decimal" value={estimate} onChange={(e) => setEstimate(e.target.value)} />
@@ -198,7 +198,7 @@ function ReturnSheet({ jobId, repair, today, onClose, onDone, onError }: { jobId
           {repair.what} from {repair.vendor}. Once recorded it can&apos;t be changed.
         </p>
       </div>
-      <TextField label="Came back on" inputMode="numeric" value={returnedOn} onChange={(e) => setReturnedOn(e.target.value)} />
+      <DateField label="Came back on" value={returnedOn} onChange={setReturnedOn} />
       <SelectField
         label="Outcome"
         required
@@ -241,7 +241,7 @@ function EtdSheet({ repair, onClose, onDone }: { repair: RepairItem; onClose: ()
   return (
     <BottomSheet title="Change expected date" onClose={onClose} preventClose={busy}>
       <h2 className="m-0 text-[22px] font-bold">Change expected date</h2>
-      <TextField label="Expected back" inputMode="numeric" value={backOn} onChange={(e) => setBackOn(e.target.value)} hint="If this date passes too, the office is told again." />
+      <DateField label="Expected back" value={backOn} onChange={setBackOn} hint="If this date passes too, the office is told again." />
       {error ? <StepError>{error}</StepError> : null}
       <div className="flex flex-col gap-2.5">
         <Button

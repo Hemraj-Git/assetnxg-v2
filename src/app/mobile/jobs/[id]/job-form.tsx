@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { Camera, CheckCheck, CircleCheck, ClipboardList, Flag, Lock, Package, Phone, Save, Sparkles, Truck, Wrench } from "lucide-react";
-import {
+import { DateField,
   Button,
   Card,
   ChecklistRow,
@@ -415,7 +415,7 @@ export function JobForm({
                     <div id="wo-vendorTicketNo" className="scroll-mt-4">
                       <TextField label="Vendor's job no." maxLength={60} value={ticket} onChange={(e) => setTicket(e.target.value)} placeholder="e.g. VND-JOB-8841" hint="Needed to complete the job." error={err("vendorTicketNo")} />
                     </div>
-                    <TextField label="Visit date" inputMode="numeric" placeholder="DD-MM-YYYY" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} />
+                    <DateField label="Visit date" value={visitDate} onChange={setVisitDate} />
                     <div className="grid grid-cols-2 gap-3">
                       <TextField label="Engineer name" maxLength={120} value={engineer} onChange={(e) => setEngineer(e.target.value)} />
                       <TextField label="Engineer phone" type="tel" inputMode="tel" maxLength={30} value={engineerPhone} onChange={(e) => setEngineerPhone(e.target.value)} />

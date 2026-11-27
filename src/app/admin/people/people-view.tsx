@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DateField } from "@/components/ui/date-field";
 import { CheckboxRow, FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -753,8 +754,8 @@ function StandInDialog({
               ]}
             />
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="First day" name="starts_on" placeholder="DD-MM-YYYY" inputMode="numeric" autoComplete="off" />
-              <TextField label="Last day" name="ends_on" placeholder="DD-MM-YYYY" inputMode="numeric" autoComplete="off" />
+              <DateField label="First day" name="starts_on" />
+              <DateField label="Last day" name="ends_on" />
             </div>
             <TextField label="Reason" name="reason" optional maxLength={200} placeholder="e.g. On leave" />
             {state.error && <FormMessage tone="error">{state.error}</FormMessage>}

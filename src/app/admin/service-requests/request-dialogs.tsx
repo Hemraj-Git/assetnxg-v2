@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { PRIORITY_LABEL, SLA_PRIORITIES } from "@/lib/categories";
 import { formatDate } from "@/lib/dates";
@@ -221,11 +222,9 @@ export function MakeJobDialog({
                 ))}
               </select>
             </div>
-            <TextField
+            <DateField
               label="Due date"
               name="due_on"
-              placeholder="DD-MM-YYYY"
-              inputMode="numeric"
               defaultValue={formatDate(request.dueAt, timeZone)}
               help="Defaults to the request's SLA deadline."
               className="sm:max-w-56"
