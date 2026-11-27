@@ -51,6 +51,12 @@ describe("isActive", () => {
     expect(isActive("/admin/assets", "/admin/assets?status=open")).toBe(true);
   });
 
+  it("lights the procurement overview only on itself, not on requisitions", () => {
+    expect(isActive("/admin/procurement", "/admin/procurement")).toBe(true);
+    expect(isActive("/admin/procurement", "/admin/procurement/requisitions")).toBe(false);
+    expect(breadcrumbsFor("/admin/procurement/requisitions")).toEqual([{ label: "Procurement" }, { label: "Requisitions" }]);
+  });
+
   it("does not confuse sections that share a prefix", () => {
     expect(isActive("/admin/work-orders", "/admin/work-orders-archive")).toBe(false);
   });
@@ -139,29 +145,12 @@ describe("who sees the procurement pages", () => {
       .find((g) => g.label === "Procurement")
       ?.items.map((i) => i.label) ?? [];
 
-  it("Admins see requisitions only (owner, 21-11-2026)", () => {
-    expect(procurementPages({ admin: true, procurement: false })).toEqual(["Requisitions"]);
+  it("Admins see the overview and requisitions (owner, 21-11 and 27-11-2026)", () => {
+    expect(procurementPages({ admin: true, procurement: false })).toEqual(["Overview", "Requisitions"]);
   });
 
   it("procurement roles see the whole flow, and no Admin pages", () => {
-    expect(procurementPages({ admin: false, procurement: true })).toEqual(["Requisitions", "Purchase orders"]);
+    expect(procurementPages({ admin: false, procurement: true })).toEqual(["Overview", "Requisitions", "Purchase orders"]);
     expect(labels(navForModules(["procurement"], NAV, { admin: false, procurement: true }))).not.toContain("Assets");
-  });
-});
-
-describe("pages that need two modules", () => {
-  const store = (enabled: Parameters<typeof navForModules>[0]) =>
-    labels(navForModules(enabled, NAV, { admin: true, procurement: true })).filter((l) => l === "Store requests" || l === "Stock counts");
-
-  it("shows the store pages only with procurement and spares both on", () => {
-    expect(store(["procurement", "spares"])).toEqual(["Store requests", "Stock counts"]);
-    expect(store(["procurement"])).toEqual([]);
-    expect(store(["spares"])).toEqual([]);
-  });
-
-  it("shows them to Admins as well as the procurement roles", () => {
-    expect(labels(navForModules(["procurement", "spares"], NAV, { admin: true, procurement: false }))).toEqual(
-      expect.arrayContaining(["Requisitions", "Store requests", "Stock counts"]),
-    );
   });
 });

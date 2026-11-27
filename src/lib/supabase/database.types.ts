@@ -1064,14 +1064,14 @@ export type Database = {
           condition: string | null
           id: string
           is_equipment: boolean
-          new_item_name: string | null
-          new_item_sub_category_id: string | null
           organization_id: string
           po_item_id: string
           receipt_id: string
           received_qty: number
           rejected_qty: number
           spare_id: string | null
+          stocked_at: string | null
+          stocked_by: string | null
           warranty_until: string | null
         }
         Insert: {
@@ -1080,14 +1080,14 @@ export type Database = {
           condition?: string | null
           id?: string
           is_equipment?: boolean
-          new_item_name?: string | null
-          new_item_sub_category_id?: string | null
           organization_id: string
           po_item_id: string
           receipt_id: string
           received_qty?: number
           rejected_qty?: number
           spare_id?: string | null
+          stocked_at?: string | null
+          stocked_by?: string | null
           warranty_until?: string | null
         }
         Update: {
@@ -1096,14 +1096,14 @@ export type Database = {
           condition?: string | null
           id?: string
           is_equipment?: boolean
-          new_item_name?: string | null
-          new_item_sub_category_id?: string | null
           organization_id?: string
           po_item_id?: string
           receipt_id?: string
           received_qty?: number
           rejected_qty?: number
           spare_id?: string | null
+          stocked_at?: string | null
+          stocked_by?: string | null
           warranty_until?: string | null
         }
         Relationships: [
@@ -1328,107 +1328,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "checklist_templates"
             referencedColumns: ["organization_id", "id"]
-          },
-        ]
-      }
-      material_request_items: {
-        Row: {
-          id: string
-          issued_qty: number
-          line_no: number
-          organization_id: string
-          quantity: number
-          request_id: string
-          spare_id: string
-        }
-        Insert: {
-          id?: string
-          issued_qty?: number
-          line_no: number
-          organization_id: string
-          quantity: number
-          request_id: string
-          spare_id: string
-        }
-        Update: {
-          id?: string
-          issued_qty?: number
-          line_no?: number
-          organization_id?: string
-          quantity?: number
-          request_id?: string
-          spare_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "material_request_items_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: false
-            referencedRelation: "material_requests"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "material_request_items_spare_id_fkey"
-            columns: ["spare_id"]
-            isOneToOne: false
-            referencedRelation: "spares"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      material_requests: {
-        Row: {
-          closed_at: string | null
-          closed_by: string | null
-          closed_note: string | null
-          code: string
-          created_at: string
-          department_id: string
-          id: string
-          needed_by: string | null
-          organization_id: string
-          purpose: string
-          requester_id: string | null
-          status: string
-          updated_at: string
-        }
-        Insert: {
-          closed_at?: string | null
-          closed_by?: string | null
-          closed_note?: string | null
-          code?: string
-          created_at?: string
-          department_id: string
-          id?: string
-          needed_by?: string | null
-          organization_id: string
-          purpose: string
-          requester_id?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          closed_at?: string | null
-          closed_by?: string | null
-          closed_note?: string | null
-          code?: string
-          created_at?: string
-          department_id?: string
-          id?: string
-          needed_by?: string | null
-          organization_id?: string
-          purpose?: string
-          requester_id?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "material_requests_department_id_fkey"
-            columns: ["department_id"]
-            isOneToOne: false
-            referencedRelation: "departments"
-            referencedColumns: ["id"]
           },
         ]
       }
@@ -2418,6 +2317,53 @@ export type Database = {
           },
         ]
       }
+      requisition_events: {
+        Row: {
+          actor_id: string | null
+          amount: number | null
+          at: string
+          id: string
+          kind: string
+          organization_id: string
+          ref_id: string | null
+          ref_table: string | null
+          requisition_id: string
+          summary: string
+        }
+        Insert: {
+          actor_id?: string | null
+          amount?: number | null
+          at?: string
+          id?: string
+          kind: string
+          organization_id: string
+          ref_id?: string | null
+          ref_table?: string | null
+          requisition_id: string
+          summary: string
+        }
+        Update: {
+          actor_id?: string | null
+          amount?: number | null
+          at?: string
+          id?: string
+          kind?: string
+          organization_id?: string
+          ref_id?: string | null
+          ref_table?: string | null
+          requisition_id?: string
+          summary?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requisition_events_requisition_id_fkey"
+            columns: ["requisition_id"]
+            isOneToOne: false
+            referencedRelation: "requisitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       requisition_issues: {
         Row: {
           code: string
@@ -3144,103 +3090,6 @@ export type Database = {
           },
         ]
       }
-      stock_count_lines: {
-        Row: {
-          count_id: string
-          counted: number | null
-          counted_at: string | null
-          counted_by: string | null
-          difference: number | null
-          id: string
-          organization_id: string
-          reason: string | null
-          spare_id: string
-          system_qty: number
-        }
-        Insert: {
-          count_id: string
-          counted?: number | null
-          counted_at?: string | null
-          counted_by?: string | null
-          difference?: number | null
-          id?: string
-          organization_id: string
-          reason?: string | null
-          spare_id: string
-          system_qty: number
-        }
-        Update: {
-          count_id?: string
-          counted?: number | null
-          counted_at?: string | null
-          counted_by?: string | null
-          difference?: number | null
-          id?: string
-          organization_id?: string
-          reason?: string | null
-          spare_id?: string
-          system_qty?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "stock_count_lines_count_id_fkey"
-            columns: ["count_id"]
-            isOneToOne: false
-            referencedRelation: "stock_counts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "stock_count_lines_spare_id_fkey"
-            columns: ["spare_id"]
-            isOneToOne: false
-            referencedRelation: "spares"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      stock_counts: {
-        Row: {
-          code: string
-          created_at: string
-          differences: number
-          finished_at: string | null
-          finished_by: string | null
-          id: string
-          month: string
-          organization_id: string
-          started_by: string | null
-          status: string
-          updated_at: string
-        }
-        Insert: {
-          code?: string
-          created_at?: string
-          differences?: number
-          finished_at?: string | null
-          finished_by?: string | null
-          id?: string
-          month: string
-          organization_id: string
-          started_by?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          code?: string
-          created_at?: string
-          differences?: number
-          finished_at?: string | null
-          finished_by?: string | null
-          id?: string
-          month?: string
-          organization_id?: string
-          started_by?: string | null
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-        ]
-      }
       stock_movements: {
         Row: {
           asset_id: string | null
@@ -3612,6 +3461,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_receipt_to_inventory: {
+        Args: { p_lines: Json; p_org: string; p_receipt: string }
+        Returns: number
+      }
+      procurement_add_category: {
+        Args: { p_name: string; p_org: string }
+        Returns: string
+      }
+      procurement_add_sub_category: {
+        Args: { p_category: string; p_name: string; p_org: string }
+        Returns: string
+      }
+      procurement_add_vendor: {
+        Args: { p_contact: string | null; p_email: string | null; p_name: string; p_org: string; p_phone: string | null }
+        Returns: string
+      }
       send_quotations_to_hod: {
         Args: { p_org: string; p_req: string }
         Returns: Database['public']['Enums']['requisition_status']
@@ -3647,10 +3512,6 @@ export type Database = {
         Args: { p_id: string; p_org: string; p_reason: string }
         Returns: undefined
       }
-      cancel_material_request: {
-        Args: { p_id: string; p_org: string; p_reason: string }
-        Returns: undefined
-      }
       cancel_purchase_order: {
         Args: { p_org: string; p_po: string; p_reason: string }
         Returns: undefined
@@ -3662,10 +3523,6 @@ export type Database = {
       claim_assistant_action: {
         Args: { p_id: string; p_payload: Json | null }
         Returns: Json
-      }
-      close_material_request: {
-        Args: { p_id: string; p_note: string; p_org: string }
-        Returns: undefined
       }
       create_purchase_order: {
         Args: { p_org: string; p_requisition: string }
@@ -3732,14 +3589,6 @@ export type Database = {
       mark_qr_printed: {
         Args: { p_ids: string[]; p_kind: string; p_org: string }
         Returns: number
-      }
-      finish_stock_count: {
-        Args: { p_id: string; p_org: string }
-        Returns: number
-      }
-      issue_material_request: {
-        Args: { p_id: string; p_lines: Json; p_org: string }
-        Returns: string
       }
       issue_purchase_order: {
         Args: { p_org: string; p_po: string; p_sent_to: string }
@@ -3893,10 +3742,6 @@ export type Database = {
         }
         Returns: string
       }
-      requisition_from_material_request: {
-        Args: { p_id: string; p_org: string }
-        Returns: string
-      }
       room_check_in: {
         Args: { p_org: string; p_purpose: string; p_room: string }
         Returns: string
@@ -3925,10 +3770,6 @@ export type Database = {
         Args: { p_id: string; p_org: string }
         Returns: Database['public']['Enums']['requisition_status']
       }
-      raise_material_request: {
-        Args: { p_lines: Json; p_needed_by: string | null; p_org: string; p_purpose: string }
-        Returns: string
-      }
       receipt_line_for_asset: {
         Args: { p_line: string; p_org: string }
         Returns: Json
@@ -3948,10 +3789,6 @@ export type Database = {
       save_quotation: {
         Args: { p_delivery_days: number | null; p_id: string | null; p_lines: Json; p_matches_spec: boolean; p_notes: string | null; p_org: string; p_quoted_on: string | null; p_requisition: string; p_terms: string | null; p_valid_until: string | null; p_vendor: string; p_vendor_ref: string | null }
         Returns: string
-      }
-      save_stock_count: {
-        Args: { p_id: string; p_lines: Json; p_org: string }
-        Returns: number
       }
       settle_assistant_action: {
         Args: { p_done: boolean; p_id: string; p_result: Json | null }
@@ -3983,10 +3820,6 @@ export type Database = {
           job_id: string
           result: string
         }[]
-      }
-      start_stock_count: {
-        Args: { p_org: string }
-        Returns: string
       }
       stop_schedule: {
         Args: { p_org: string; p_reason: string; p_schedule: string }

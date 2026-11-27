@@ -363,6 +363,27 @@ export function RequisitionsView({
                   </details>
                 )}
               </DrawerSection>
+              <DrawerSection title={`History (${open.events.length})`}>
+                {open.events.length === 0 ? (
+                  <p className="text-small text-text-3">Nothing recorded yet.</p>
+                ) : (
+                  <ol className="flex flex-col gap-2 border-l border-border pl-3 text-cell">
+                    {open.events.map((e) => (
+                      <li key={e.id} className="relative">
+                        <span aria-hidden className="absolute top-1.5 -left-[17px] size-2 rounded-full bg-border-strong" />
+                        <span className="block text-text">
+                          {e.summary}
+                          {e.amount !== null ? <span className="text-text-2 tabular-nums"> · {currency} {formatAmount(e.amount)}</span> : null}
+                        </span>
+                        <span className="block text-xs text-text-3">
+                          {when(e.at)}
+                          {e.actorName ? ` · ${e.actorName}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </DrawerSection>
             </DrawerBody>
           </>
         )}

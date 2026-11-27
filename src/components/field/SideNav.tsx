@@ -3,7 +3,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bell, PackageOpen, ScanLine, ShoppingCart, type LucideIcon } from 'lucide-react'
+import { Bell, ScanLine, ShoppingCart, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { TAB_HREF, homeTab, tabForPath, type FieldRole } from '@/lib/field'
 import { ROLE_ACCENT, navForRole } from './AppChrome'
@@ -20,7 +20,6 @@ export function SideNav({
   unread,
   badges = {},
   purchases,
-  store,
 }: {
   role: FieldRole
   orgName: string
@@ -29,7 +28,6 @@ export function SideNav({
   badges?: Partial<Record<string, number>>
   /** With procurement on: how many wait for my approval. Null when off. */
   purchases: { waiting: number } | null
-  store: boolean
 }) {
   const path = usePathname()
   const tab = tabForPath(path) ?? (path === '/mobile' ? homeTab(role) : null)
@@ -47,7 +45,6 @@ export function SideNav({
     ...(purchases
       ? [{ href: '/mobile/purchases', label: 'Purchase requests', icon: ShoppingCart, count: purchases.waiting, countLabel: 'waiting for you', active: under('/mobile/purchases') }]
       : []),
-    ...(store ? [{ href: '/mobile/store', label: 'Store requests', icon: PackageOpen, active: under('/mobile/store') }] : []),
   ]
   const me: Item[] = [
     { href: '/mobile/notifications', label: 'Notifications', icon: Bell, count: unread, countLabel: 'unread', active: under('/mobile/notifications') },

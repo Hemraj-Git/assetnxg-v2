@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { FileText, Paperclip, X } from "lucide-react";
+import { Camera, FileText, Paperclip, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
 import { attachProcurementFile, prepareProcurementUpload, removeProcurementFile } from "@/lib/procurement-file-actions";
@@ -9,6 +9,7 @@ import {
   FILE_KIND_LABEL,
   fileProblem,
   fileSize,
+  photoProblem,
   procurementFileHref,
   type ProcurementFileKind,
   type ProcurementFileTable,
@@ -32,37 +33,108 @@ function put(url: string, file: File): Promise<boolean> {
 }
 
 /** The files on one record (quotation, PO, receipt): open them; the
- *  procurement roles add more and remove what doesn't belong. */
+ *  procurement roles add more and remove what doesn't belong. With
+ *  `photos`: photos of the goods received, as thumbnails, several at once
+ *  (a phone offers its camera). */
 export function ProcurementFilesPanel({
   table,
   recordId,
   files,
   kinds,
   canAdd,
+  photos = false,
 }: {
   table: ProcurementFileTable;
   recordId: string;
   files: ProcurementFile[];
   kinds: ProcurementFileKind[];
   canAdd: boolean;
+  photos?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<ProcurementFileKind>(kinds[0]);
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [busy, start] = useTransition();
 
-  const upload = (file: File) => {
-    const problem = fileProblem(file);
-    if (problem) return setMessage({ tone: "error", text: problem });
+  const upload = (list: File[]) => {
+    for (const file of list) {
+      const problem = photos ? photoProblem(file) : fileProblem(file);
+      if (problem) return setMessage({ tone: "error", text: `${file.name}: ${problem}` });
+    }
     start(async () => {
-      setMessage({ tone: "ok", text: `Uploading ${file.name}…` });
-      const ticket = await prepareProcurementUpload({ table, recordId, type: file.type, size: file.size });
-      if (ticket.error || !ticket.url || !ticket.path) return setMessage({ tone: "error", text: ticket.error ?? "Couldn't upload. Try again." });
-      if (!(await put(ticket.url, file))) return setMessage({ tone: "error", text: "The upload didn't finish. Check your connection and try again." });
-      const r = await attachProcurementFile({ table, recordId, kind, path: ticket.path, name: file.name, size: file.size, type: file.type });
-      setMessage(r.error ? { tone: "error", text: r.error } : { tone: "ok", text: `${file.name} added.` });
+      let added = 0;
+      for (const file of list) {
+        setMessage({ tone: "ok", text: `Uploading ${file.name}…` });
+        const ticket = await prepareProcurementUpload({ table, recordId, type: file.type, size: file.size });
+        if (ticket.error || !ticket.url || !ticket.path) return setMessage({ tone: "error", text: ticket.error ?? "Couldn't upload. Try again." });
+        if (!(await put(ticket.url, file))) return setMessage({ tone: "error", text: `${file.name}: the upload didn't finish. Check your connection and try again.` });
+        const r = await attachProcurementFile({ table, recordId, kind: photos ? "photo" : kind, path: ticket.path, name: file.name, size: file.size, type: file.type });
+        if (r.error) return setMessage({ tone: "error", text: r.error });
+        added += 1;
+      }
+      setMessage({ tone: "ok", text: added === 1 ? `${list[0].name} added.` : `${added} photos added.` });
     });
   };
+
+  if (photos) {
+    return (
+      <div className="flex flex-col gap-2">
+        {files.length === 0 ? (
+          <p className="text-small text-text-3">No photos yet.</p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {files.map((f) => (
+              <li key={f.id} className="relative">
+                <a href={procurementFileHref(f.path)} target="_blank" rel="noreferrer" className="block size-20 overflow-hidden rounded-sm border border-border bg-sunken">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a short signed link from our own route, not a static image */}
+                  <img src={procurementFileHref(f.path)} alt={f.name} className="size-full object-cover" loading="lazy" />
+                </a>
+                {canAdd && (
+                  <Button
+                    size="icon-xs"
+                    variant="secondary"
+                    aria-label={`Remove ${f.name}`}
+                    disabled={busy}
+                    className="absolute -top-1.5 -right-1.5 rounded-full"
+                    onClick={() =>
+                      start(async () => {
+                        const r = await removeProcurementFile(f.id);
+                        setMessage(r.error ? { tone: "error", text: r.error } : { tone: "ok", text: r.success ?? "Removed." });
+                      })
+                    }
+                  >
+                    <X aria-hidden />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canAdd && (
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={input}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="sr-only"
+              tabIndex={-1}
+              onChange={(e) => {
+                const list = Array.from(e.target.files ?? []);
+                e.target.value = "";
+                if (list.length) upload(list);
+              }}
+            />
+            <Button size="sm" variant="secondary" loading={busy} onClick={() => input.current?.click()}>
+              <Camera aria-hidden /> Add photos
+            </Button>
+            <span className="text-xs text-text-3">Optional · JPEG, PNG or WebP, up to 25 MB each</span>
+          </div>
+        )}
+        {message && <p className={cn("text-xs", message.tone === "error" ? "font-medium text-danger" : "text-text-2")}>{message.text}</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -122,7 +194,7 @@ export function ProcurementFilesPanel({
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
-              if (f) upload(f);
+              if (f) upload([f]);
             }}
           />
           <Button size="sm" variant="secondary" loading={busy} onClick={() => input.current?.click()}>

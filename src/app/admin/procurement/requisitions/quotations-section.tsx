@@ -8,7 +8,7 @@ import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui
 import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { cheapestMatching, parseAmount, quoteLineProblem, quoteTotals, type QuoteLineDraft } from "@/lib/procurement";
-import { chooseQuotation, saveQuotation, sendQuotationsToHod, withdrawQuotation } from "@/lib/quotation-actions";
+import { addVendorForQuotation, chooseQuotation, saveQuotation, sendQuotationsToHod, withdrawQuotation } from "@/lib/quotation-actions";
 import type { Quotation, RequisitionDetail } from "@/lib/requisitions-server";
 import { cn } from "cn";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
@@ -16,6 +16,7 @@ import { ProcurementFilesPanel } from "../procurement-files-panel";
 type Notice = { error: string | null; success: string | null };
 type Vendor = { id: string; name: string };
 
+const NEW_VENDOR = "__new";
 const OPEN_FOR_QUOTES = ["need_approved", "selection_pending", "spend_pending", "approved"];
 
 /** Quotations for one requisition (owner's workflow, 24-11-2026): side by
@@ -47,6 +48,11 @@ export function QuotationsSection({
   const [choosing, setChoosing] = useState<Quotation | null>(null);
   const [withdrawing, setWithdrawing] = useState<Quotation | null>(null);
   const [busy, start] = useTransition();
+  // Vendors added from the quotation form, until the page data has them.
+  const [added, setAdded] = useState<Vendor[]>([]);
+  const allVendors = [...vendors, ...added.filter((a) => !vendors.some((v) => v.id === a.id))].sort((a, b) =>
+    a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
+  );
 
   const live = req.quotations.filter((q) => q.status === "received");
   const gone = req.quotations.filter((q) => q.status === "withdrawn");
@@ -80,7 +86,7 @@ export function QuotationsSection({
         </p>
         <span className="flex flex-wrap gap-2">
           {editable && (!req.urgent || live.length === 0) && (
-            <Button size="sm" variant="secondary" onClick={() => setEditing({ quote: null })} disabled={vendors.length === 0}>
+            <Button size="sm" variant="secondary" onClick={() => setEditing({ quote: null })}>
               <Plus aria-hidden /> {req.urgent ? "Enter the vendor and prices" : "Add quotation"}
             </Button>
           )}
@@ -96,7 +102,6 @@ export function QuotationsSection({
           )}
         </span>
       </div>
-      {editable && vendors.length === 0 && <p className="text-small text-warning-ink">Add the vendors on the Vendors page first.</p>}
 
       {live.length > 0 && (
         <div className="overflow-x-auto rounded-sm border border-border">
@@ -223,7 +228,8 @@ export function QuotationsSection({
           key={editing.quote?.id ?? "new"}
           req={req}
           quote={editing.quote}
-          vendors={vendors}
+          vendors={allVendors}
+          onVendorAdded={(v) => setAdded((a) => [...a, v])}
           currency={currency}
           onClose={() => setEditing(null)}
           onDone={(n) => {
@@ -304,6 +310,7 @@ function QuotationDialog({
   req,
   quote,
   vendors,
+  onVendorAdded,
   currency,
   onClose,
   onDone,
@@ -311,6 +318,7 @@ function QuotationDialog({
   req: RequisitionDetail;
   quote: Quotation | null;
   vendors: Vendor[];
+  onVendorAdded: (v: Vendor) => void;
   currency: string;
   onClose: () => void;
   onDone: (n: Notice) => void;
@@ -319,6 +327,8 @@ function QuotationDialog({
   const choices = vendors.filter((v) => !taken.has(v.id));
   const [vendorId, setVendorId] = useState(quote?.vendorId ?? "");
   const [vendorRef, setVendorRef] = useState(quote?.vendorRef ?? "");
+  const [newVendor, setNewVendor] = useState({ name: "", contactPerson: "", phone: "", email: "" });
+  const [addingVendor, startAddingVendor] = useTransition();
   const [quotedOn, setQuotedOn] = useState(quote?.quotedOn ? formatDate(quote.quotedOn) : "");
   const [validUntil, setValidUntil] = useState(quote?.validUntil ? formatDate(quote.validUntil) : "");
   const [deliveryDays, setDeliveryDays] = useState(quote?.deliveryDays === null || !quote ? "" : String(quote.deliveryDays));
@@ -363,7 +373,11 @@ function QuotationDialog({
               name="quo-vendor"
               value={vendorId}
               onChange={(e) => setVendorId(e.target.value)}
-              options={[{ value: "", label: "Choose the vendor" }, ...choices.map((v) => ({ value: v.id, label: v.name }))]}
+              options={[
+                { value: "", label: "Choose the vendor" },
+                ...choices.map((v) => ({ value: v.id, label: v.name })),
+                { value: NEW_VENDOR, label: "+ Add a new vendor…" },
+              ]}
               help={taken.size ? "Vendors who already quoted aren't listed." : undefined}
             />
             <TextField label="Vendor's reference" name="quo-ref" optional maxLength={80} value={vendorRef} onChange={(e) => setVendorRef(e.target.value)} />
@@ -371,6 +385,39 @@ function QuotationDialog({
             <TextField label="Valid until" name="quo-until" optional placeholder="DD-MM-YYYY" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
             <TextField label="Delivery (days)" name="quo-days" optional inputMode="numeric" value={deliveryDays} onChange={(e) => setDeliveryDays(e.target.value)} />
           </div>
+
+          {vendorId === NEW_VENDOR && (
+            <fieldset className="flex flex-col gap-3 rounded-sm border border-border bg-sunken p-3">
+              <legend className="px-1 text-[13px] font-medium">New vendor</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <TextField label="Name" name="nv-name" maxLength={120} value={newVendor.name} onChange={(e) => setNewVendor((v) => ({ ...v, name: e.target.value }))} />
+                <TextField label="Contact person" name="nv-contact" optional maxLength={120} value={newVendor.contactPerson} onChange={(e) => setNewVendor((v) => ({ ...v, contactPerson: e.target.value }))} />
+                <TextField label="Phone" name="nv-phone" type="tel" optional maxLength={20} value={newVendor.phone} onChange={(e) => setNewVendor((v) => ({ ...v, phone: e.target.value }))} />
+                <TextField label="Email" name="nv-email" type="email" optional maxLength={254} value={newVendor.email} onChange={(e) => setNewVendor((v) => ({ ...v, email: e.target.value }))} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={addingVendor}
+                  disabled={!newVendor.name.trim()}
+                  onClick={() =>
+                    startAddingVendor(async () => {
+                      const r = await addVendorForQuotation(newVendor);
+                      if (r.error || !r.vendor) return setError(r.error ?? "That didn't work. Try again.");
+                      onVendorAdded(r.vendor);
+                      setVendorId(r.vendor.id);
+                      setNewVendor({ name: "", contactPerson: "", phone: "", email: "" });
+                      setError(null);
+                    })
+                  }
+                >
+                  <Plus aria-hidden /> Add vendor
+                </Button>
+                <span className="text-xs text-text-3">It joins the Vendors list; an Admin can add the rest of the details there.</span>
+              </div>
+            </fieldset>
+          )}
 
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-[13px] font-medium">Prices</legend>
@@ -428,6 +475,7 @@ function QuotationDialog({
             loading={pending}
             onClick={() => {
               setTried(true);
+              if (vendorId === NEW_VENDOR) return setError("Add the new vendor first (the button under its details), or choose one from the list.");
               start(async () => {
                 const r = await saveQuotation({
                   id: quote?.id ?? null,

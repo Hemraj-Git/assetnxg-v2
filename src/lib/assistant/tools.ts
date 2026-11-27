@@ -9,13 +9,12 @@ import { ASSET_STATUS_LABEL } from "@/lib/assets";
 import type { AppModule } from "@/lib/modules";
 import { notificationHref } from "@/lib/notifications";
 import { loadPeopleNames } from "@/lib/people-names";
-import { MATERIAL_STATUS_LABEL, PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, isOpenMaterialRequest, isOpenPo } from "@/lib/procurement";
+import { PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, isOpenPo } from "@/lib/procurement";
 import { loadPurchaseOrders } from "@/lib/purchase-orders-server";
 import { loadRequisitions } from "@/lib/requisitions-server";
 import { ROLE_LABELS } from "@/lib/roles";
 import { REQUEST_KIND_LABEL, REQUEST_STATUS_LABEL } from "@/lib/service-requests";
 import { STOCK_STATE_LABEL, stockState } from "@/lib/spares";
-import { loadMaterialRequests } from "@/lib/store-server";
 import type { createClient } from "@/lib/supabase/server";
 import { WORK_KIND_LABEL, WORK_STATUS_LABEL } from "@/lib/work-orders";
 
@@ -439,9 +438,9 @@ export function assistantTools(ctx: ToolContext) {
 
   const procurementStatus = betaZodTool({
     name: "procurement_status",
-    description: "Procurement records: requisitions (purchase requests), purchase orders, or store requests; open ones by default, optionally matching a search.",
+    description: "Procurement records: requisitions (purchase requests) or purchase orders; open ones by default, optionally matching a search.",
     inputSchema: z.object({
-      kind: z.enum(["requisitions", "purchase_orders", "store_requests"]),
+      kind: z.enum(["requisitions", "purchase_orders"]),
       open_only: z.boolean().optional(),
       query: z.string().max(80).optional(),
       limit: z.number().int().min(1).max(50).optional(),
@@ -462,18 +461,10 @@ export function assistantTools(ctx: ToolContext) {
           items: rows.slice(0, n).map((r) => ({ code: r.code, title: r.title, department: r.departmentName, by: r.requesterName, status: REQUISITION_STATUS_LABEL[r.status], waitingOn: r.currentStep ?? undefined, estimate: r.estimatedTotal, raised: formatDate(r.createdAt, ctx.timeZone), link: notificationHref("requisitions", r.id) })),
         });
       }
-      if (kind === "purchase_orders") {
-        const rows = pick(await loadPurchaseOrders(supabase, orgId), (p) => `${p.code} ${p.vendorName} ${p.title} ${p.requisitionCode}`).filter((p) => !openOnly || isOpenPo(p.status));
-        return out({
-          total: rows.length,
-          items: rows.slice(0, n).map((p) => ({ code: p.code, vendor: p.vendorName, for: p.title, status: PO_STATUS_LABEL[p.status], total: p.total, deliverBy: day(p.deliverBy), link: notificationHref("purchase_orders", p.id) })),
-        });
-      }
-      if (!ON(ctx, "spares")) return notOn("Store requests (Spares & inventory)");
-      const rows = pick(await loadMaterialRequests(supabase, orgId), (r) => `${r.code} ${r.purpose} ${r.departmentName} ${r.requesterName}`).filter((r) => !openOnly || isOpenMaterialRequest(r.status));
+      const rows = pick(await loadPurchaseOrders(supabase, orgId), (p) => `${p.code} ${p.vendorName} ${p.title} ${p.requisitionCode}`).filter((p) => !openOnly || isOpenPo(p.status));
       return out({
         total: rows.length,
-        items: rows.slice(0, n).map((r) => ({ code: r.code, for: r.purpose, department: r.departmentName, by: r.requesterName, status: MATERIAL_STATUS_LABEL[r.status], toGive: r.outstanding, link: notificationHref("material_requests", r.id) })),
+        items: rows.slice(0, n).map((p) => ({ code: p.code, vendor: p.vendorName, for: p.title, status: PO_STATUS_LABEL[p.status], total: p.total, deliverBy: day(p.deliverBy), link: notificationHref("purchase_orders", p.id) })),
       });
     },
   });

@@ -95,6 +95,20 @@
 - **Admins** see store requests and counts (they keep the spares list); the other procurement roles see the pages.
 - **Not built** (not in the owner's list of 19-11): a draft requisition when stock falls below its minimum, and a consumption report.
 
+### Decision (owner, 27-11-2026): receiving, inventory, history, dashboards
+
+On top of the 24-11 workflow below:
+- **New vendor while entering a quotation:** the Procurement Executive, Manager or an Admin adds one (name, contact person, phone, email) from the quotation form (`procurement_add_vendor`). Admins keep the full details on the Vendors page.
+- **Receiving in steps:**
+  1. The Executive records the delivery against the PO: quantities received / accepted / rejected, a reason for any rejection, the delivery note, the equipment flag. **Photos of the goods** can be attached as evidence: optional (owner), several, JPEG / PNG / WebP (`procurement_files` kind `photo`).
+  2. **Mark as received:** the PO's quantities and status; the requester is told; Admins are told about equipment to register. Nothing goes into the inventory yet.
+  3. **Add to inventory:** for each accepted line, a category → sub-category (either can be added on the spot by the Executive or Manager: `procurement_add_category`, `procurement_add_sub_category`) → an existing item in it or a new one. Stock goes up by the accepted quantity (`add_receipt_to_inventory`).
+  4. **Issue to the requester:** only what is in the inventory and not yet issued. Everything issued, and the PO received → requisition completed, PO closed.
+- **Everything goes into Spares & inventory** (owner); equipment is still flagged for an Admin to register as an asset.
+- **Store requests and Stock counts are removed** (owner: "we don't need the extra store"): their pages on the desk and the phone, functions, tables (empty) and the monthly reminder.
+- **History:** every step is recorded on the requisition (`requisition_events`, written by triggers and the functions, with who and when, and the remarks), shown on the desk and the phone to everyone who can see the requisition.
+- **Dashboards:** the desk's Procurement → Overview (`/admin/procurement`), where the procurement roles now land: "Waiting for you" tiles by role (Executive, Manager, Dean / Director, Accounts, Admin), the requisitions in progress by stage (four stages), this month (sent to vendors, completed, average days, urgent open) and the latest steps. The phone's Purchase requests page has a summary at the top (waiting for you, your requests in progress, ordered, your department's in progress).
+
 ### Decision (owner, 24-11-2026): the procurement workflow
 
 From the owner's "Procurement Management Workflow" (infographic and approval table). Two routes:

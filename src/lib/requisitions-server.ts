@@ -121,7 +121,11 @@ export type RequisitionDetail = RequisitionRow & {
   }[];
   /** Goods issued to the requester, oldest first. */
   issues: GoodsIssue[];
+  /** Every step, oldest first (owner, 27-11-2026). */
+  events: RequisitionEvent[];
 };
+
+export type RequisitionEvent = { id: string; at: string; kind: string; summary: string; amount: number | null; actorName: string | null };
 
 const COLUMNS =
   "id, code, title, status, urgent, department_id, requester_id, estimated_total, needed_by, created_at, submitted_at, justification, closed_reason, round, urgent_basis, urgent_impact, chosen_quotation_id, chosen_reason, chosen_at";
@@ -184,7 +188,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
   const { data: r, error } = await supabase.from("requisitions").select(COLUMNS).eq("organization_id", orgId).eq("id", id).maybeSingle();
   if (error) throw new Error(`Could not load the requisition: ${error.message}`);
   if (!r) return null;
-  const [items, steps, dept, waiting, quotes, settings, po, issues] = await Promise.all([
+  const [items, steps, dept, waiting, quotes, settings, po, issues, events] = await Promise.all([
     supabase
       .from("requisition_items")
       .select("id, line_no, description, specs, quantity, unit, est_unit_cost, spare_id, issued_qty")
@@ -212,6 +216,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       .select("id, code, issued_at, issued_by, note, requisition_issue_items(requisition_item_id, quantity)")
       .eq("requisition_id", id)
       .order("issued_at"),
+    supabase.from("requisition_events").select("id, at, kind, summary, amount, actor_id").eq("requisition_id", id).order("at").limit(500),
   ]);
   if (items.error ?? steps.error ?? quotes.error ?? issues.error) {
     throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error ?? issues.error)!.message}`);
@@ -248,6 +253,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     r.requester_id,
     ...(steps.data ?? []).map((s) => s.decided_by),
     ...(issues.data ?? []).map((i) => i.issued_by),
+    ...(events.data ?? []).map((e) => e.actor_id),
   ]);
   const list = steps.data ?? [];
   const myApprovalId = waiting.get(r.id) ?? null;
@@ -305,6 +311,14 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
         unit: itemById.get(l.requisition_item_id)?.unit ?? "",
         quantity: Number(l.quantity),
       })),
+    })),
+    events: (events.data ?? []).map((e) => ({
+      id: e.id,
+      at: e.at,
+      kind: e.kind,
+      summary: e.summary,
+      amount: e.amount === null ? null : Number(e.amount),
+      actorName: e.actor_id ? (names.get(e.actor_id) ?? "Someone who has left") : null,
     })),
     quotations: (quotes.data ?? [])
       .map((q) => ({

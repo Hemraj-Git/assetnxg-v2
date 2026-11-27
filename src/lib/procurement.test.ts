@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  canGiveNow,
-  monthLabel,
-  shortOf,
   approverText,
   bandPreview,
   bandText,
@@ -145,26 +142,5 @@ describe("quotations", () => {
 
   it("counts hours for the urgent 48-hour aim", () => {
     expect(hoursSince("2026-11-19T00:00:00Z", new Date("2026-11-20T01:30:00Z"))).toBe(25);
-  });
-});
-
-describe("the store", () => {
-  it("gives what is left, up to what is in stock", () => {
-    expect(canGiveNow(5, 0, 3)).toBe(3);
-    expect(canGiveNow(5, 3, 10)).toBe(2);
-    expect(canGiveNow(4, 4, 10)).toBe(0);
-    expect(canGiveNow(2, 0, 0)).toBe(0);
-  });
-
-  it("is short of what is left beyond the stock, as the database works it", () => {
-    expect(shortOf(5, 3, 0)).toBe(2);
-    expect(shortOf(4, 4, 0)).toBe(0);
-    expect(shortOf(2, 0, 1)).toBe(1);
-    expect(shortOf(2, 0, -3)).toBe(2);
-  });
-
-  it("names a count's month", () => {
-    expect(monthLabel("2026-11-01")).toBe("November 2026");
-    expect(monthLabel("bad")).toBe("bad");
   });
 });

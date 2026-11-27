@@ -2,7 +2,9 @@
 -- HOD approves the need → the Executive collects quotations and sends them
 -- to the HOD → the HOD selects one → PM → Dean → Director above ₹1,00,000 →
 -- the PM generates the PO → Accounts approves it → it goes to the vendor →
--- the Executive receives it into stock → issues it to the requester.
+-- the Executive records the delivery and marks it received → adds the goods
+-- to the inventory (a category and sub-category it may add) → issues them to
+-- the requester (owner, 27-11-2026). Every step is in the history.
 -- Urgent: the PM selects the vendor directly (no quotation round).
 --
 -- Leaves NOTHING behind. "RESULT: n passed, 0 failed" = good.
@@ -17,6 +19,9 @@ declare
   u_dean uuid := gen_random_uuid(); -- Dean
   u_dir uuid := gen_random_uuid();  -- Director
   u_acc uuid := gen_random_uuid();  -- Accounts
+  u_tech uuid := gen_random_uuid(); -- a technician (no procurement role)
+  u_far uuid := gen_random_uuid();  -- faculty in another department
+  d_lib uuid; v3 uuid; cat2 uuid; sub2 uuid; gi uuid;
   d_ws uuid; v1 uuid; v2 uuid; cat uuid; sub uuid;
   r1 uuid; r2 uuid; i1 uuid; i2 uuid; q1 uuid; q2 uuid; q3 uuid; po uuid; g1 uuid; sp uuid;
   a uuid; v_status text; n int; rec record;
@@ -24,13 +29,17 @@ declare
 begin
   insert into auth.users (id, email) values
     (u_req, 'req@test.invalid'), (u_hod, 'hod@test.invalid'), (u_ex, 'ex@test.invalid'), (u_pm, 'pm@test.invalid'),
-    (u_dean, 'dean@test.invalid'), (u_dir, 'dir@test.invalid'), (u_acc, 'acc@test.invalid');
+    (u_dean, 'dean@test.invalid'), (u_dir, 'dir@test.invalid'), (u_acc, 'acc@test.invalid'),
+    (u_tech, 'tech@test.invalid'), (u_far, 'far@test.invalid');
   insert into public.organizations (id, name, short_name, slug) values (org_a, 'Test Org A', 'TOA', 'zz-test-a');
   insert into public.memberships (organization_id, user_id, roles) values
     (org_a, u_req, '{faculty}'), (org_a, u_hod, '{faculty}'), (org_a, u_ex, '{procurement_executive}'), (org_a, u_pm, '{procurement_manager}'),
-    (org_a, u_dean, '{dean}'), (org_a, u_dir, '{director}'), (org_a, u_acc, '{accounts}');
+    (org_a, u_dean, '{dean}'), (org_a, u_dir, '{director}'), (org_a, u_acc, '{accounts}'),
+    (org_a, u_tech, '{technician}'), (org_a, u_far, '{faculty}');
   insert into public.departments (organization_id, name, head_user_id) values (org_a, 'Workshop', u_hod) returning id into d_ws;
   update public.memberships set department_id = d_ws where organization_id = org_a and user_id in (u_req, u_hod);
+  insert into public.departments (organization_id, name) values (org_a, 'Library') returning id into d_lib;
+  update public.memberships set department_id = d_lib where organization_id = org_a and user_id = u_far;
   insert into public.organization_modules (organization_id, module, enabled) values (org_a, 'procurement', true), (org_a, 'spares', true);
   insert into public.vendors (organization_id, name) values (org_a, 'Alpha Tools') returning id into v1;
   insert into public.vendors (organization_id, name) values (org_a, 'Beta Supplies') returning id into v2;
@@ -80,6 +89,12 @@ begin
 
   q1 := public.save_quotation(org_a, null, r1, v1, null, null, null, 10, null, true, null,
     jsonb_build_array(jsonb_build_object('requisition_item_id', i1, 'unit_price', '50000', 'tax_percent', '0')));
+  label := 'the Executive adds a vendor while entering a quotation; the same name twice is refused';
+  v3 := public.procurement_add_vendor(org_a, 'Gamma Traders', 'Meena', '+91 98765 43210', 'sales@gamma.invalid');
+  ok := v3 is not null;
+  begin perform public.procurement_add_vendor(org_a, 'gamma traders', null, null, null); ok := false; exception when unique_violation then null; end;
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
   q2 := public.save_quotation(org_a, null, r1, v2, null, null, null, 5, null, true, null,
     jsonb_build_array(jsonb_build_object('requisition_item_id', i1, 'unit_price', '60000', 'tax_percent', '0')));
   label := 'the Executive does not select (the HOD does)';
@@ -198,7 +213,7 @@ begin
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
   execute 'set local role authenticated';
 
-  -- ── Receiving into stock ──────────────────────────────────────────────────
+  -- ── Receiving: record, mark received ─────────────────────────────────────
   select id into i2 from public.po_items where po_id = po;
   label := 'a rejection needs a reason';
   begin
@@ -210,26 +225,67 @@ begin
 
   g1 := public.save_goods_receipt(org_a, null, po, private.org_today(org_a), 'DC-1', null,
     jsonb_build_array(jsonb_build_object('po_item_id', i2, 'received', '2', 'accepted', '1', 'rejected', '1', 'condition', 'One arrived broken')));
-  label := 'it isn''t signed off until each accepted line has a store item';
-  begin perform public.sign_off_goods_receipt(org_a, g1); ok := false; exception when invalid_parameter_value then ok := true; end;
-  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
-
-  perform public.save_goods_receipt(org_a, g1, po, private.org_today(org_a), 'DC-1', null,
-    jsonb_build_array(jsonb_build_object('po_item_id', i2, 'received', '2', 'accepted', '1', 'rejected', '1', 'condition', 'One arrived broken',
-                                         'new_item', jsonb_build_object('name', 'Cordless drill 13 mm', 'sub_category_id', sub))));
   v_status := public.sign_off_goods_receipt(org_a, g1);
   execute 'reset role';
-  select ri.spare_id into sp from public.requisition_items ri where ri.id = i1;
+  select gr.id into gi from public.goods_receipt_items gr where gr.receipt_id = g1;
   ok := v_status = 'received'
-    and (select quantity from public.spares where id = sp) = 1
-    and (select name from public.spares where id = sp) = 'Cordless drill 13 mm'
-    and exists (select 1 from public.stock_movements where spare_id = sp and reason = 'received' and change = 1);
-  label := 'signed off: a new store item is made and only the accepted 1 goes into stock';
+    and (select status from public.requisitions where id = r1) = 'ordered'
+    and (select spare_id from public.requisition_items where id = i1) is null
+    and not exists (select 1 from public.stock_movements m where m.organization_id = org_a)
+    and exists (select 1 from public.notifications where user_id = u_req and title like 'Received:%');
+  label := 'marked received: the PO is received and the requester told, but nothing is in the inventory yet';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
   execute 'set local role authenticated';
 
+  label := 'nothing can be issued before it is in the inventory';
+  begin
+    perform public.issue_to_requester(org_a, r1, jsonb_build_array(jsonb_build_object('requisition_item_id', i1, 'quantity', '1')), null);
+    ok := false;
+  exception when invalid_parameter_value then ok := true; end;
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
+  -- ── Adding to the inventory ─────────────────────────────────────────────
+  label := 'a technician can''t add categories or vendors here';
+  perform set_config('request.jwt.claims', json_build_object('sub', u_tech, 'role', 'authenticated')::text, true);
+  ok := true;
+  begin perform public.procurement_add_category(org_a, 'Spy'); ok := false; exception when insufficient_privilege then null; end;
+  begin perform public.procurement_add_vendor(org_a, 'Spy Traders', null, null, null); ok := false; exception when insufficient_privilege then null; end;
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', u_ex, 'role', 'authenticated')::text, true);
+  cat2 := public.procurement_add_category(org_a, '  Workshop   tools ');
+  sub2 := public.procurement_add_sub_category(org_a, cat2, 'Drills');
+  label := 'the Executive adds a category and a sub-category on the spot';
+  ok := (select name::text from public.categories where id = cat2) = 'Workshop tools'
+    and (select category_id from public.sub_categories where id = sub2) = cat2;
+  begin perform public.procurement_add_sub_category(org_a, cat2, 'drills'); ok := false; exception when unique_violation then null; end;
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
+  label := 'each line needs an inventory item, or a new one in a sub-category';
+  begin perform public.add_receipt_to_inventory(org_a, g1, jsonb_build_array(jsonb_build_object('receipt_item_id', gi))); ok := false;
+  exception when invalid_parameter_value then ok := true; end;
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
+  n := public.add_receipt_to_inventory(org_a, g1, jsonb_build_array(jsonb_build_object('receipt_item_id', gi,
+         'new_item', jsonb_build_object('name', 'Cordless drill 13 mm', 'sub_category_id', sub2))));
+  execute 'reset role';
+  select ri.spare_id into sp from public.requisition_items ri where ri.id = i1;
+  ok := n = 1
+    and (select quantity from public.spares where id = sp) = 1
+    and (select sub_category_id from public.spares where id = sp) = sub2
+    and (select stocked_by from public.goods_receipt_items where id = gi) = u_ex
+    and exists (select 1 from public.stock_movements where spare_id = sp and reason = 'received' and change = 1);
+  label := 'added to the inventory: a new item in the new sub-category, only the accepted 1 in stock';
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+  execute 'set local role authenticated';
+
+  label := 'a line goes into the inventory once';
+  begin perform public.add_receipt_to_inventory(org_a, g1, jsonb_build_array(jsonb_build_object('receipt_item_id', gi, 'spare_id', sp))); ok := false;
+  exception when invalid_parameter_value then ok := true; end;
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
   -- ── Issuing to the requester ──────────────────────────────────────────────
-  label := 'only what was accepted can be issued';
+  label := 'only what is in the inventory can be issued';
   begin
     perform public.issue_to_requester(org_a, r1, jsonb_build_array(jsonb_build_object('requisition_item_id', i1, 'quantity', '2')), null);
     ok := false;
@@ -243,14 +299,28 @@ begin
     and (select quantity from public.spares where id = sp) = 0
     and (select code from public.requisition_issues where requisition_id = r1) = 'ISS-' || extract(year from private.org_today(org_a)) || '-0001'
     and exists (select 1 from public.notifications where user_id = u_req and title like 'Ready to collect:%');
-  label := 'issued against the requisition (ISS-…): out of stock, the requester told, request completed, PO closed';
+  label := 'issued against the requisition (ISS-…): out of the inventory, the requester told, request completed, PO closed';
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
+  -- ── The history ───────────────────────────────────────────────────────────
+  select count(distinct kind) into n from public.requisition_events where requisition_id = r1
+    and kind in ('created', 'submitted', 'approval_approved', 'quotation_added', 'sent_to_hod', 'selected', 'approval_sent_back',
+                 'po_created', 'po_submitted', 'po_sent', 'receipt_recorded', 'received', 'stocked', 'issued', 'completed');
+  ok := n = 15
+    and (select actor_id from public.requisition_events where requisition_id = r1 and kind = 'received') = u_ex
+    and (select actor_id from public.requisition_events where requisition_id = r1 and kind = 'selected' order by at desc limit 1) = u_hod
+    and exists (select 1 from public.requisition_events where requisition_id = r1 and kind = 'approval_sent_back' and summary like '%Beta delivers sooner%')
+    and exists (select 1 from public.requisition_events where requisition_id = r1 and kind = 'stocked' and summary like '%Cordless drill 13 mm%');
+  label := 'every step is in the history, with who did it and the remarks';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', u_req, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
   select count(*) into n from public.requisition_issues where requisition_id = r1;
-  ok := n = 1;
-  label := 'the requester sees what was issued to them';
+  ok := n = 1 and (select count(*) from public.requisition_events where requisition_id = r1) >= 15;
+  perform set_config('request.jwt.claims', json_build_object('sub', u_far, 'role', 'authenticated')::text, true);
+  ok := ok and (select count(*) from public.requisition_events where requisition_id = r1) = 0;
+  label := 'the requester sees what was issued and the history; another department doesn''t';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   -- ── Urgent: the PM selects the vendor directly ────────────────────────────
@@ -296,6 +366,13 @@ begin
   ok := v_status = 'need_approved' and (select chosen_quotation_id from public.requisitions where id = r2) is null
     and exists (select 1 from public.notifications where user_id = u_pm and title like 'Select the vendor again:%');
   label := 'urgent: a send-back goes to the PM to select the vendor again';
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
+  execute 'reset role';
+  ok := to_regclass('public.material_requests') is null and to_regclass('public.stock_counts') is null
+    and not exists (select 1 from pg_proc where proname in ('raise_material_request', 'start_stock_count', 'store_people'))
+    and not exists (select 1 from cron.job where jobname = 'stock-count-reminders');
+  label := 'Store requests and Stock counts are gone';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   raise exception E'\n%RESULT: % passed, % failed', report, passed, failed;

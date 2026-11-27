@@ -4,7 +4,6 @@ import {
   CalendarDays,
   ChartColumn,
   ClipboardCheck,
-  ClipboardList,
   FileText,
   Inbox,
   LayoutDashboard,
@@ -91,11 +90,10 @@ export const NAV: NavGroup[] = [
   {
     label: "Procurement",
     items: [
+      // Everyone in the procurement flow on the desk starts here (owner, 27-11-2026).
+      { label: "Overview", href: "/admin/procurement", icon: LayoutDashboard, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "Purchase orders", href: "/admin/procurement/purchase-orders", icon: FileText, phase: 5, module: "procurement", audience: "procurement", built: true },
-      // The store's stock is the spares list, so these need both modules.
-      { label: "Store requests", href: "/admin/procurement/store-requests", icon: Package, phase: 5, module: "procurement", alsoNeeds: "spares", audience: "procurement_and_admin", built: true },
-      { label: "Stock counts", href: "/admin/procurement/stock-counts", icon: ClipboardList, phase: 5, module: "procurement", alsoNeeds: "spares", audience: "procurement_and_admin", built: true },
     ],
   },
   {
@@ -155,9 +153,12 @@ function normalise(pathname: string): string {
 
 /** True when `href` is the current page or a page under it. The dashboard
  *  (/admin) matches only itself, or every admin page would light it up. */
+/** Overview pages that sit above their siblings in the address: lit only on themselves. */
+const EXACT_ONLY = new Set([ADMIN_HOME, "/admin/procurement"]);
+
 export function isActive(href: string, pathname: string): boolean {
   const path = normalise(pathname);
-  if (href === ADMIN_HOME) return path === ADMIN_HOME;
+  if (EXACT_ONLY.has(href)) return path === href;
   return path === href || path.startsWith(`${href}/`);
 }
 

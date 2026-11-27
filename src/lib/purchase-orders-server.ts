@@ -18,6 +18,8 @@ export type Receipt = {
   cancelledReason: string | null;
   files: ProcurementFile[];
   lines: {
+    /** The receipt line (for adding it to the inventory). */
+    id: string;
     poItemId: string;
     received: number;
     accepted: number;
@@ -26,10 +28,10 @@ export type Receipt = {
     isEquipment: boolean;
     warrantyUntil: string | null;
     assetCount: number;
-    /** The store item it goes into (or went into). */
+    /** The inventory item it went into, once added. */
     spareId: string | null;
-    /** A new store item to be made at sign-off. */
-    newItem: { name: string; subCategoryId: string } | null;
+    /** Added to the inventory (owner, 27-11-2026): when and by whom. */
+    stocked: { at: string; by: string | null } | null;
   }[];
 };
 
@@ -102,7 +104,17 @@ export type PoApproval = {
 
 /** A requisition line as the Executive issues it: accepted on signed
  *  receipts, and how much of that has gone to the requester. */
-export type IssueLine = { requisitionItemId: string; description: string; unit: string; spareId: string | null; accepted: number; issued: number };
+/** Per requisition line: what is in the inventory from its deliveries
+ *  (can be issued), what is received but not yet added, and what is issued. */
+export type IssueLine = {
+  requisitionItemId: string;
+  description: string;
+  unit: string;
+  spareId: string | null;
+  stocked: number;
+  awaitingInventory: number;
+  issued: number;
+};
 
 export type PoDetail = PoRow & {
   vendor: { name: string; contactPerson: string | null; phone: string | null; email: string | null; address: string | null };
@@ -183,7 +195,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
     supabase
       .from("goods_receipts")
       .select(
-        "id, code, status, received_on, delivery_note_no, notes, signed_off_at, signed_off_by, cancelled_reason, created_at, goods_receipt_items(po_item_id, received_qty, accepted_qty, rejected_qty, condition, is_equipment, warranty_until, asset_ids, spare_id, new_item_name, new_item_sub_category_id)",
+        "id, code, status, received_on, delivery_note_no, notes, signed_off_at, signed_off_by, cancelled_reason, created_at, goods_receipt_items(id, po_item_id, received_qty, accepted_qty, rejected_qty, condition, is_equipment, warranty_until, asset_ids, spare_id, stocked_at, stocked_by)",
       )
       .eq("po_id", id)
       .order("created_at"),
@@ -211,6 +223,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       req.data?.requester_id ?? null,
       p.issued_by,
       ...receiptRows.map((g) => g.signed_off_by),
+      ...receiptRows.flatMap((g) => (g.goods_receipt_items ?? []).map((l) => l.stocked_by)),
       ...(approvals.data ?? []).map((a) => a.decided_by),
       ...(issues.data ?? []).map((i) => i.issued_by),
     ]),
@@ -218,14 +231,18 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
   ]);
   const person = (u: string | null) => (u ? (names.get(u) ?? "Someone who has left") : null);
 
-  // Accepted per requisition line, on signed receipts.
+  // Per requisition line, on received deliveries: in the inventory, or
+  // still to be added.
   const reqItemOf = new Map((lines.data ?? []).map((l) => [l.id, l.requisition_item_id]));
-  const accepted = new Map<string, number>();
+  const stocked = new Map<string, number>();
+  const awaiting = new Map<string, number>();
   for (const g of receiptRows) {
     if (g.status !== "signed") continue;
     for (const l of g.goods_receipt_items ?? []) {
       const item = reqItemOf.get(l.po_item_id);
-      if (item) accepted.set(item, (accepted.get(item) ?? 0) + Number(l.accepted_qty));
+      if (!item) continue;
+      const into = l.stocked_at ? stocked : awaiting;
+      into.set(item, (into.get(item) ?? 0) + Number(l.accepted_qty));
     }
   }
   const itemById = new Map((reqItems.data ?? []).map((i) => [i.id, i]));
@@ -286,6 +303,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       cancelledReason: g.cancelled_reason,
       files: files.get(g.id) ?? [],
       lines: (g.goods_receipt_items ?? []).map((l) => ({
+        id: l.id,
         poItemId: l.po_item_id,
         received: Number(l.received_qty),
         accepted: Number(l.accepted_qty),
@@ -295,7 +313,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
         warrantyUntil: l.warranty_until,
         assetCount: l.asset_ids.length,
         spareId: l.spare_id,
-        newItem: l.new_item_sub_category_id ? { name: l.new_item_name ?? "", subCategoryId: l.new_item_sub_category_id } : null,
+        stocked: l.stocked_at ? { at: l.stocked_at, by: person(l.stocked_by) } : null,
       })),
     })),
     lines: (lines.data ?? []).map((l) => ({
@@ -317,7 +335,8 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       description: i.description,
       unit: i.unit,
       spareId: i.spare_id,
-      accepted: accepted.get(i.id) ?? 0,
+      stocked: stocked.get(i.id) ?? 0,
+      awaitingInventory: awaiting.get(i.id) ?? 0,
       issued: Number(i.issued_qty),
     })),
     issues: (issues.data ?? []).map((i) => ({

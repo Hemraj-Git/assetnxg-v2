@@ -191,18 +191,6 @@ export async function requireProcurementDesk() {
   return member;
 }
 
-/** The store on the desk (store requests, stock counts): needs the
- *  procurement and spares modules; the procurement roles and Admins open
- *  it, RLS decides what they see, and the database decides who acts. */
-export async function requireStoreDesk() {
-  const member = await requireModule("procurement");
-  if (!member.ctx.modules.includes("spares")) notFound();
-  const access = deskAccess(member.ctx.roles, member.ctx.modules);
-  if (!access.procurement && !access.admin) notFound();
-  const isStore = (["procurement_executive", "procurement_manager"] as const).some((r) => member.ctx.roles.includes(r));
-  return { ...member, access, isStore };
-}
-
 /** Requisitions on the desk: the procurement roles, and Admins, who see
  *  them too (owner, 21-11-2026). RLS decides which rows. */
 export async function requireRequisitionsDesk() {

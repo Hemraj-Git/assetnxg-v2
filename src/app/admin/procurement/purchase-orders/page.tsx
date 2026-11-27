@@ -20,7 +20,8 @@ const sortValue = (p: PoRow, c: string) =>
 // Purchase orders (owner's workflow, 24-11-2026): the Procurement Manager
 // generates one from a fully approved requisition and sends it to Accounts;
 // Accounts approves it; it goes to the vendor (the PDF); the Procurement
-// Executive receives the goods into stock and issues them to the requester.
+// Executive records the delivery (with photos), marks it received, adds the
+// goods to the inventory (owner, 27-11-2026) and issues them to the requester.
 export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/admin/procurement/purchase-orders">) {
   const { ctx, supabase } = await requireProcurementDesk();
   const query = await searchParams;
@@ -38,14 +39,15 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
   const result = applyTableParams(filtered, params, fns);
   const isPm = ctx.roles.includes("procurement_manager");
   const canAct = isPm || ctx.roles.includes("procurement_executive");
-  const [open, spares, subCategories] = wanted
+  const [open, spares, categories, subCategories] = wanted
     ? await Promise.all([
         loadPurchaseOrder(supabase, ctx.brand.id, wanted),
-        // Where received goods go: the store's list (Spares).
-        canAct ? supabase.from("spares").select("id, code, name").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
-        canAct ? supabase.from("sub_categories").select("id, code, name").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
+        // Where received goods go: Spares & inventory, by category and sub-category.
+        canAct ? supabase.from("spares").select("id, code, name, sub_category_id").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
+        canAct ? supabase.from("categories").select("id, name").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
+        canAct ? supabase.from("sub_categories").select("id, name, category_id").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
       ])
-    : [null, { data: [] }, { data: [] }];
+    : [null, { data: [] }, { data: [] }, { data: [] }];
   const openCount = all.filter((p) => isOpenPo(p.status)).length;
 
   return (
@@ -67,9 +69,10 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
         isPm={isPm}
         today={formatDate(todayIso(ctx.timeZone))}
         receiptAccess={{ canRecord: canAct }}
-        store={{
-          items: (spares.data ?? []).map((x) => ({ id: x.id, label: `${x.name} (${x.code})` })),
-          subCategories: (subCategories.data ?? []).map((x) => ({ id: x.id, label: `${x.name} (${x.code})` })),
+        inventory={{
+          categories: (categories.data ?? []).map((x) => ({ id: x.id, name: x.name })),
+          subCategories: (subCategories.data ?? []).map((x) => ({ id: x.id, name: x.name, categoryId: x.category_id })),
+          items: (spares.data ?? []).map((x) => ({ id: x.id, label: `${x.name} (${x.code})`, subCategoryId: x.sub_category_id })),
         }}
       />
     </PageBody>

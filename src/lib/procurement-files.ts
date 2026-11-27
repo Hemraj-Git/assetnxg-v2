@@ -1,12 +1,13 @@
 // Procurement files (06 §B 5.4, 5.7, 5.8): quotations, acknowledgements,
-// delivery notes, manuals, warranty cards, invoices. They live in the
+// delivery notes, manuals, warranty cards, invoices, and photos of the goods
+// received (owner, 27-11-2026). They live in the
 // private "procurement" bucket at <organization id>/<table>/<record id>/<file>;
 // only the procurement roles upload and read them; nothing is deleted.
 
 export const PROCUREMENT_FILE_TABLES = ["quotations", "purchase_orders", "goods_receipts"] as const;
 export type ProcurementFileTable = (typeof PROCUREMENT_FILE_TABLES)[number];
 
-export const PROCUREMENT_FILE_KINDS = ["quotation", "acknowledgement", "delivery_note", "manual", "warranty", "invoice", "other"] as const;
+export const PROCUREMENT_FILE_KINDS = ["quotation", "acknowledgement", "delivery_note", "manual", "warranty", "invoice", "photo", "other"] as const;
 export type ProcurementFileKind = (typeof PROCUREMENT_FILE_KINDS)[number];
 
 export const FILE_KIND_LABEL: Record<ProcurementFileKind, string> = {
@@ -16,6 +17,7 @@ export const FILE_KIND_LABEL: Record<ProcurementFileKind, string> = {
   manual: "Manual",
   warranty: "Warranty card",
   invoice: "Invoice",
+  photo: "Photo of the goods",
   other: "Other",
 };
 
@@ -49,6 +51,12 @@ export function fileProblem(file: { type: string; size: number }): string | null
   if (file.size <= 0) return "That file is empty.";
   if (file.size > PROCUREMENT_FILE_MAX_BYTES) return "That file is too large. Files can be up to 25 MB.";
   return null;
+}
+
+/** What's wrong with a photo of the goods, or null (images only). */
+export function photoProblem(file: { type: string; size: number }): string | null {
+  if (!file.type.startsWith("image/") || !PROCUREMENT_FILE_TYPES[file.type]) return "Add a photo (JPEG, PNG or WebP).";
+  return fileProblem(file);
 }
 
 /** "1.2 MB", "340 KB". */

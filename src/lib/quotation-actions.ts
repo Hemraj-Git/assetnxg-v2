@@ -115,3 +115,33 @@ export async function chooseQuotation(id: string, reason: string): Promise<Quota
     success: data === "approved" ? "Selected. No further approval was needed: the purchase order comes next." : "Selected. It now goes for approval.",
   };
 }
+
+export type NewVendorInput = { name: string; contactPerson: string; phone: string; email: string };
+export type NewVendorResult = { error: string | null; vendor: { id: string; name: string } | null };
+
+/** A new vendor while entering a quotation (owner, 27-11-2026): the
+ *  Procurement Executive, Manager or an Admin. Admins keep the full details
+ *  on the Vendors page. */
+export async function addVendorForQuotation(input: NewVendorInput): Promise<NewVendorResult> {
+  const { ctx, supabase } = await requireProcurementDesk();
+  const name = String(input?.name ?? "").trim().replace(/\s+/g, " ");
+  const contact = String(input?.contactPerson ?? "").trim();
+  const phone = String(input?.phone ?? "").trim();
+  const email = String(input?.email ?? "").trim().toLowerCase();
+  const no = (error: string): NewVendorResult => ({ error, vendor: null });
+  if (!name) return no("Enter the vendor's name.");
+  if (name.length > 120) return no("Keep the vendor's name under 120 characters.");
+  if (contact.length > 120) return no("Keep the contact person under 120 characters.");
+  if (phone && !/^[+0-9 ()-]{3,20}$/.test(phone)) return no("Enter the phone number with digits, spaces and + ( ) - only.");
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return no("Enter a valid email address.");
+  const { data, error } = await supabase.rpc("procurement_add_vendor", {
+    p_org: ctx.brand.id,
+    p_name: name,
+    p_contact: contact || null,
+    p_phone: phone || null,
+    p_email: email || null,
+  });
+  if (error) return no(plainDbError(error, TRY_AGAIN, `${name} is already in the list. Choose it there.`));
+  refresh();
+  return { error: null, vendor: { id: data, name } };
+}

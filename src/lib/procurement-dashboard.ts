@@ -1,0 +1,174 @@
+import type { PoStatus, RequisitionStatus } from "@/lib/procurement";
+import { PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, isOpenPo } from "@/lib/procurement";
+import type { Database } from "@/lib/supabase/database.types";
+
+// The procurement dashboard (owner, 27-11-2026): what is waiting for each
+// person, by role; the open requisitions by stage; this month's figures.
+// Pure, so the desk page and the tests agree. The rows are what the person
+// can see (RLS), so the counts are theirs.
+
+type AppRole = Database["public"]["Enums"]["app_role"];
+
+export type DashRequisition = {
+  id: string;
+  status: RequisitionStatus;
+  urgent: boolean;
+  estimatedTotal: number;
+  requesterId: string | null;
+  myApprovalId: string | null;
+  myStage: string | null;
+  /** Quotations received (not withdrawn). */
+  liveQuotes: number;
+  /** A purchase order going ahead (not cancelled). */
+  hasPo: boolean;
+  submittedAt: string | null;
+  closedAt: string | null;
+};
+
+export type DashPo = { id: string; status: PoStatus; total: number; issuedAt: string | null; myApprovalId: string | null; round: number };
+
+export type DashInput = {
+  me: string;
+  roles: readonly AppRole[];
+  minQuotes: number;
+  requisitions: readonly DashRequisition[];
+  pos: readonly DashPo[];
+  /** Deliveries recorded but not marked received. */
+  receiptsToMark: number;
+  /** Accepted lines of received deliveries not yet in the inventory. */
+  linesToStock: number;
+  /** Requisitions with goods in the inventory not yet issued. */
+  toIssue: number;
+};
+
+export type Tile = { key: string; label: string; count: number; href: string; hint?: string; amount?: number };
+
+const REQ = "/admin/procurement/requisitions";
+const PO = "/admin/procurement/purchase-orders";
+const q = (base: string, params: Record<string, string>) => `${base}?${new URLSearchParams(params).toString()}`;
+
+/** "Waiting for you": the tiles for this person's roles, in the order they work. */
+export function waitingTiles(input: DashInput): Tile[] {
+  const has = (r: AppRole) => input.roles.includes(r);
+  const reqs = input.requisitions;
+  const tiles: Tile[] = [];
+
+  const mine = reqs.filter((r) => r.myApprovalId);
+  const selecting = mine.filter((r) => r.myStage === "selection");
+  const deciding = mine.filter((r) => r.myStage !== "selection");
+  if (deciding.length || has("dean") || has("director") || has("procurement_manager")) {
+    tiles.push({
+      key: "approve",
+      label: "Waiting for your approval",
+      count: deciding.length,
+      amount: deciding.reduce((s, r) => s + r.estimatedTotal, 0),
+      href: q(REQ, { view: "waiting" }),
+      hint: deciding.some((r) => r.urgent) ? `${deciding.filter((r) => r.urgent).length} urgent` : undefined,
+    });
+  }
+  if (selecting.length) {
+    tiles.push({ key: "select", label: "Quotations for you to select", count: selecting.length, href: q(REQ, { view: "waiting" }) });
+  }
+
+  if (has("procurement_manager")) {
+    tiles.push({
+      key: "urgent-vendor",
+      label: "Urgent: select the vendor",
+      count: reqs.filter((r) => r.urgent && r.status === "need_approved").length,
+      href: q(REQ, { view: "open", q: REQUISITION_STATUS_LABEL.need_approved }),
+    });
+    tiles.push({
+      key: "po-generate",
+      label: "Purchase orders to generate",
+      count: reqs.filter((r) => r.status === "approved" && !r.hasPo).length,
+      href: q(REQ, { view: "open", q: REQUISITION_STATUS_LABEL.approved }),
+    });
+    tiles.push({
+      key: "po-back",
+      label: "Purchase orders sent back by Accounts",
+      count: input.pos.filter((p) => p.status === "draft" && p.round > 0).length,
+      href: q(PO, { q: PO_STATUS_LABEL.draft }),
+    });
+  }
+
+  if (has("procurement_executive") || has("procurement_manager")) {
+    const standard = reqs.filter((r) => !r.urgent && r.status === "need_approved");
+    tiles.push({
+      key: "quotes",
+      label: "Quotations to collect",
+      count: standard.filter((r) => r.liveQuotes < input.minQuotes).length,
+      href: q(REQ, { view: "open", q: REQUISITION_STATUS_LABEL.need_approved }),
+      hint: `At least ${input.minQuotes} each`,
+    });
+    tiles.push({
+      key: "to-hod",
+      label: "Ready to send to the HOD",
+      count: standard.filter((r) => r.liveQuotes >= input.minQuotes).length,
+      href: q(REQ, { view: "open", q: REQUISITION_STATUS_LABEL.need_approved }),
+    });
+    tiles.push({ key: "to-vendor", label: "Purchase orders to send to the vendor", count: input.pos.filter((p) => p.status === "approved").length, href: q(PO, { q: PO_STATUS_LABEL.approved }) });
+    tiles.push({
+      key: "due",
+      label: "Deliveries due",
+      count: input.pos.filter((p) => p.status === "issued" || p.status === "acknowledged" || p.status === "part_received").length,
+      href: q(PO, {}),
+    });
+    tiles.push({ key: "mark", label: "Deliveries to mark received", count: input.receiptsToMark, href: q(PO, {}) });
+    tiles.push({ key: "stock", label: "Items to add to the inventory", count: input.linesToStock, href: q(PO, { q: PO_STATUS_LABEL.received }) });
+    tiles.push({ key: "issue", label: "Requests to issue to the requester", count: input.toIssue, href: q(REQ, { view: "open", q: REQUISITION_STATUS_LABEL.ordered }) });
+  }
+
+  if (has("accounts")) {
+    const waiting = input.pos.filter((p) => p.myApprovalId);
+    tiles.push({
+      key: "po-approve",
+      label: "Purchase orders to approve",
+      count: waiting.length,
+      amount: waiting.reduce((s, p) => s + p.total, 0),
+      href: q(PO, { q: PO_STATUS_LABEL.pending_approval }),
+    });
+  }
+
+  if (has("admin")) {
+    tiles.push({ key: "open-req", label: "Requisitions in progress", count: reqs.filter((r) => OPEN.includes(r.status)).length, href: q(REQ, { view: "open" }) });
+    tiles.push({ key: "open-po", label: "Purchase orders going ahead", count: input.pos.filter((p) => isOpenPo(p.status)).length, href: q(PO, {}) });
+  }
+
+  // One tile per key (a person can hold several roles).
+  return tiles.filter((t, i) => tiles.findIndex((x) => x.key === t.key) === i);
+}
+
+const OPEN: readonly RequisitionStatus[] = ["submitted", "need_approved", "selection_pending", "spend_pending", "approved", "ordered"];
+
+/** The open requisitions by stage: four groups, in the order they happen. */
+export const PIPELINE: readonly { key: string; label: string; statuses: readonly RequisitionStatus[] }[] = [
+  { key: "need", label: "Need being approved", statuses: ["submitted"] },
+  { key: "quotes", label: "Quotations and selection", statuses: ["need_approved", "selection_pending"] },
+  { key: "approval", label: "Purchase approval and PO", statuses: ["spend_pending", "approved"] },
+  { key: "ordered", label: "Ordered, to receive and issue", statuses: ["ordered"] },
+];
+
+export function pipeline(reqs: readonly DashRequisition[]): { key: string; label: string; value: number }[] {
+  return PIPELINE.map((g) => ({ key: g.key, label: g.label, value: reqs.filter((r) => g.statuses.includes(r.status)).length }));
+}
+
+/** This month (IST): value sent to vendors, requests completed, the average
+ *  days from sending a request to completing it (last 90 days), urgent open. */
+export function monthFigures(input: DashInput, monthStartIso: string, todayIso: string): { ordered: number; completed: number; avgDays: number | null; urgentOpen: number } {
+  const day = (ts: string | null) => (ts ? ts.slice(0, 10) : null);
+  const ordered = input.pos
+    .filter((p) => p.status !== "cancelled" && p.issuedAt && (day(p.issuedAt) ?? "") >= monthStartIso)
+    .reduce((s, p) => s + p.total, 0);
+  const done = input.requisitions.filter((r) => r.status === "completed" && r.closedAt);
+  const completed = done.filter((r) => (day(r.closedAt) ?? "") >= monthStartIso).length;
+  const since = new Date(`${todayIso}T00:00:00Z`).getTime() - 90 * 86_400_000;
+  const spans = done
+    .filter((r) => r.submittedAt && new Date(r.closedAt!).getTime() >= since)
+    .map((r) => (new Date(r.closedAt!).getTime() - new Date(r.submittedAt!).getTime()) / 86_400_000);
+  const avgDays = spans.length ? Math.round((spans.reduce((a, b) => a + b, 0) / spans.length) * 10) / 10 : null;
+  const urgentOpen = input.requisitions.filter((r) => r.urgent && OPEN.includes(r.status)).length;
+  return { ordered, completed, avgDays, urgentOpen };
+}
+
+/** "2026-11-01" for any day in November (the month's first day). */
+export const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;

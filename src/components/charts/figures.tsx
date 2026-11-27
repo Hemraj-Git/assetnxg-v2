@@ -185,3 +185,49 @@ export function Meter({
     </div>
   );
 }
+
+// ───────────── Stage bar: one whole split into categories ─────────────
+
+/** The chart colours in their fixed order (validated light and dark, 27-11-2026:
+ *  slots 1–4 pass every check; slot 5 is the grey "Other"). */
+const STAGE_FILL = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-3)", "var(--color-chart-4)"] as const;
+
+/** Stages of a flow (procurement and similar): up to four categories, each
+ *  with its own chart colour in a fixed order, a 2px gap between segments,
+ *  and a legend that names each and carries the numbers, so colour is never
+ *  the only cue. Hovering a segment names it. */
+export function StageBar({ parts, label }: { parts: { key: string; label: string; value: number }[]; label: string }) {
+  const shown = parts.slice(0, STAGE_FILL.length);
+  const total = shown.reduce((s, p) => s + p.value, 0);
+  const pct = (v: number) => (total ? Math.round((v / total) * 100) : 0);
+  return (
+    <div className="flex flex-col gap-3">
+      <div
+        role="img"
+        aria-label={`${label}: ${shown.map((p) => `${p.label} ${formatCount(p.value)}`).join(", ")}`}
+        className="flex h-3 w-full gap-0.5 overflow-hidden rounded-xs bg-sunken"
+      >
+        {shown.map((p, i) =>
+          p.value > 0 ? (
+            <span
+              key={p.key}
+              title={`${p.label}: ${formatCount(p.value)} (${pct(p.value)}%)`}
+              style={{ flexGrow: p.value, background: STAGE_FILL[i] }}
+              className="h-full min-w-1 first:rounded-l-xs last:rounded-r-xs"
+            />
+          ) : null,
+        )}
+      </div>
+      <ul className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-3 gap-y-1.5 text-[13px]">
+        {shown.map((p, i) => (
+          <li key={p.key} className="contents">
+            <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: STAGE_FILL[i] }} />
+            <span className="text-text">{p.label}</span>
+            <span className="text-right font-semibold tabular-nums">{formatCount(p.value)}</span>
+            <span className="w-10 text-right text-text-3 tabular-nums">{pct(p.value)}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

@@ -26,7 +26,6 @@ export async function DesktopRail() {
       unread={bell.unread}
       badges={counts}
       purchases={purchasesOn ? { waiting: (waiting.data ?? []).length } : null}
-      store={purchasesOn && ctx.modules.includes("spares")}
     />
   );
 }

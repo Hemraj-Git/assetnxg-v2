@@ -188,6 +188,25 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
               <CardTitle>Approvals</CardTitle>
               {steps.length ? <Timeline label="Approvals" steps={steps} /> : <p className="m-0 text-[15px] text-text-2">{r.status === "draft" ? "Not sent yet." : "No approval was needed."}</p>}
             </Card>
+            {r.events.length ? (
+              <Card className="max-lg:order-2">
+                <CardTitle>History</CardTitle>
+                <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
+                  {r.events.map((e) => (
+                    <li key={e.id} className="flex flex-col">
+                      <span className="text-[15px] text-text">
+                        {e.summary}
+                        {e.amount !== null ? <span className="text-text-2 tabular-nums"> · {currency} {formatAmount(e.amount)}</span> : null}
+                      </span>
+                      <span className="text-sm text-text-2">
+                        {when(e.at)}
+                        {e.actorName ? ` · ${e.actorName}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            ) : null}
             <div className="max-lg:order-3">
               <PurchaseActions
                 id={r.id}

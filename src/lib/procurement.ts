@@ -39,7 +39,7 @@ export function deskAccess(roles: readonly AppRole[], modules: readonly AppModul
 
 export const canUseDesk = (a: DeskAccess) => a.admin || a.procurement;
 
-export const PROCUREMENT_HOME = "/admin/procurement/requisitions";
+export const PROCUREMENT_HOME = "/admin/procurement";
 
 // The workflow (owner, 24-11-2026): HOD approves the need → quotations
 // (standard) and the HOD selects one, or the PM selects the vendor (urgent)
@@ -288,41 +288,3 @@ export const PO_STATUS_TONE: Record<PoStatus, Tone> = {
 /** Still going ahead (not received in full, closed or cancelled). */
 export const isOpenPo = (s: PoStatus) =>
   s === "draft" || s === "pending_approval" || s === "approved" || s === "issued" || s === "acknowledged" || s === "part_received";
-
-// ── The store: store requests (5.11) and the monthly stock count (5.9) ─────
-export type MaterialStatus = "open" | "part_issued" | "closed" | "cancelled";
-
-export const MATERIAL_STATUS_LABEL: Record<MaterialStatus, string> = {
-  open: "Waiting for the store",
-  part_issued: "Part given",
-  closed: "Closed",
-  cancelled: "Withdrawn",
-};
-
-export const MATERIAL_STATUS_TONE: Record<MaterialStatus, Tone> = {
-  open: "info",
-  part_issued: "warning",
-  closed: "success",
-  cancelled: "neutral",
-};
-
-export const isOpenMaterialRequest = (s: MaterialStatus) => s === "open" || s === "part_issued";
-
-/** What the store can still give on a line now: what is left to give, up to
- *  what is in stock. */
-export function canGiveNow(quantity: number, issued: number, inStock: number): number {
-  return Math.max(0, Math.min(quantity - issued, inStock));
-}
-
-/** What the store can't give (left to give beyond what is in stock): the
- *  quantity a requisition from the request asks for, as the database works it. */
-export function shortOf(quantity: number, issued: number, inStock: number): number {
-  return Math.max(0, quantity - issued - Math.max(0, inStock));
-}
-
-/** "November 2026" for a stock count's month (YYYY-MM-01). */
-export function monthLabel(isoMonth: string): string {
-  const [y, m] = isoMonth.split("-").map(Number);
-  const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  return y && m >= 1 && m <= 12 ? `${names[m - 1]} ${y}` : isoMonth;
-}

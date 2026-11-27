@@ -7,11 +7,12 @@ import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
 import type { Json } from "@/lib/supabase/database.types";
 
-// Goods received and issued (owner's workflow, 24-11-2026), on the desk. The
-// Procurement Executive (or Manager) checks the delivery against the PO,
-// records shortages and rejections, signs it off (accepted items go into the
-// store's stock), then issues the goods to the requester. The database checks
-// each role and step.
+// Goods received, added to the inventory and issued (owner's workflow,
+// 24-11 and 27-11-2026), on the desk. The Procurement Executive (or Manager)
+// records the delivery against the PO (with photos), marks it received,
+// adds the accepted goods to the inventory under a category and
+// sub-category, then issues them to the requester. The database checks each
+// role and step, and records each step on the requisition.
 
 export type ReceiptResult = { error: string | null; success: string | null; id?: string };
 const fail = (error: string): ReceiptResult => ({ error, success: null });
@@ -26,9 +27,6 @@ export type ReceiptLineInput = {
   isEquipment: boolean;
   /** DD-MM-YYYY, or blank. */
   warrantyUntil: string;
-  /** The store item it goes into, or a new one made at sign-off. */
-  spareId: string | null;
-  newItem: { name: string; subCategoryId: string } | null;
 };
 
 const qty = (s: string) => String(s ?? "").trim() || "0";
@@ -54,10 +52,6 @@ export async function saveReceipt(input: {
       if (!warranty) return fail(`Line ${i + 1}: enter the warranty date as DD-MM-YYYY.`);
     }
     if (String(l.condition ?? "").length > 500) return fail(`Line ${i + 1}: keep the condition under 500 characters.`);
-    if (l.spareId !== null && !isId(l.spareId)) return fail(TRY_AGAIN);
-    if (l.newItem && (!isId(l.newItem.subCategoryId) || String(l.newItem.name ?? "").trim().length > 120)) {
-      return fail(`Line ${i + 1}: choose the sub-category, and keep the name under 120 characters.`);
-    }
     lines.push({
       po_item_id: l.poItemId,
       received: qty(l.received),
@@ -66,8 +60,6 @@ export async function saveReceipt(input: {
       condition: String(l.condition ?? "").trim(),
       is_equipment: Boolean(l.isEquipment),
       warranty_until: warranty,
-      spare_id: l.spareId,
-      new_item: l.newItem ? { name: String(l.newItem.name ?? "").trim(), sub_category_id: l.newItem.subCategoryId } : null,
     });
   }
   const { data, error } = await supabase.rpc("save_goods_receipt", {
@@ -81,9 +73,15 @@ export async function saveReceipt(input: {
   });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
-  return { error: null, success: input.id ? "Receipt saved." : "Receipt recorded. Sign it off to add the accepted items to stock.", id: data };
+  return {
+    error: null,
+    success: input.id ? "Receipt saved." : "Delivery recorded. Add photos of the goods if you have them, then mark it received.",
+    id: data,
+  };
 }
 
+/** Mark a recorded delivery as received (the PO's quantities). Nothing goes
+ *  into the inventory yet: that is the next step. */
 export async function signOffReceipt(id: string): Promise<ReceiptResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if (!isId(id)) return fail(TRY_AGAIN);
@@ -94,10 +92,8 @@ export async function signOffReceipt(id: string): Promise<ReceiptResult> {
     error: null,
     success:
       data === "received"
-        ? "Signed off and added to stock. Everything ordered has arrived: issue it to the requester."
-        : data === "closed"
-          ? "Signed off. Nothing is left to issue: the order is closed."
-          : "Signed off and added to stock. The rest of the order is still due.",
+        ? "Marked received: everything ordered has arrived. Now add the goods to the inventory."
+        : "Marked received. Now add the goods to the inventory; the rest of the order is still due.",
   };
 }
 
@@ -112,7 +108,66 @@ export async function cancelReceipt(id: string, reason: string): Promise<Receipt
   return { error: null, success: "Receipt cancelled." };
 }
 
-/** Issue received goods to the requester, out of stock, against the requisition. */
+export type InventoryLineInput = {
+  receiptItemId: string;
+  /** An existing inventory item, or a new one in a sub-category. */
+  spareId: string | null;
+  newItem: { name: string; subCategoryId: string } | null;
+};
+
+/** Add the accepted goods of a received delivery to the inventory. */
+export async function addReceiptToInventory(receiptId: string, lines: InventoryLineInput[]): Promise<ReceiptResult> {
+  const { ctx, supabase } = await requireProcurementDesk();
+  if (!isId(receiptId)) return fail(TRY_AGAIN);
+  const out: Json[] = [];
+  for (const [i, l] of (Array.isArray(lines) ? lines : []).entries()) {
+    if (!isId(l.receiptItemId)) return fail(TRY_AGAIN);
+    if (l.spareId) {
+      if (!isId(l.spareId)) return fail(TRY_AGAIN);
+      out.push({ receipt_item_id: l.receiptItemId, spare_id: l.spareId });
+    } else if (l.newItem) {
+      if (!isId(l.newItem.subCategoryId)) return fail(`Line ${i + 1}: choose the category and sub-category.`);
+      const name = String(l.newItem.name ?? "").trim();
+      if (!name) return fail(`Line ${i + 1}: enter the item's name in the inventory.`);
+      if (name.length > 120) return fail(`Line ${i + 1}: keep the name under 120 characters.`);
+      out.push({ receipt_item_id: l.receiptItemId, new_item: { name, sub_category_id: l.newItem.subCategoryId } });
+    } else {
+      return fail(`Line ${i + 1}: choose the inventory item, or add a new one.`);
+    }
+  }
+  if (out.length === 0) return fail("Choose where each item goes in the inventory.");
+  const { data, error } = await supabase.rpc("add_receipt_to_inventory", { p_org: ctx.brand.id, p_receipt: receiptId, p_lines: out });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return { error: null, success: data === 1 ? "Added to the inventory. It can be issued to the requester now." : `${data} items added to the inventory. They can be issued now.` };
+}
+
+export type ListAddResult = { error: string | null; id: string | null; name: string };
+
+/** A new category, from the "Add to inventory" dialog. */
+export async function addInventoryCategory(name: string): Promise<ListAddResult> {
+  const { ctx, supabase } = await requireProcurementDesk();
+  const n = String(name ?? "").trim().replace(/\s+/g, " ");
+  if (!n) return { error: "Enter the category's name.", id: null, name: n };
+  if (n.length > 60) return { error: "Keep the category's name under 60 characters.", id: null, name: n };
+  const { data, error } = await supabase.rpc("procurement_add_category", { p_org: ctx.brand.id, p_name: n });
+  if (error) return { error: plainDbError(error, TRY_AGAIN, `${n} is already a category. Choose it from the list.`), id: null, name: n };
+  return { error: null, id: data, name: n };
+}
+
+/** A new sub-category in a category, from the "Add to inventory" dialog. */
+export async function addInventorySubCategory(categoryId: string, name: string): Promise<ListAddResult> {
+  const { ctx, supabase } = await requireProcurementDesk();
+  const n = String(name ?? "").trim().replace(/\s+/g, " ");
+  if (!isId(categoryId)) return { error: "Choose the category first.", id: null, name: n };
+  if (!n) return { error: "Enter the sub-category's name.", id: null, name: n };
+  if (n.length > 60) return { error: "Keep the sub-category's name under 60 characters.", id: null, name: n };
+  const { data, error } = await supabase.rpc("procurement_add_sub_category", { p_org: ctx.brand.id, p_category: categoryId, p_name: n });
+  if (error) return { error: plainDbError(error, TRY_AGAIN, `${n} is already in this category. Choose it from the list.`), id: null, name: n };
+  return { error: null, id: data, name: n };
+}
+
+/** Issue goods to the requester, out of the inventory, against the requisition. */
 export async function issueToRequester(
   requisitionId: string,
   lines: { requisitionItemId: string; quantity: string }[],

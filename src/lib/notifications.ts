@@ -47,8 +47,6 @@ const ROUTES: Record<string, string> = {
   requisitions: "/admin/procurement/requisitions",
   approval_steps: "/admin/procurement/approval-steps",
   purchase_orders: "/admin/procurement/purchase-orders",
-  material_requests: "/admin/procurement/store-requests",
-  stock_counts: "/admin/procurement/stock-counts",
 };
 
 /** The page a notification opens, or null when it points nowhere we know. */

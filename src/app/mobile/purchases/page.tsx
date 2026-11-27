@@ -47,16 +47,38 @@ async function Purchases() {
   const currency = currencySymbol(org.data?.currency ?? "INR");
   const waiting = all.filter((r) => r.myApprovalId);
   const mine = all.filter((r) => r.requesterId === ctx.user.id);
+  // The summary (owner, 27-11-2026): what is waiting for them, their own
+  // requests, and (an HOD) the department's.
+  const OPEN = ["submitted", "need_approved", "selection_pending", "spend_pending", "approved", "ordered"];
+  const summary = [
+    { label: "Waiting for you", value: waiting.length, strong: waiting.length > 0 },
+    { label: "Your requests in progress", value: mine.filter((r) => OPEN.includes(r.status)).length },
+    { label: "Ordered, on the way to you", value: mine.filter((r) => r.status === "ordered").length },
+    ...(() => {
+      const others = all.filter((r) => r.requesterId !== ctx.user.id && OPEN.includes(r.status)).length;
+      return others ? [{ label: "Your department's in progress", value: others }] : [];
+    })(),
+  ];
 
   return (
     <>
       <ScreenHeader title="Purchase requests" backHref="/mobile/profile" backLabel="Back to profile" />
       <main data-wide className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:px-8 lg:py-6 [&>*]:shrink-0">
         <div className="flex flex-col gap-4 lg:mx-auto lg:w-full lg:max-w-[1120px] lg:gap-6">
-          <div className="lg:flex lg:justify-end">
-            <ButtonLink href="/mobile/purchases/new" icon={Plus} block={false} className="max-lg:w-full">
-              New purchase request
-            </ButtonLink>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
+            <dl className="m-0 grid flex-1 grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
+              {summary.map((t) => (
+                <div key={t.label} className={cn("flex flex-col gap-0.5 rounded-[14px] border bg-surface p-3 lg:p-4", t.strong ? "border-primary/40" : "border-border")}>
+                  <dt className="text-sm text-text-2">{t.label}</dt>
+                  <dd className={cn("m-0 text-2xl font-bold tabular-nums", t.strong ? "text-primary-ink" : "text-text")}>{t.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="lg:flex lg:items-start">
+              <ButtonLink href="/mobile/purchases/new" icon={Plus} block={false} className="max-lg:w-full">
+                New purchase request
+              </ButtonLink>
+            </div>
           </div>
 
           {waiting.length > 0 && (
