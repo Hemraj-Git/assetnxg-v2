@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Check, Pencil, Send, Undo2, X } from "lucide-react";
 import { BottomSheet, Button, ButtonLink, TextAreaField, Toast } from "@/components/field";
-import type { ApprovalStage } from "@/lib/procurement";
+import { sendBackText, type ApprovalStage } from "@/lib/procurement";
 import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
 
 const SHEET: Record<Decision | "withdraw", { title: string; label: string; button: string; required: boolean; hint: string }> = {
@@ -13,12 +13,6 @@ const SHEET: Record<Decision | "withdraw", { title: string; label: string; butto
   withdraw: { title: "Withdraw", label: "Why?", button: "Withdraw", required: false, hint: "Optional." },
 };
 
-// Where a send-back goes (owner, 24-11-2026).
-function sendBackHint(stage: ApprovalStage | null, urgent: boolean): string {
-  if (stage === "selection") return "It goes back to the Procurement Executive for more quotations.";
-  if (stage === "spend") return urgent ? "It goes back to the Procurement Manager to select the vendor again." : "It goes back to the HOD to select a quotation again.";
-  return "It goes back to the requester to change and send again.";
-}
 
 /** The buttons for this person: decide the step waiting for them (the HOD's
  *  selection is above, with the quotations), or (the requester) send,
@@ -67,7 +61,7 @@ export function PurchaseActions({
   const base = sheet ? SHEET[sheet] : null;
   const t =
     base && sheet === "send_back"
-      ? { ...base, title: stage === "selection" ? "Ask for more quotations on" : base.title, label: stage === "selection" ? "What's missing?" : base.label, hint: sendBackHint(stage, urgent) }
+      ? { ...base, title: stage === "selection" ? "Ask for more quotations on" : base.title, label: stage === "selection" ? "What's missing?" : base.label, hint: sendBackText(stage, urgent) }
       : base;
 
   return (

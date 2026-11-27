@@ -3,8 +3,10 @@
 import { useState, useTransition } from "react";
 import { BadgeCheck, Trophy } from "lucide-react";
 import { BottomSheet, Button, TextAreaField, Toast } from "@/components/field";
-import { formatDate } from "@/lib/dates";
+import { formatDate, todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
+import { describeSpendChain, quoteExpired, type SpendStep } from "@/lib/procurement";
+import { procurementFileHref } from "@/lib/procurement-files";
 import { chooseQuotation } from "@/lib/quotation-actions";
 import { cn } from "cn";
 
@@ -17,12 +19,26 @@ type Quote = {
   validUntil: string | null;
   matchesSpec: boolean;
   terms: string | null;
+  lines: { description: string; quantity: number; unit: string; unitPrice: number; taxPercent: number }[];
+  files: { name: string; path: string }[];
 };
 
 /** The HOD selects one of the quotations the Procurement Executive sent
- *  (owner's workflow, 24-11-2026), with a reason. It then goes to the
- *  Procurement Manager, the Dean and, above ₹1,00,000, the Director. */
-export function QuoteSelect({ quotes, cheapest, currency }: { quotes: Quote[]; cheapest: string | null; currency: string }) {
+ *  (owner's workflow, 24-11-2026), with a reason; it then goes to the spend
+ *  approvals set in "Who approves what". The HOD sees each line's price and
+ *  can open the vendors' quotation files. */
+export function QuoteSelect({
+  quotes,
+  cheapest,
+  currency,
+  spendSteps,
+}: {
+  quotes: Quote[];
+  cheapest: string | null;
+  currency: string;
+  spendSteps: SpendStep[];
+}) {
+  const today = todayIso();
   const [picked, setPicked] = useState<Quote | null>(null);
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
@@ -65,12 +81,41 @@ export function QuoteSelect({ quotes, cheapest, currency }: { quotes: Quote[]; c
                   .join(" · ")}
               </span>
               {q.terms ? <span className="text-sm text-text-3">{q.terms}</span> : null}
+              {quoteExpired(q.validUntil, today) ? <span className="text-sm font-medium text-warning-ink">This quotation has expired</span> : null}
               {q.id === cheapest ? (
                 <span className="inline-flex items-center gap-1 text-sm font-medium text-success">
                   <Trophy className="h-4 w-4" aria-hidden /> Lowest that meets the specification
                 </span>
               ) : null}
             </button>
+            <details className="mt-1 px-1 text-sm">
+              <summary className="cursor-pointer py-1 text-text-2">
+                Prices per item{q.files.length ? ` · ${q.files.length} ${q.files.length === 1 ? "file" : "files"}` : ""}
+              </summary>
+              <ul className="m-0 flex list-none flex-col gap-1 p-0 pt-1">
+                {q.lines.map((l, i) => (
+                  <li key={i} className="flex justify-between gap-2">
+                    <span>
+                      {l.quantity} {l.unit} {l.description}
+                    </span>
+                    <span className="tabular-nums">
+                      {currency} {formatAmount(l.unitPrice)} each{l.taxPercent ? ` +${l.taxPercent}%` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {q.files.length ? (
+                <ul className="m-0 flex list-none flex-col gap-1 p-0 pt-2">
+                  {q.files.map((f) => (
+                    <li key={f.path}>
+                      <a href={procurementFileHref(f.path)} target="_blank" rel="noreferrer" className="font-medium text-primary-ink">
+                        {f.name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </details>
           </li>
         ))}
       </ul>
@@ -79,7 +124,7 @@ export function QuoteSelect({ quotes, cheapest, currency }: { quotes: Quote[]; c
         <BottomSheet title={`Select ${picked.vendorName}?`} onClose={() => !busy && setPicked(null)} preventClose={busy}>
           <div className="flex flex-col gap-4">
             <p className="m-0 text-[15px] text-text-2">
-              {currency} {formatAmount(picked.total)}. It then goes to the Procurement Manager, the Dean and, above {currency} 1,00,000, the Director.
+              {currency} {formatAmount(picked.total)}. {describeSpendChain(spendSteps, picked.total)}
             </p>
             <TextAreaField
               label="Why this one?"

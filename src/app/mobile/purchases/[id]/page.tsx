@@ -5,7 +5,7 @@ import { ButtonLink, Card, CardTitle, EmptyState, IdText, ScreenHeader, Timeline
 import { formatDate, formatTime } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol, formatAmount } from "@/lib/money";
-import { REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, cheapestMatching, isEditable, isWithdrawable } from "@/lib/procurement";
+import { PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, cheapestMatching, isEditable, isWithdrawable, urgentClock } from "@/lib/procurement";
 import { loadRequisition } from "@/lib/requisitions-server";
 import { requireField } from "../../field-context";
 import { FieldSkeleton } from "../../field-skeleton";
@@ -116,6 +116,7 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
               <Card className="border-danger-tint bg-danger-tint">
                 <p className="m-0 text-[15px] font-semibold text-danger-ink">Urgent{r.urgentBasis ? ` · ${URGENT_BASIS_LABEL[r.urgentBasis]}` : ""}</p>
                 {r.urgentImpact ? <p className="m-0 text-[15px] text-danger-ink">{r.urgentImpact}</p> : null}
+                {r.submittedAt ? <p className="m-0 text-sm text-danger-ink">{urgentClock(r.submittedAt, r.closedAt, new Date()).text}</p> : null}
               </Card>
             ) : null}
 
@@ -124,9 +125,24 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                 <CardTitle>{r.urgent ? "Vendor" : "Quotations"}</CardTitle>
                 {selecting ? (
                   <QuoteSelect
-                    quotes={live.map((q) => ({ id: q.id, code: q.code, vendorName: q.vendorName, total: q.total, deliveryDays: q.deliveryDays, validUntil: q.validUntil, matchesSpec: q.matchesSpec, terms: q.terms }))}
+                    quotes={live.map((q) => ({
+                      id: q.id,
+                      code: q.code,
+                      vendorName: q.vendorName,
+                      total: q.total,
+                      deliveryDays: q.deliveryDays,
+                      validUntil: q.validUntil,
+                      matchesSpec: q.matchesSpec,
+                      terms: q.terms,
+                      lines: q.lines.map((l) => {
+                        const item = r.items.find((i) => i.id === l.requisitionItemId);
+                        return { description: item?.description ?? "—", quantity: item?.quantity ?? 0, unit: item?.unit ?? "", unitPrice: l.unitPrice, taxPercent: l.taxPercent };
+                      }),
+                      files: q.files.map((f) => ({ name: f.name, path: f.path })),
+                    }))}
                     cheapest={cheapestMatching(live)}
                     currency={currency}
+                    spendSteps={r.spendSteps}
                   />
                 ) : chosen ? (
                   <>
@@ -145,13 +161,31 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
               </Card>
             ) : null}
 
+            {r.purchaseOrder ? (
+              <Card className="max-lg:order-2">
+                <CardTitle>Order</CardTitle>
+                <p className="m-0 text-[15px]">
+                  <IdText>{r.purchaseOrder.code}</IdText> · {PO_STATUS_LABEL[r.purchaseOrder.status]}
+                </p>
+                <p className="m-0 text-[15px] text-text-2">
+                  {[
+                    chosen ? chosen.vendorName : null,
+                    r.purchaseOrder.deliverBy ? `delivery by ${formatDate(r.purchaseOrder.deliverBy)}` : null,
+                    r.purchaseOrder.acknowledgedOn ? `the vendor confirmed on ${formatDate(r.purchaseOrder.acknowledgedOn)}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </Card>
+            ) : null}
+
             {r.receipts.length ? (
               <Card className="max-lg:order-2">
                 <CardTitle>What arrived</CardTitle>
                 {r.receipts.map((g) => (
                   <div key={g.id} className="flex flex-col gap-2 border-t border-border pt-2 first:border-t-0 first:pt-0">
                     <p className="m-0 text-[15px]">
-                      <IdText>{g.code}</IdText> · {formatDate(g.receivedOn)} · {g.status === "signed" ? "checked and into stock" : "being checked"}
+                      <IdText>{g.code}</IdText> · {formatDate(g.receivedOn)} · {g.status === "signed" ? "received and checked" : "being checked"}
                     </p>
                     <ul className="m-0 flex list-none flex-col gap-1 p-0">
                       {g.lines.map((l, i) => (

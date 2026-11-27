@@ -223,6 +223,47 @@ export function hoursSince(iso: string, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 3_600_000));
 }
 
+/** Urgent requests aim to close within 48 hours of being sent. */
+export const URGENT_AIM_HOURS = 48;
+
+/** The urgent clock in plain words. It stops once the request is closed:
+ *  "Sent 5 hours ago (aim: closed within 48)", "Past 48 hours: sent 50
+ *  hours ago", "Done in 31 hours". */
+export function urgentClock(sentAt: string, closedAt: string | null, now: Date): { text: string; late: boolean } {
+  if (closedAt) {
+    const h = hoursSince(sentAt, new Date(closedAt));
+    return { text: `Done in ${h} ${h === 1 ? "hour" : "hours"}`, late: h > URGENT_AIM_HOURS };
+  }
+  const h = hoursSince(sentAt, now);
+  return h > URGENT_AIM_HOURS
+    ? { text: `Past ${URGENT_AIM_HOURS} hours: sent ${h} hours ago`, late: true }
+    : { text: `Sent ${h} ${h === 1 ? "hour" : "hours"} ago (aim: closed within ${URGENT_AIM_HOURS})`, late: false };
+}
+
+/** One spend approval step ("Who approves what"), for saying who approves
+ *  a selection before it is made. Bands: above amountFrom, up to amountTo. */
+export type SpendStep = { label: string; amountFrom: number | null; amountTo: number | null };
+
+/** "It then goes for approval: Procurement Manager → Dean → Director." */
+export function describeSpendChain(steps: readonly SpendStep[], amount: number): string {
+  const apply = steps.filter((s) => (s.amountFrom === null || amount > s.amountFrom) && (s.amountTo === null || amount <= s.amountTo));
+  if (apply.length === 0) return "No further approval is needed: the purchase order comes next.";
+  return `It then goes for approval: ${apply.map((s) => s.label).join(" → ")}.`;
+}
+
+/** A quotation whose "valid until" has passed (both ISO dates). */
+export function quoteExpired(validUntil: string | null, today: string): boolean {
+  return validUntil !== null && validUntil < today;
+}
+
+/** What a send-back does at each stage, for the person sending it back. */
+export function sendBackText(stage: ApprovalStage | null, urgent: boolean): string {
+  if (stage === "selection") return "It goes back to the Procurement Executive to collect more quotations.";
+  if (stage === "spend") return urgent ? "It goes back to the Procurement Manager to select the vendor again." : "It goes back to the HOD to select a quotation again.";
+  if (stage === "po") return "It goes back to the Procurement Manager as a draft.";
+  return "It goes back to the requester to change and send again.";
+}
+
 // ── Quotations ────────────────────────────────────────────────────────────
 export type QuoteLineDraft = { requisitionItemId: string; unitPrice: string; taxPercent: string };
 

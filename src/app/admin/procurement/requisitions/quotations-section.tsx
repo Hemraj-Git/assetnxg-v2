@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
-import { formatDate } from "@/lib/dates";
+import { formatDate, todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { cheapestMatching, parseAmount, quoteLineProblem, quoteTotals, type QuoteLineDraft } from "@/lib/procurement";
+import { cheapestMatching, describeSpendChain, parseAmount, quoteExpired, quoteLineProblem, quoteTotals, type QuoteLineDraft } from "@/lib/procurement";
 import { addVendorForQuotation, chooseQuotation, saveQuotation, sendQuotationsToHod, withdrawQuotation } from "@/lib/quotation-actions";
 import type { Quotation, RequisitionDetail } from "@/lib/requisitions-server";
 import { cn } from "cn";
@@ -59,10 +59,14 @@ export function QuotationsSection({
   const gone = req.quotations.filter((q) => q.status === "withdrawn");
   const cheapest = cheapestMatching(live);
   const open = OPEN_FOR_QUOTES.includes(req.status);
-  const editable = open && (req.urgent ? isPm : canHandle);
-  const mayChoose = req.urgent
-    ? isPm && ["need_approved", "spend_pending", "approved"].includes(req.status)
-    : canSelect && req.status === "selection_pending";
+  // Once a purchase order is made from the selection, quotations are fixed
+  // (cancel the purchase order first).
+  const hasPo = req.purchaseOrder !== null;
+  const editable = open && !hasPo && (req.urgent ? isPm : canHandle);
+  const mayChoose =
+    !hasPo &&
+    (req.urgent ? isPm && ["need_approved", "spend_pending", "approved"].includes(req.status) : canSelect && req.status === "selection_pending");
+  const today = todayIso();
   const canSend = canHandle && !req.urgent && req.status === "need_approved";
 
   if (!open && req.quotations.length === 0) {
@@ -139,7 +143,22 @@ export function QuotationsSection({
               <Row label="Tax" quotes={live} chosen={req.chosenQuotationId} value={(q) => formatAmount(q.tax)} />
               <Row label={`Total (${currency})`} strong quotes={live} chosen={req.chosenQuotationId} value={(q) => formatAmount(q.total)} />
               <Row label="Delivery" quotes={live} chosen={req.chosenQuotationId} value={(q) => (q.deliveryDays === null ? "—" : `${q.deliveryDays} days`)} />
-              <Row label="Valid until" quotes={live} chosen={req.chosenQuotationId} value={(q) => (q.validUntil ? formatDate(q.validUntil) : "—")} />
+              <Row
+                label="Valid until"
+                quotes={live}
+                chosen={req.chosenQuotationId}
+                value={(q) =>
+                  q.validUntil ? (
+                    quoteExpired(q.validUntil, today) ? (
+                      <span className="font-medium text-warning-ink">Expired {formatDate(q.validUntil)}</span>
+                    ) : (
+                      formatDate(q.validUntil)
+                    )
+                  ) : (
+                    "—"
+                  )
+                }
+              />
               <Row
                 label="Meets the specification"
                 quotes={live}
@@ -242,9 +261,13 @@ export function QuotationsSection({
       {choosing && (
         <ReasonDialog
           title={`Select ${choosing.vendorName}?`}
-          description={`${currency} ${formatAmount(choosing.total)}. It then goes for approval${
-            req.urgent ? " (Dean; Director above ₹1,00,000)" : " (Procurement Manager, Dean; Director above ₹1,00,000)"
-          }${req.chosenQuotationId ? "; approvals for the earlier selection no longer count" : ""}.`}
+          description={`${
+            quoteExpired(choosing.validUntil, today)
+              ? `This quotation expired on ${formatDate(choosing.validUntil ?? "")}: check the vendor still holds the price. `
+              : ""
+          }${currency} ${formatAmount(choosing.total)}. ${describeSpendChain(req.spendSteps, choosing.total)}${
+            req.chosenQuotationId ? " Approvals for the earlier selection no longer count." : ""
+          }`}
           label={req.urgent ? "Why this vendor?" : "Why this quotation?"}
           placeholder={choosing.id === cheapest ? "Lowest price that meets the specification" : "e.g. the only one that can deliver in time"}
           required

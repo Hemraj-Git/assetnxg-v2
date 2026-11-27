@@ -13,9 +13,9 @@ import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } fr
 import { inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
-import { formatDate, formatTime } from "@/lib/dates";
+import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, hoursSince, isEditable, isWithdrawable, type ApprovalStage, type ApprovalStatus } from "@/lib/procurement";
+import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, isEditable, isWithdrawable, quoteExpired, sendBackText, urgentClock, type ApprovalStage, type ApprovalStatus } from "@/lib/procurement";
 import { createPurchaseOrder } from "@/lib/po-actions";
 import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
 import type { ApprovalStep, RequisitionDetail, RequisitionRow } from "@/lib/requisitions-server";
@@ -259,7 +259,7 @@ export function RequisitionsView({
                             label: "Urgent because",
                             value: [open.urgentBasis ? URGENT_BASIS_LABEL[open.urgentBasis] : null, open.urgentImpact].filter(Boolean).join(": "),
                           },
-                          ...(open.submittedAt ? [{ label: "Sent", value: `${hoursSince(open.submittedAt, new Date(now))} hours ago (aim: closed within 48)` }] : []),
+                          ...(open.submittedAt ? [{ label: "Urgent clock", value: urgentClock(open.submittedAt, open.closedAt, new Date(now)).text }] : []),
                         ]
                       : []),
                     ...(open.closedReason ? [{ label: open.status === "rejected" ? "Rejected because" : "Withdrawn because", value: open.closedReason }] : []),
@@ -319,6 +319,14 @@ export function RequisitionsView({
                   ) : (
                     <div className="flex flex-col items-start gap-2">
                       <p className="text-small text-text-2">Every approval is in. Generate the purchase order from the selected quotation; Accounts approves it next.</p>
+                      {(() => {
+                        const q = open.quotations.find((x) => x.id === open.chosenQuotationId);
+                        return q && quoteExpired(q.validUntil, todayIso(timeZone)) ? (
+                          <p className="text-small font-medium text-warning-ink">
+                            The selected quotation expired on {formatDate(q.validUntil ?? "")}. Check the vendor still holds the price before ordering.
+                          </p>
+                        ) : null;
+                      })()}
                       <Button
                         disabled={busy}
                         onClick={() =>
@@ -472,12 +480,6 @@ const DECIDE_TEXT: Record<Decision | "withdraw", { title: string; label: string;
   withdraw: { title: "Withdraw", label: "Why? (optional)", button: "Withdraw", required: false },
 };
 
-/** Where a send-back goes depends on the step (owner, 24-11-2026). */
-function sendBackText(stage: ApprovalStage | null, urgent: boolean): string {
-  if (stage === "selection") return "It goes back to the Procurement Executive to collect more quotations.";
-  if (stage === "spend") return urgent ? "It goes back to the Procurement Manager to select the vendor again." : "It goes back to the HOD to select a quotation again.";
-  return "It goes back to the requester to change and send again.";
-}
 
 function DecideDialog({
   decision,

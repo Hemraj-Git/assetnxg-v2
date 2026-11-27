@@ -52,10 +52,14 @@ export function RequisitionDialog({
   const set = (index: number, patch: Partial<ItemDraft>) => setItems((list) => list.map((it, i) => (i === index ? { ...it, ...patch } : it)));
   const total = itemsTotal(items);
 
+  // Once saved (even if a later step failed: "Saved, but…"), saving again
+  // changes that requisition instead of making a second one.
+  const [savedId, setSavedId] = useState<string | null>(editing?.id ?? null);
   const save = (send: boolean) => {
     setTried(true);
     start(async () => {
-      const r = await saveRequisition({ id: editing?.id ?? null, title, justification, neededBy, items, urgent, urgentBasis: basis, urgentImpact: impact, send });
+      const r = await saveRequisition({ id: savedId, title, justification, neededBy, items, urgent, urgentBasis: basis, urgentImpact: impact, send });
+      if (r.id) setSavedId(r.id);
       if (r.error) setError(r.error);
       else onDone(r.success ?? "Saved.", r.id);
     });
@@ -88,7 +92,7 @@ export function RequisitionDialog({
               <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} className="mt-0.5 accent-(--color-primary)" />
               <span>
                 <span className="font-medium">Urgent</span>
-                <span className="block text-xs text-text-3">Goes straight to the Dean or Director; one quotation is enough.</span>
+                <span className="block text-xs text-text-3">Still goes to the HOD first; then the Procurement Manager picks the vendor, without a quotation round.</span>
               </span>
             </label>
             {urgent && (

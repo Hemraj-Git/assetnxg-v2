@@ -110,7 +110,9 @@ export async function buildPoPdf(po: PoPdf): Promise<Uint8Array> {
   y -= 17;
   textRight(po.code, right, 10.5, bold);
   y -= 13;
-  textRight(`Date ${po.date}${po.status === "Draft" ? "  ·  DRAFT" : ""}`, right, 9.5);
+  // Not final until Accounts approves it (owner's workflow, 24-11-2026).
+  const notFinal = po.status === "Draft" || po.status === "With Accounts";
+  textRight(`Date ${po.date}${notFinal ? "  ·  DRAFT, NOT APPROVED" : ""}`, right, 9.5);
   y -= 22;
   rule();
   y -= 16;

@@ -115,7 +115,8 @@ export function waitingTiles(input: DashInput): Tile[] {
     });
     tiles.push({ key: "mark", label: "Deliveries to mark received", count: input.receiptsToMark, href: q(PO, {}) });
     tiles.push({ key: "stock", label: "Items to add to the inventory", count: input.linesToStock, href: q(PO, { q: PO_STATUS_LABEL.received }) });
-    tiles.push({ key: "issue", label: "Requests to issue to the requester", count: input.toIssue, href: q(REQ, { view: "open", q: REQUISITION_STATUS_LABEL.ordered }) });
+    // Issuing happens on the purchase order, under "Issue to the requester".
+    tiles.push({ key: "issue", label: "Requests to issue to the requester", count: input.toIssue, href: q(PO, {}) });
   }
 
   if (has("accounts")) {

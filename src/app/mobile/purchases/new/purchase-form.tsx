@@ -23,6 +23,14 @@ type Editing = {
 
 const blank = (): ItemDraft => ({ description: "", specs: "", quantity: "1", unit: "nos", estUnitCost: "" });
 
+/** Which box an item's problem belongs under. */
+function problemField(problem: string | null): "description" | "quantity" | "cost" | null {
+  if (!problem) return null;
+  if (problem.startsWith("Enter how many")) return "quantity";
+  if (problem.startsWith("Enter the cost")) return "cost";
+  return "description";
+}
+
 export function PurchaseForm({ currency, editing }: { currency: string; editing: Editing | null }) {
   const router = useRouter();
   const [title, setTitle] = useState(editing?.title ?? "");
@@ -37,10 +45,14 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
   const [busy, start] = useTransition();
 
   const set = (i: number, patch: Partial<ItemDraft>) => setItems((list) => list.map((it, j) => (j === i ? { ...it, ...patch } : it)));
+  // Once saved (even if a later step failed: "Saved, but…"), saving again
+  // changes that request instead of making a second one.
+  const [savedId, setSavedId] = useState<string | null>(editing?.id ?? null);
   const save = (send: boolean) => {
     setTried(true);
     start(async () => {
-      const r = await saveRequisition({ id: editing?.id ?? null, title, justification: why, neededBy, items, urgent, urgentBasis: basis, urgentImpact: impact, send });
+      const r = await saveRequisition({ id: savedId, title, justification: why, neededBy, items, urgent, urgentBasis: basis, urgentImpact: impact, send });
+      if (r.id) setSavedId(r.id);
       if (r.error) setToast(r.error);
       else if (r.id) router.replace(`/mobile/purchases/${r.id}?done=${encodeURIComponent(r.success ?? "")}`);
     });
@@ -60,7 +72,7 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
         <DateField label="Needed by" value={neededBy} onChange={setNeededBy} hint="Optional." />
 
         <Card className="gap-3">
-          <SettingRow icon={Zap} title="Urgent" description="Goes straight to the Dean or Director; one quotation is enough.">
+          <SettingRow icon={Zap} title="Urgent" description="Still goes to the HOD first; then the Procurement Manager picks the vendor, without a quotation round.">
             <Toggle label="Urgent" checked={urgent} onChange={setUrgent} />
           </SettingRow>
           {urgent ? (
@@ -91,6 +103,7 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
           <span className="text-[15px] font-semibold">Items</span>
           {items.map((it, i) => {
             const problem = tried ? itemProblem(it) : null;
+            const on = problemField(problem);
             return (
               <Card key={i} className="gap-3">
                 <div className="flex items-center justify-between">
@@ -101,13 +114,13 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
                     </TextButton>
                   ) : null}
                 </div>
-                <TextField label="What is needed" required maxLength={300} value={it.description} onChange={(e) => set(i, { description: e.target.value })} error={problem ?? undefined} />
+                <TextField label="What is needed" required maxLength={300} value={it.description} onChange={(e) => set(i, { description: e.target.value })} error={on === "description" ? (problem ?? undefined) : undefined} />
                 <TextField label="Make, model or size" maxLength={1000} value={it.specs} onChange={(e) => set(i, { specs: e.target.value })} hint="Optional." />
                 <div className="grid grid-cols-2 gap-3">
-                  <TextField label="How many" inputMode="decimal" value={it.quantity} onChange={(e) => set(i, { quantity: e.target.value })} />
+                  <TextField label="How many" inputMode="numeric" value={it.quantity} onChange={(e) => set(i, { quantity: e.target.value })} error={on === "quantity" ? (problem ?? undefined) : undefined} />
                   <TextField label="Unit" maxLength={20} value={it.unit} onChange={(e) => set(i, { unit: e.target.value })} />
                 </div>
-                <TextField label={`Cost each (${currency})`} inputMode="decimal" value={it.estUnitCost} onChange={(e) => set(i, { estUnitCost: e.target.value })} hint="Your best guess. Leave blank if you don't know." />
+                <TextField label={`Cost each (${currency})`} inputMode="decimal" value={it.estUnitCost} onChange={(e) => set(i, { estUnitCost: e.target.value })} hint="Your best guess. Leave blank if you don't know." error={on === "cost" ? (problem ?? undefined) : undefined} />
               </Card>
             );
           })}
@@ -128,7 +141,7 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
             Save draft
           </Button>
           <Button icon={Send} loading={busy} onClick={() => save(true)}>
-            Send
+            Send for approval
           </Button>
         </div>
       </StickyActionBar>

@@ -40,10 +40,14 @@ async function Purchases() {
       </>
     );
   }
-  const [all, org] = await Promise.all([
+  const [all, org, headed] = await Promise.all([
     loadRequisitions(supabase, ctx.brand.id),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
+    // The departments this person heads: "Your department's" counts only these
+    // (a Dean or Accounts sees every request, but they aren't all "theirs").
+    supabase.from("departments").select("name").eq("organization_id", ctx.brand.id).eq("head_user_id", ctx.user.id),
   ]);
+  const myDepartments = new Set((headed.data ?? []).map((d) => d.name));
   const currency = currencySymbol(org.data?.currency ?? "INR");
   const waiting = all.filter((r) => r.myApprovalId);
   const mine = all.filter((r) => r.requesterId === ctx.user.id);
@@ -55,7 +59,7 @@ async function Purchases() {
     { label: "Your requests in progress", value: mine.filter((r) => OPEN.includes(r.status)).length },
     { label: "Ordered, on the way to you", value: mine.filter((r) => r.status === "ordered").length },
     ...(() => {
-      const others = all.filter((r) => r.requesterId !== ctx.user.id && OPEN.includes(r.status)).length;
+      const others = all.filter((r) => r.requesterId !== ctx.user.id && myDepartments.has(r.departmentName) && OPEN.includes(r.status)).length;
       return others ? [{ label: "Your department's in progress", value: others }] : [];
     })(),
   ];

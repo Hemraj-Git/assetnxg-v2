@@ -2,7 +2,7 @@ import "server-only";
 
 import { loadPeopleNames } from "@/lib/people-names";
 import { loadProcurementFiles, type ProcurementFile } from "@/lib/purchase-orders-server";
-import type { ApprovalStage, ApprovalStatus, PoStatus, RequisitionStatus, UrgentBasis } from "@/lib/procurement";
+import type { ApprovalStage, ApprovalStatus, PoStatus, RequisitionStatus, SpendStep, UrgentBasis } from "@/lib/procurement";
 import type { createClient } from "@/lib/supabase/server";
 
 // Requisitions as the desk and the phone show them. RLS decides which ones a
@@ -24,6 +24,8 @@ export type RequisitionRow = {
   neededBy: string | null;
   createdAt: string;
   submittedAt: string | null;
+  /** When it was completed, rejected or withdrawn (the urgent clock stops). */
+  closedAt: string | null;
   /** The step waiting for a decision, e.g. "Dean". */
   currentStep: string | null;
   /** The pending step I can decide, if any. */
@@ -110,7 +112,7 @@ export type RequisitionDetail = RequisitionRow & {
   /** Quotations needed before the HOD selects one (urgent: 1, chosen by the PM). */
   minQuotes: number;
   /** The purchase order going ahead (not cancelled), if any. */
-  purchaseOrder: { id: string; code: string; status: PoStatus } | null;
+  purchaseOrder: { id: string; code: string; status: PoStatus; deliverBy: string | null; acknowledgedOn: string | null } | null;
   /** Goods received on its purchase order (not cancelled). */
   receipts: {
     id: string;
@@ -123,12 +125,15 @@ export type RequisitionDetail = RequisitionRow & {
   issues: GoodsIssue[];
   /** Every step, oldest first (owner, 27-11-2026). */
   events: RequisitionEvent[];
+  /** The organisation's spend approvals for this route ("Who approves what"),
+   *  to say who approves a selection before it is made. */
+  spendSteps: SpendStep[];
 };
 
 export type RequisitionEvent = { id: string; at: string; kind: string; summary: string; amount: number | null; actorName: string | null };
 
 const COLUMNS =
-  "id, code, title, status, urgent, department_id, requester_id, estimated_total, needed_by, created_at, submitted_at, justification, closed_reason, round, urgent_basis, urgent_impact, chosen_quotation_id, chosen_reason, chosen_at";
+  "id, code, title, status, urgent, department_id, requester_id, estimated_total, needed_by, created_at, submitted_at, closed_at, justification, closed_reason, round, urgent_basis, urgent_impact, chosen_quotation_id, chosen_reason, chosen_at";
 
 async function mine(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
   const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
@@ -176,6 +181,7 @@ export async function loadRequisitions(supabase: Supabase, orgId: string, opts: 
       neededBy: r.needed_by,
       createdAt: r.created_at,
       submittedAt: r.submitted_at,
+      closedAt: r.closed_at,
       currentStep: step.get(r.id) ?? null,
       myApprovalId,
       myStage: myApprovalId ? (stageOf.get(myApprovalId) ?? null) : null,
@@ -188,7 +194,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
   const { data: r, error } = await supabase.from("requisitions").select(COLUMNS).eq("organization_id", orgId).eq("id", id).maybeSingle();
   if (error) throw new Error(`Could not load the requisition: ${error.message}`);
   if (!r) return null;
-  const [items, steps, dept, waiting, quotes, settings, po, issues, events] = await Promise.all([
+  const [items, steps, dept, waiting, quotes, settings, po, issues, events, spend] = await Promise.all([
     supabase
       .from("requisition_items")
       .select("id, line_no, description, specs, quantity, unit, est_unit_cost, spare_id, issued_qty")
@@ -210,13 +216,21 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       .eq("requisition_id", id)
       .order("code"),
     supabase.from("procurement_settings").select("min_quotes").eq("organization_id", orgId).maybeSingle(),
-    supabase.from("purchase_orders").select("id, code, status").eq("requisition_id", id).neq("status", "cancelled").maybeSingle(),
+    supabase.from("purchase_orders").select("id, code, status, deliver_by, acknowledged_on").eq("requisition_id", id).neq("status", "cancelled").maybeSingle(),
     supabase
       .from("requisition_issues")
       .select("id, code, issued_at, issued_by, note, requisition_issue_items(requisition_item_id, quantity)")
       .eq("requisition_id", id)
       .order("issued_at"),
     supabase.from("requisition_events").select("id, at, kind, summary, amount, actor_id").eq("requisition_id", id).order("at").limit(500),
+    supabase
+      .from("approval_steps")
+      .select("label, amount_from, amount_to")
+      .eq("organization_id", orgId)
+      .eq("stage", "spend")
+      .eq("route", r.urgent ? "urgent" : "standard")
+      .eq("active", true)
+      .order("position"),
   ]);
   if (items.error ?? steps.error ?? quotes.error ?? issues.error) {
     throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error ?? issues.error)!.message}`);
@@ -271,6 +285,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     neededBy: r.needed_by,
     createdAt: r.created_at,
     submittedAt: r.submitted_at,
+    closedAt: r.closed_at,
     currentStep: list.find((s) => s.status === "pending")?.label ?? null,
     myApprovalId,
     myStage: myApprovalId ? ((list.find((s) => s.id === myApprovalId)?.stage as ApprovalStage | undefined) ?? null) : null,
@@ -283,7 +298,9 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     chosenReason: r.chosen_reason,
     chosenAt: r.chosen_at,
     minQuotes: r.urgent ? 1 : (settings.data?.min_quotes ?? 2),
-    purchaseOrder: po.data ? { id: po.data.id, code: po.data.code, status: po.data.status } : null,
+    purchaseOrder: po.data
+      ? { id: po.data.id, code: po.data.code, status: po.data.status, deliverBy: po.data.deliver_by, acknowledgedOn: po.data.acknowledged_on }
+      : null,
     receipts: (receipts.data ?? []).map((g) => ({
       id: g.id,
       code: g.code,
@@ -311,6 +328,11 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
         unit: itemById.get(l.requisition_item_id)?.unit ?? "",
         quantity: Number(l.quantity),
       })),
+    })),
+    spendSteps: (spend.data ?? []).map((s) => ({
+      label: s.label,
+      amountFrom: s.amount_from === null ? null : Number(s.amount_from),
+      amountTo: s.amount_to === null ? null : Number(s.amount_to),
     })),
     events: (events.data ?? []).map((e) => ({
       id: e.id,
