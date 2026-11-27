@@ -22,7 +22,15 @@ export type NotificationItem = {
 export type NotificationFilter = "all" | "unread" | "assigned";
 
 /** Work given to this person (canvas filter "Assigned to me"). */
-const ASSIGNMENT_TYPES: readonly NotificationType[] = ["wo_assigned", "inspection_assigned", "approval_requested"];
+// Procurement tasks (to buy, generate the PO, send it, an overdue delivery)
+// and send-backs (change it and send it again) are work for this person too.
+const ASSIGNMENT_TYPES: readonly NotificationType[] = [
+  "wo_assigned",
+  "inspection_assigned",
+  "approval_requested",
+  "approval_returned",
+  "procurement_task",
+];
 
 export function filterNotifications(
   items: readonly NotificationItem[],

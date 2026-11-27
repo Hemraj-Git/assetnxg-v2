@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireProcurementDesk } from "@/lib/auth";
 import { formatDate, todayIso } from "@/lib/dates";
+import { storedAssetFields } from "@/lib/categories";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol } from "@/lib/money";
 import { PO_STATUS_LABEL, isOpenPo } from "@/lib/procurement";
@@ -39,15 +40,23 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
   const result = applyTableParams(filtered, params, fns);
   const isPm = ctx.roles.includes("procurement_manager");
   const canAct = isPm || ctx.roles.includes("procurement_executive");
-  const [open, spares, categories, subCategories] = wanted
+  const sparesOn = ctx.modules.includes("spares");
+  const none = Promise.resolve({ data: [] });
+  const [open, spares, categories, subCategories, buildings, rooms] = wanted
     ? await Promise.all([
         loadPurchaseOrder(supabase, ctx.brand.id, wanted),
-        // Where received goods go: Spares & inventory, by category and sub-category.
-        canAct ? supabase.from("spares").select("id, code, name, sub_category_id").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
-        canAct ? supabase.from("categories").select("id, name").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
-        canAct ? supabase.from("sub_categories").select("id, name, category_id").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
+        // Where received goods go: Spares & inventory, by category and
+        // sub-category, with the sub-category's extra fields.
+        canAct && sparesOn
+          ? supabase.from("spares").select("id, code, name, sub_category_id, quantity, spec_values").eq("organization_id", ctx.brand.id).order("name")
+          : none,
+        canAct ? supabase.from("categories").select("id, name").eq("organization_id", ctx.brand.id).order("name") : none,
+        canAct ? supabase.from("sub_categories").select("id, name, category_id, asset_fields").eq("organization_id", ctx.brand.id).order("name") : none,
+        // Where issued equipment goes, as an asset.
+        canAct ? supabase.from("buildings").select("id, name").eq("organization_id", ctx.brand.id).order("name") : none,
+        canAct ? supabase.from("rooms").select("id, code, name, building_id").eq("organization_id", ctx.brand.id).order("name") : none,
       ])
-    : [null, { data: [] }, { data: [] }, { data: [] }];
+    : [null, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
   const openCount = all.filter((p) => isOpenPo(p.status)).length;
 
   return (
@@ -71,8 +80,24 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
         receiptAccess={{ canRecord: canAct }}
         inventory={{
           categories: (categories.data ?? []).map((x) => ({ id: x.id, name: x.name })),
-          subCategories: (subCategories.data ?? []).map((x) => ({ id: x.id, name: x.name, categoryId: x.category_id })),
-          items: (spares.data ?? []).map((x) => ({ id: x.id, label: `${x.name} (${x.code})`, subCategoryId: x.sub_category_id })),
+          subCategories: (subCategories.data ?? []).map((x) => ({
+            id: x.id,
+            name: x.name,
+            categoryId: x.category_id,
+            fields: storedAssetFields(x.asset_fields),
+          })),
+          items: (spares.data ?? []).map((x) => ({
+            id: x.id,
+            label: `${x.name} (${x.code})`,
+            subCategoryId: x.sub_category_id,
+            quantity: x.quantity,
+            specValues: (x.spec_values ?? {}) as Record<string, unknown>,
+          })),
+        }}
+        sparesOn={sparesOn}
+        places={{
+          buildings: (buildings.data ?? []).map((b) => ({ id: b.id, name: b.name })),
+          rooms: (rooms.data ?? []).map((r) => ({ id: r.id, code: r.code, name: r.name, buildingId: r.building_id })),
         }}
       />
     </PageBody>

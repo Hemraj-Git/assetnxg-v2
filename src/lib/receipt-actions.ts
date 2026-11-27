@@ -4,7 +4,9 @@ import { refresh } from "next/cache";
 import { requireProcurementDesk } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, isId } from "@/lib/form-actions";
+import { parseSpecInputs } from "@/lib/assets";
+import { type AssetField, parseAssetFields, storedAssetFields } from "@/lib/categories";
+import { type ActionState, TRY_AGAIN, isId } from "@/lib/form-actions";
 import type { Json } from "@/lib/supabase/database.types";
 
 // Goods received, added to the inventory and issued (owner's workflow,
@@ -15,7 +17,7 @@ import type { Json } from "@/lib/supabase/database.types";
 // role and step, and records each step on the requisition.
 
 export type ReceiptResult = { error: string | null; success: string | null; id?: string };
-const fail = (error: string): ReceiptResult => ({ error, success: null });
+const fail = (error: string) => ({ error, success: null });
 
 export type ReceiptLineInput = {
   poItemId: string;
@@ -112,77 +114,129 @@ export type InventoryLineInput = {
   receiptItemId: string;
   /** An existing inventory item, or a new one in a sub-category. */
   spareId: string | null;
-  newItem: { name: string; subCategoryId: string } | null;
+  /** A new item: its name, sub-category and the sub-category's extra
+   *  fields as typed (dates DD-MM-YYYY), keyed by field key. */
+  newItem: { name: string; subCategoryId: string; spec: Record<string, string> } | null;
 };
 
-/** Add the accepted goods of a received delivery to the inventory. */
+/** Add the accepted goods of a received delivery to the inventory. Items
+ *  left out stay waiting for later. */
 export async function addReceiptToInventory(receiptId: string, lines: InventoryLineInput[]): Promise<ReceiptResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if (!isId(receiptId)) return fail(TRY_AGAIN);
+  const list = Array.isArray(lines) ? lines : [];
+  const subIds = [...new Set(list.flatMap((l) => (l.newItem && isId(l.newItem.subCategoryId) ? [l.newItem.subCategoryId] : [])))];
+  // The extra fields are read from the database, not trusted from the page.
+  const fieldsBySub = new Map<string, AssetField[]>();
+  if (subIds.length) {
+    const { data } = await supabase.from("sub_categories").select("id, asset_fields").in("id", subIds);
+    for (const r of data ?? []) fieldsBySub.set(r.id, storedAssetFields(r.asset_fields));
+  }
   const out: Json[] = [];
-  for (const [i, l] of (Array.isArray(lines) ? lines : []).entries()) {
+  for (const [i, l] of list.entries()) {
     if (!isId(l.receiptItemId)) return fail(TRY_AGAIN);
     if (l.spareId) {
       if (!isId(l.spareId)) return fail(TRY_AGAIN);
       out.push({ receipt_item_id: l.receiptItemId, spare_id: l.spareId });
     } else if (l.newItem) {
-      if (!isId(l.newItem.subCategoryId)) return fail(`Line ${i + 1}: choose the category and sub-category.`);
+      if (!isId(l.newItem.subCategoryId)) return fail(`Item ${i + 1}: choose the category and sub-category.`);
       const name = String(l.newItem.name ?? "").trim();
-      if (!name) return fail(`Line ${i + 1}: enter the item's name in the inventory.`);
-      if (name.length > 120) return fail(`Line ${i + 1}: keep the name under 120 characters.`);
-      out.push({ receipt_item_id: l.receiptItemId, new_item: { name, sub_category_id: l.newItem.subCategoryId } });
+      if (!name) return fail(`Item ${i + 1}: enter the item's name in the inventory.`);
+      if (name.length > 120) return fail(`Item ${i + 1}: keep the name under 120 characters.`);
+      const spec = l.newItem.spec ?? {};
+      const parsed = parseSpecInputs(fieldsBySub.get(l.newItem.subCategoryId) ?? [], (key) => String(spec[key] ?? ""));
+      if (!parsed.ok) return fail(`${name}: ${parsed.error}`);
+      out.push({ receipt_item_id: l.receiptItemId, new_item: { name, sub_category_id: l.newItem.subCategoryId, spec_values: parsed.values } });
     } else {
-      return fail(`Line ${i + 1}: choose the inventory item, or add a new one.`);
+      return fail(`Item ${i + 1}: choose the inventory item, or add a new one.`);
     }
   }
-  if (out.length === 0) return fail("Choose where each item goes in the inventory.");
+  if (out.length === 0) return fail("Choose where at least one item goes in the inventory.");
   const { data, error } = await supabase.rpc("add_receipt_to_inventory", { p_org: ctx.brand.id, p_receipt: receiptId, p_lines: out });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
-  return { error: null, success: data === 1 ? "Added to the inventory. It can be issued to the requester now." : `${data} items added to the inventory. They can be issued now.` };
+  return {
+    error: null,
+    success: data === 1 ? "Added to the inventory. It can be issued to the requester now." : `${data} items added to the inventory. They can be issued now.`,
+  };
 }
 
-export type ListAddResult = { error: string | null; id: string | null; name: string };
+/** What the category and sub-category popups get back. */
+export type TaxonomyAddResult = ActionState & { id?: string; name?: string; description?: string | null; fields?: AssetField[] };
 
-/** A new category, from the "Add to inventory" dialog. */
-export async function addInventoryCategory(name: string): Promise<ListAddResult> {
+/** A new category, from the "Add to inventory" steps (the category popup). */
+export async function addInventoryCategory(_prev: TaxonomyAddResult, formData: FormData): Promise<TaxonomyAddResult> {
   const { ctx, supabase } = await requireProcurementDesk();
-  const n = String(name ?? "").trim().replace(/\s+/g, " ");
-  if (!n) return { error: "Enter the category's name.", id: null, name: n };
-  if (n.length > 60) return { error: "Keep the category's name under 60 characters.", id: null, name: n };
-  const { data, error } = await supabase.rpc("procurement_add_category", { p_org: ctx.brand.id, p_name: n });
-  if (error) return { error: plainDbError(error, TRY_AGAIN, `${n} is already a category. Choose it from the list.`), id: null, name: n };
-  return { error: null, id: data, name: n };
+  const n = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
+  const description = String(formData.get("description") ?? "").trim() || null;
+  if (!n) return fail("Enter the category's name.");
+  if (n.length > 60) return fail("Keep the category's name under 60 characters.");
+  if ((description?.length ?? 0) > 300) return fail("Keep the description under 300 characters.");
+  const { data, error } = await supabase.rpc("procurement_add_category", { p_org: ctx.brand.id, p_name: n, p_description: description });
+  if (error) return fail(plainDbError(error, TRY_AGAIN, `${n} is already a category. Choose it from the list.`));
+  return { error: null, success: `${n} added.`, id: data, name: n, description };
 }
 
-/** A new sub-category in a category, from the "Add to inventory" dialog. */
-export async function addInventorySubCategory(categoryId: string, name: string): Promise<ListAddResult> {
+/** A new sub-category with its extra fields, from the "Add to inventory"
+ *  steps (the sub-category popup). SLA priority and checklists keep their
+ *  defaults; an Admin sets them on the Categories page (owner). */
+export async function addInventorySubCategory(categoryId: string, _prev: TaxonomyAddResult, formData: FormData): Promise<TaxonomyAddResult> {
   const { ctx, supabase } = await requireProcurementDesk();
-  const n = String(name ?? "").trim().replace(/\s+/g, " ");
-  if (!isId(categoryId)) return { error: "Choose the category first.", id: null, name: n };
-  if (!n) return { error: "Enter the sub-category's name.", id: null, name: n };
-  if (n.length > 60) return { error: "Keep the sub-category's name under 60 characters.", id: null, name: n };
-  const { data, error } = await supabase.rpc("procurement_add_sub_category", { p_org: ctx.brand.id, p_category: categoryId, p_name: n });
-  if (error) return { error: plainDbError(error, TRY_AGAIN, `${n} is already in this category. Choose it from the list.`), id: null, name: n };
-  return { error: null, id: data, name: n };
+  if (!isId(categoryId)) return fail("Choose the category first.");
+  const n = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
+  const description = String(formData.get("description") ?? "").trim() || null;
+  if (!n) return fail("Enter the sub-category's name.");
+  if (n.length > 60) return fail("Keep the sub-category's name under 60 characters.");
+  if ((description?.length ?? 0) > 300) return fail("Keep the description under 300 characters.");
+  const fields = parseAssetFields(formData.get("asset_fields"));
+  if (!fields.ok) return fail(fields.error);
+  const { data, error } = await supabase.rpc("procurement_add_sub_category", {
+    p_org: ctx.brand.id,
+    p_category: categoryId,
+    p_name: n,
+    p_description: description,
+    p_asset_fields: fields.fields as unknown as Json,
+  });
+  if (error) return fail(plainDbError(error, TRY_AGAIN, `${n} is already in this category. Choose it from the list.`));
+  return { error: null, success: `${n} added.`, id: data, name: n, description, fields: fields.fields };
 }
 
-/** Issue goods to the requester, out of the inventory, against the requisition. */
-export async function issueToRequester(
-  requisitionId: string,
-  lines: { requisitionItemId: string; quantity: string }[],
-  note: string,
-): Promise<ReceiptResult> {
+export type IssueLineInput = {
+  requisitionItemId: string;
+  quantity: string;
+  /** Equipment: the room it goes to, a serial number per unit (optional)
+   *  and the installation date (DD-MM-YYYY, today if blank). */
+  roomId?: string | null;
+  serials?: string[];
+  installedOn?: string;
+};
+
+/** Issue goods to the requester, out of the inventory, against the
+ *  requisition. Equipment becomes an asset in the room chosen (owner). */
+export async function issueToRequester(requisitionId: string, lines: IssueLineInput[], note: string): Promise<ReceiptResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if (!isId(requisitionId)) return fail(TRY_AGAIN);
-  const out: { requisition_item_id: string; quantity: string }[] = [];
-  for (const l of Array.isArray(lines) ? lines : []) {
+  const out: Json[] = [];
+  for (const [i, l] of (Array.isArray(lines) ? lines : []).entries()) {
     if (!isId(l.requisitionItemId)) return fail(TRY_AGAIN);
     const q = String(l.quantity ?? "").trim() || "0";
     if (!/^\d{1,6}$/.test(q)) return fail("Enter how many, as whole numbers.");
-    if (q !== "0") out.push({ requisition_item_id: l.requisitionItemId, quantity: q });
+    if (q === "0") continue;
+    const line: { [k: string]: Json } = { requisition_item_id: l.requisitionItemId, quantity: q };
+    if (l.roomId !== undefined) {
+      if (l.roomId !== null && !isId(l.roomId)) return fail(TRY_AGAIN);
+      line.room_id = l.roomId;
+      line.serials = (Array.isArray(l.serials) ? l.serials : []).map((x) => String(x ?? "").trim().slice(0, 80));
+      const on = String(l.installedOn ?? "").trim();
+      if (on) {
+        const iso = parseDisplayDate(on);
+        if (!iso) return fail(`Item ${i + 1}: enter the installation date as DD-MM-YYYY.`);
+        line.installed_on = iso;
+      }
+    }
+    out.push(line);
   }
-  if (out.length === 0) return fail("Enter how many you are giving on at least one line.");
+  if (out.length === 0) return fail("Enter how many you are giving on at least one item.");
   const why = String(note ?? "").trim();
   if (why.length > 500) return fail("Keep the note under 500 characters.");
   const { data, error } = await supabase.rpc("issue_to_requester", { p_org: ctx.brand.id, p_req: requisitionId, p_lines: out, p_note: why || null });

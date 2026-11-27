@@ -13,18 +13,20 @@ import {
   ClipboardList,
   Clock,
   Inbox,
+  Info,
+  ListTodo,
   LogOut,
+  type LucideIcon,
   OctagonAlert,
-  Receipt,
   Package,
   PackageCheck,
+  Receipt,
   ShieldAlert,
   Stamp,
   Truck,
   Undo2,
   Wrench,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -86,6 +88,8 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   material_issued: { icon: PackageCheck, tone: "text-success" },
   stock_count_due: { icon: ClipboardList, tone: "text-warning" },
   stock_count_finished: { icon: ClipboardCheck, tone: "text-success" },
+  procurement_task: { icon: ListTodo, tone: "text-primary-ink" },
+  procurement_update: { icon: Info, tone: "text-text-2" },
 };
 
 const FILTERS: { value: NotificationFilter; label: string }[] = [

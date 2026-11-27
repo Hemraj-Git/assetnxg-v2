@@ -1999,6 +1999,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           deliver_by: string | null
+          delivery_reminded_on: string | null
           delivery_address: string | null
           id: string
           issued_at: string | null
@@ -2027,6 +2028,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deliver_by?: string | null
+          delivery_reminded_on?: string | null
           delivery_address?: string | null
           id?: string
           issued_at?: string | null
@@ -2055,6 +2057,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deliver_by?: string | null
+          delivery_reminded_on?: string | null
           delivery_address?: string | null
           id?: string
           issued_at?: string | null
@@ -2277,6 +2280,7 @@ export type Database = {
       }
       requisition_issue_items: {
         Row: {
+          asset_ids: string[]
           id: string
           issue_id: string
           organization_id: string
@@ -2285,6 +2289,7 @@ export type Database = {
           spare_id: string | null
         }
         Insert: {
+          asset_ids?: string[]
           id?: string
           issue_id: string
           organization_id: string
@@ -2293,6 +2298,7 @@ export type Database = {
           spare_id?: string | null
         }
         Update: {
+          asset_ids?: string[]
           id?: string
           issue_id?: string
           organization_id?: string
@@ -3466,11 +3472,11 @@ export type Database = {
         Returns: number
       }
       procurement_add_category: {
-        Args: { p_name: string; p_org: string }
+        Args: { p_description: string | null; p_name: string; p_org: string }
         Returns: string
       }
       procurement_add_sub_category: {
-        Args: { p_category: string; p_name: string; p_org: string }
+        Args: { p_asset_fields: Json; p_category: string; p_description: string | null; p_name: string; p_org: string }
         Returns: string
       }
       procurement_add_vendor: {
@@ -3887,6 +3893,8 @@ export type Database = {
         | "material_issued"
         | "stock_count_due"
         | "stock_count_finished"
+        | "procurement_task"
+        | "procurement_update"
       requisition_status: "draft" | "submitted" | "returned" | "need_approved" | "spend_pending" | "approved" | "rejected" | "cancelled" | "ordered" | "selection_pending" | "completed"
       po_status: "draft" | "issued" | "acknowledged" | "part_received" | "received" | "closed" | "cancelled" | "pending_approval" | "approved"
       repair_outcome: "repaired" | "replaced" | "not_repairable"
@@ -4093,6 +4101,8 @@ export const Constants = {
         "material_issued",
         "stock_count_due",
         "stock_count_finished",
+        "procurement_task",
+        "procurement_update",
       ],
       requisition_status: ["draft", "submitted", "returned", "need_approved", "spend_pending", "approved", "rejected", "cancelled", "ordered", "selection_pending", "completed"],
       po_status: ["draft", "issued", "acknowledged", "part_received", "received", "closed", "cancelled", "pending_approval", "approved"],

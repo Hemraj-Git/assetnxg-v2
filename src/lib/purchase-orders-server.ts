@@ -102,10 +102,9 @@ export type PoApproval = {
   remarks: string | null;
 };
 
-/** A requisition line as the Executive issues it: accepted on signed
- *  receipts, and how much of that has gone to the requester. */
 /** Per requisition line: what is in the inventory from its deliveries
- *  (can be issued), what is received but not yet added, and what is issued. */
+ *  (can be issued), what is received but not yet added, and what is issued.
+ *  Equipment becomes an asset in a room when it is issued (owner). */
 export type IssueLine = {
   requisitionItemId: string;
   description: string;
@@ -114,6 +113,7 @@ export type IssueLine = {
   stocked: number;
   awaitingInventory: number;
   issued: number;
+  isEquipment: boolean;
 };
 
 export type PoDetail = PoRow & {
@@ -138,7 +138,14 @@ export type PoDetail = PoRow & {
   /** Accounts' approval (the "po" stage), newest round first. */
   approvals: PoApproval[];
   issueLines: IssueLine[];
-  issues: { id: string; code: string; issuedAt: string; issuedByName: string | null; lines: { description: string; unit: string; quantity: number }[] }[];
+  issues: {
+    id: string;
+    code: string;
+    issuedAt: string;
+    issuedByName: string | null;
+    /** assetCodes: the assets equipment became (AST-…). */
+    lines: { description: string; unit: string; quantity: number; assetCodes: string[] }[];
+  }[];
 };
 
 const COLUMNS =
@@ -210,14 +217,15 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
     supabase.from("requisition_items").select("id, line_no, description, unit, spare_id, issued_qty").eq("requisition_id", p.requisition_id).order("line_no"),
     supabase
       .from("requisition_issues")
-      .select("id, code, issued_at, issued_by, requisition_issue_items(requisition_item_id, quantity)")
+      .select("id, code, issued_at, issued_by, requisition_issue_items(requisition_item_id, quantity, asset_ids)")
       .eq("requisition_id", p.requisition_id)
       .order("issued_at"),
   ]);
   const failed = lines.error ?? receipts.error ?? approvals.error ?? reqItems.error ?? issues.error;
   if (failed) throw new Error(`Could not load the purchase order: ${failed.message}`);
   const receiptRows = receipts.data ?? [];
-  const [dept, names, files] = await Promise.all([
+  const assetIds = [...new Set((issues.data ?? []).flatMap((i) => (i.requisition_issue_items ?? []).flatMap((l) => l.asset_ids)))];
+  const [dept, names, files, assets] = await Promise.all([
     req.data ? supabase.from("departments").select("name").eq("id", req.data.department_id).maybeSingle() : Promise.resolve({ data: null }),
     loadPeopleNames(supabase, [
       req.data?.requester_id ?? null,
@@ -228,7 +236,9 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       ...(issues.data ?? []).map((i) => i.issued_by),
     ]),
     loadProcurementFiles(supabase, [id, ...receiptRows.map((g) => g.id)]),
+    assetIds.length ? supabase.from("assets").select("id, code").in("id", assetIds) : Promise.resolve({ data: [] as { id: string; code: string }[] }),
   ]);
+  const assetCode = new Map((assets.data ?? []).map((a) => [a.id, a.code]));
   const person = (u: string | null) => (u ? (names.get(u) ?? "Someone who has left") : null);
 
   // Per requisition line, on received deliveries: in the inventory, or
@@ -236,11 +246,13 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
   const reqItemOf = new Map((lines.data ?? []).map((l) => [l.id, l.requisition_item_id]));
   const stocked = new Map<string, number>();
   const awaiting = new Map<string, number>();
+  const equipment = new Set<string>();
   for (const g of receiptRows) {
     if (g.status !== "signed") continue;
     for (const l of g.goods_receipt_items ?? []) {
       const item = reqItemOf.get(l.po_item_id);
       if (!item) continue;
+      if (l.is_equipment && Number(l.accepted_qty) > 0) equipment.add(item);
       const into = l.stocked_at ? stocked : awaiting;
       into.set(item, (into.get(item) ?? 0) + Number(l.accepted_qty));
     }
@@ -338,6 +350,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       stocked: stocked.get(i.id) ?? 0,
       awaitingInventory: awaiting.get(i.id) ?? 0,
       issued: Number(i.issued_qty),
+      isEquipment: equipment.has(i.id),
     })),
     issues: (issues.data ?? []).map((i) => ({
       id: i.id,
@@ -348,6 +361,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
         description: itemById.get(l.requisition_item_id)?.description ?? "—",
         unit: itemById.get(l.requisition_item_id)?.unit ?? "",
         quantity: Number(l.quantity),
+        assetCodes: l.asset_ids.map((a) => assetCode.get(a) ?? "").filter(Boolean),
       })),
     })),
   };

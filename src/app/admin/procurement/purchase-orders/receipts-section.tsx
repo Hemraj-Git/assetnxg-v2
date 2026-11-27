@@ -1,12 +1,18 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Boxes, CircleCheck, Clock, PackagePlus, Pencil, Plus, Stamp, X } from "lucide-react";
+import { Boxes, ChevronLeft, ChevronRight, CircleCheck, Clock, Copy, PackagePlus, Pencil, Stamp, X } from "lucide-react";
+import { CategoryDialog, SubCategoryDialog } from "@/components/categories/taxonomy-dialogs";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DateField } from "@/components/ui/date-field";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FormMessage, TextField, inputClass } from "@/components/ui/field";
 import { StatusChip } from "@/components/ui/status-chip";
+import { specDisplay } from "@/lib/assets";
 import { formatDate, formatTime } from "@/lib/dates";
+import { NEW, initialPick, pickProblem, sameAsPrevious, summaryRow, type InventoryLists, type ItemPick } from "@/lib/inventory-steps";
 import type { PoDetail, Receipt } from "@/lib/purchase-orders-server";
 import {
   addInventoryCategory,
@@ -24,15 +30,11 @@ import { ProcurementFilesPanel } from "../procurement-files-panel";
 type Notice = { error: string | null; success: string | null };
 /** The Procurement Executive (or Manager) receives, adds to the inventory, issues. */
 export type ReceiptAccess = { canRecord: boolean };
-/** The inventory (Spares & inventory) and its categories, for "Add to inventory". */
-export type InventoryChoices = {
-  categories: { id: string; name: string }[];
-  subCategories: { id: string; name: string; categoryId: string }[];
-  items: { id: string; label: string; subCategoryId: string }[];
-};
+/** The inventory (Spares & inventory), its categories and their extra
+ *  fields, for "Add to inventory". */
+export type InventoryChoices = InventoryLists;
 
 const RECEIVABLE = ["issued", "acknowledged", "part_received"];
-const NEW = "__new";
 
 /** Goods received against one purchase order (owner's workflow, 24-11 and
  *  27-11-2026): the Executive records the delivery against the PO (with
@@ -42,6 +44,7 @@ export function ReceiptsSection({
   po,
   access,
   inventory,
+  sparesOn,
   today,
   timeZone,
   onNotice,
@@ -49,6 +52,8 @@ export function ReceiptsSection({
   po: PoDetail;
   access: ReceiptAccess;
   inventory: InventoryChoices;
+  /** Spares & inventory is switched on: received goods go into it. */
+  sparesOn: boolean;
   today: string;
   timeZone: string;
   onNotice: (n: Notice) => void;
@@ -56,6 +61,7 @@ export function ReceiptsSection({
   const [editing, setEditing] = useState<{ receipt: Receipt | null } | null>(null);
   const [cancelling, setCancelling] = useState<Receipt | null>(null);
   const [stocking, setStocking] = useState<Receipt | null>(null);
+  const [marking, setMarking] = useState<Receipt | null>(null);
   // Categories and sub-categories added in the dialog, until the page data has them.
   const [added, setAdded] = useState<Pick<InventoryChoices, "categories" | "subCategories">>({ categories: [], subCategories: [] });
   const lists = mergeChoices(inventory, added);
@@ -69,6 +75,11 @@ export function ReceiptsSection({
 
   return (
     <div className="flex flex-col gap-3">
+      {!sparesOn && access.canRecord && (
+        <Alert tone="warning" title="Spares & inventory is off.">
+          Received goods are added to the inventory before they are issued. Ask an Admin to switch it on in the organisation&apos;s modules.
+        </Alert>
+      )}
       {po.receipts.length === 0 && <p className="text-small text-text-3">Nothing received yet.</p>}
       {po.receipts.map((g) => {
         const waiting = g.status === "signed" ? toStock(g) : [];
@@ -126,10 +137,11 @@ export function ReceiptsSection({
                         )}
                         {l.isEquipment && (
                           <span className="block text-xs text-text-3">
-                            Equipment · {l.assetCount} of {l.accepted} registered as assets
+                            Equipment: becomes an asset when issued
                             {l.warrantyUntil ? ` · warranty until ${formatDate(l.warrantyUntil)}` : ""}
                           </span>
                         )}
+                        {l.rejected > 0 && g.status === "signed" && <span className="block text-xs text-warning-ink">Replacement due for {l.rejected} rejected</span>}
                       </td>
                       <td className="py-1 text-right tabular-nums">{l.received}</td>
                       <td className="py-1 text-right tabular-nums">{l.accepted}</td>
@@ -165,7 +177,7 @@ export function ReceiptsSection({
             )}
             {g.status === "draft" && access.canRecord && (
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" disabled={busy} onClick={() => start(async () => onNotice(await signOffReceipt(g.id)))}>
+                <Button size="sm" disabled={busy} onClick={() => setMarking(g)}>
                   <Stamp aria-hidden /> Mark as received
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => setEditing({ receipt: g })}>
@@ -177,10 +189,11 @@ export function ReceiptsSection({
               </div>
             )}
             {waiting.length > 0 && access.canRecord && (
-              <div>
-                <Button size="sm" onClick={() => setStocking(g)}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" disabled={!sparesOn} onClick={() => setStocking(g)}>
                   <Boxes aria-hidden /> Add to inventory
                 </Button>
+                {!sparesOn && <span className="text-xs text-text-3">Spares &amp; inventory has to be switched on first.</span>}
               </div>
             )}
           </div>
@@ -225,6 +238,23 @@ export function ReceiptsSection({
           }}
         />
       )}
+      <ConfirmDialog
+        open={marking !== null}
+        onOpenChange={(o) => !o && !busy && setMarking(null)}
+        title={`Mark ${marking?.code ?? ""} as received?`}
+        description="The accepted goods count against the purchase order and the requester is told. This can't be undone; rejected goods stay due for a replacement."
+        confirmLabel="Mark as received"
+        tone="primary"
+        pending={busy}
+        onConfirm={() => {
+          const target = marking;
+          if (!target) return;
+          start(async () => {
+            onNotice(await signOffReceipt(target.id));
+            setMarking(null);
+          });
+        }}
+      />
       {cancelling && (
         <CancelDialog
           code={cancelling.code}
@@ -276,6 +306,21 @@ function ReceiptDialog({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const set = (i: number, patch: Partial<ReceiptLineInput>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  // Rejected on deliveries already marked received: still due, as replacements.
+  const rejectedBefore = (poItemId: string) =>
+    po.receipts
+      .filter((g) => g.status === "signed")
+      .flatMap((g) => g.lines)
+      .filter((x) => x.poItemId === poItemId)
+      .reduce((n, x) => n + x.rejected, 0);
+  const submit = () => {
+    if (!dc.trim()) return setError("Enter the delivery note (challan) number.");
+    start(async () => {
+      const r = await saveReceipt({ id: receipt?.id ?? null, poId: po.id, receivedOn, deliveryNoteNo: dc, notes, lines });
+      if (r.error) setError(r.error);
+      else onDone(r);
+    });
+  };
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
@@ -290,8 +335,8 @@ function ReceiptDialog({
         <div className="flex flex-col gap-4">
           {error && <FormMessage tone="error">{error}</FormMessage>}
           <div className="grid gap-3 sm:grid-cols-2">
-            <TextField label="Arrived on" name="grn-on" placeholder="DD-MM-YYYY" value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
-            <TextField label="Delivery note (challan) no." name="grn-dc" maxLength={80} value={dc} onChange={(e) => setDc(e.target.value)} />
+            <DateField label="Arrived on" name="grn-on" value={receivedOn} onChange={setReceivedOn} />
+            <TextField label="Delivery note (challan) no." name="grn-dc" required maxLength={80} value={dc} onChange={(e) => setDc(e.target.value)} />
           </div>
           <div className="flex flex-col gap-2">
             {po.lines.map((l, i) => {
@@ -304,6 +349,7 @@ function ReceiptDialog({
                     {l.lineNo}. {l.description}{" "}
                     <span className="font-normal text-text-3">
                       · {due} {l.unit} still due of {l.quantity}
+                      {rejectedBefore(l.id) > 0 ? ` (${rejectedBefore(l.id)} rejected earlier: replacement)` : ""}
                     </span>
                   </legend>
                   <div className="grid grid-cols-3 gap-2">
@@ -323,18 +369,20 @@ function ReceiptDialog({
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-2 text-[13px]">
                       <input type="checkbox" checked={v.isEquipment} onChange={(e) => set(i, { isEquipment: e.target.checked })} className="accent-(--color-primary)" />
-                      Equipment: also register as an asset
+                      Equipment: becomes an asset when issued
                     </label>
-                    {v.isEquipment && (
-                      <input
-                        aria-label={`${l.description}: warranty until`}
-                        placeholder="Warranty until DD-MM-YYYY"
-                        value={v.warrantyUntil}
-                        onChange={(e) => set(i, { warrantyUntil: e.target.value })}
-                        className={cn(inputClass, "w-56")}
-                      />
-                    )}
                   </div>
+                  {v.isEquipment && (
+                    <div className="max-w-64">
+                      <DateField
+                        label="Warranty until"
+                        name={`grn-w-${l.id}`}
+                        optional
+                        value={v.warrantyUntil}
+                        onChange={(x) => set(i, { warrantyUntil: x })}
+                      />
+                    </div>
+                  )}
                 </fieldset>
               );
             })}
@@ -351,17 +399,7 @@ function ReceiptDialog({
           <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
             Back
           </Button>
-          <Button
-            type="button"
-            loading={pending}
-            onClick={() =>
-              start(async () => {
-                const r = await saveReceipt({ id: receipt?.id ?? null, poId: po.id, receivedOn, deliveryNoteNo: dc, notes, lines });
-                if (r.error) setError(r.error);
-                else onDone(r);
-              })
-            }
-          >
+          <Button type="button" loading={pending} onClick={submit}>
             {receipt ? "Save" : "Record delivery"}
           </Button>
         </DialogFooter>
@@ -370,7 +408,7 @@ function ReceiptDialog({
   );
 }
 
-/** The page's lists plus what was added in the dialog (no repeats), by name. */
+/** The page's lists plus what was added in the popups (no repeats), by name. */
 function mergeChoices(base: InventoryChoices, added: Pick<InventoryChoices, "categories" | "subCategories">): InventoryChoices {
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "en", { sensitivity: "base" });
   const newCats = added.categories.filter((c) => !base.categories.some((x) => x.id === c.id));
@@ -382,12 +420,13 @@ function mergeChoices(base: InventoryChoices, added: Pick<InventoryChoices, "cat
   };
 }
 
-/** One line's choice: category → sub-category → an existing item in it, or a new one. */
-type LineChoice = { categoryId: string; subCategoryId: string; spareId: string; newName: string };
+type Popup = { kind: "category" } | { kind: "sub"; categoryId: string } | null;
 
-/** Add the accepted goods of a received delivery to the inventory (owner,
- *  27-11-2026): a category and sub-category for each (either can be added
- *  here), then an existing inventory item in it or a new one. */
+/** Add the accepted goods of a received delivery to the inventory, one item
+ *  at a time (owner, 27-11-2026): category → sub-category (either can be
+ *  added in a popup) → an existing inventory item, or a new one with the
+ *  sub-category's extra fields. An item can be left for later. The last
+ *  step shows everything before it is added. */
 function InventoryDialog({
   po,
   receipt,
@@ -405,52 +444,38 @@ function InventoryDialog({
 }) {
   const lines = receipt.lines.filter((l) => l.accepted > 0 && !l.stocked);
   const poLine = (id: string) => po.lines.find((l) => l.id === id);
-  const [picks, setPicks] = useState<LineChoice[]>(() =>
-    lines.map((l) => {
-      const pl = poLine(l.poItemId);
-      // A later delivery of the same line goes where the first one went.
-      const known = pl?.spareId ? lists.items.find((s) => s.id === pl.spareId) : undefined;
-      const sub = known ? lists.subCategories.find((s) => s.id === known.subCategoryId) : undefined;
-      return { categoryId: sub?.categoryId ?? "", subCategoryId: sub?.id ?? "", spareId: known?.id ?? NEW, newName: (pl?.description ?? "").slice(0, 120) };
-    }),
-  );
-  const [adding, setAdding] = useState<{ line: number; what: "category" | "sub"; name: string } | null>(null);
+  const [picks, setPicks] = useState<ItemPick[]>(() => lines.map((l) => initialPick(poLine(l.poItemId)?.description ?? "", poLine(l.poItemId)?.spareId ?? null, lists)));
+  const [step, setStep] = useState(0);
+  const [popup, setPopup] = useState<Popup>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const set = (i: number, patch: Partial<LineChoice>) => setPicks((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const last = lines.length; // the "Check and add" step
+  const set = (i: number, patch: Partial<ItemPick>) => setPicks((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const toAdd = picks.filter((p) => !p.later).length;
 
-  const addToList = () => {
-    if (!adding) return;
-    const i = adding.line;
-    start(async () => {
-      if (adding.what === "category") {
-        const r = await addInventoryCategory(adding.name);
-        if (r.error || !r.id) return setError(r.error ?? "That didn't work. Try again.");
-        onAdd({ categories: [{ id: r.id, name: r.name }] });
-        set(i, { categoryId: r.id, subCategoryId: "", spareId: NEW });
-      } else {
-        const r = await addInventorySubCategory(picks[i].categoryId, adding.name);
-        if (r.error || !r.id) return setError(r.error ?? "That didn't work. Try again.");
-        onAdd({ subCategories: [{ id: r.id, name: r.name, categoryId: picks[i].categoryId }] });
-        set(i, { subCategoryId: r.id, spareId: NEW });
-      }
-      setError(null);
-      setAdding(null);
-    });
+  const next = () => {
+    const problem = pickProblem(picks[step], lists);
+    if (problem) return setError(problem);
+    set(step, { later: false });
+    setError(null);
+    setStep(step + 1);
+  };
+  const later = () => {
+    set(step, { later: true });
+    setError(null);
+    setStep(step + 1);
   };
 
   const save = () => {
     const out: InventoryLineInput[] = [];
     for (const [i, l] of lines.entries()) {
       const p = picks[i];
-      const label = poLine(l.poItemId)?.description ?? `Line ${i + 1}`;
-      if (!p.subCategoryId) return setError(`${label}: choose the category and sub-category.`);
-      if (p.spareId === NEW) {
-        if (!p.newName.trim()) return setError(`${label}: enter the item's name in the inventory.`);
-        out.push({ receiptItemId: l.id, spareId: null, newItem: { name: p.newName, subCategoryId: p.subCategoryId } });
-      } else {
-        out.push({ receiptItemId: l.id, spareId: p.spareId, newItem: null });
-      }
+      if (p.later) continue;
+      out.push(
+        p.spareId === NEW
+          ? { receiptItemId: l.id, spareId: null, newItem: { name: p.newName, subCategoryId: p.subCategoryId, spec: p.spec } }
+          : { receiptItemId: l.id, spareId: p.spareId, newItem: null },
+      );
     }
     start(async () => {
       const r = await addReceiptToInventory(receipt.id, out);
@@ -459,107 +484,232 @@ function InventoryDialog({
     });
   };
 
+  const p = step < last ? picks[step] : null;
+  const l = step < last ? lines[step] : null;
+  const pl = l ? poLine(l.poItemId) : undefined;
+  const subs = p ? lists.subCategories.filter((s) => s.categoryId === p.categoryId) : [];
+  const sub = p ? lists.subCategories.find((s) => s.id === p.subCategoryId) : undefined;
+  const items = p ? lists.items.filter((s) => s.subCategoryId === p.subCategoryId) : [];
+  const existing = p && p.spareId !== NEW ? lists.items.find((s) => s.id === p.spareId) : undefined;
+  const prev = step > 0 && step < last ? picks[step - 1] : null;
+
   return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !pending && !popup && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle className="text-card-title">Add {receipt.code} to the inventory</DialogTitle>
+          <DialogTitle className="text-card-title">
+            {l ? `Item ${step + 1} of ${lines.length} · ${l.accepted} ${pl?.unit ?? ""} ${pl?.description ?? ""}` : `Check and add ${receipt.code} to the inventory`}
+          </DialogTitle>
           <DialogDescription>
-            Choose where each accepted item goes in Spares &amp; inventory: its category and sub-category, then the item it adds to, or a new one. The stock goes
-            up by the quantity accepted, and it can then be issued to the requester.
+            {l
+              ? "Where it goes in Spares & inventory: the category and sub-category, then the item it adds to, or a new one. Use “Later” to leave it for another time."
+              : "The stock goes up by the quantity accepted, and these can then be issued to the requester."}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-3">
+        <ol aria-label="Items" className="flex gap-1.5">
+          {lines.map((x, i) => (
+            <li
+              key={x.id}
+              aria-current={i === step ? "step" : undefined}
+              className={cn("h-1.5 flex-1 rounded-full", i === step ? "bg-primary" : i < step ? (picks[i].later ? "bg-border" : "bg-primary/40") : "bg-sunken")}
+            />
+          ))}
+          <li aria-current={step === last ? "step" : undefined} className={cn("h-1.5 flex-1 rounded-full", step === last ? "bg-primary" : "bg-sunken")} />
+        </ol>
+
+        <div className="flex flex-col gap-4">
           {error && <FormMessage tone="error">{error}</FormMessage>}
-          {lines.map((l, i) => {
-            const p = picks[i];
-            const pl = poLine(l.poItemId);
-            const subs = lists.subCategories.filter((s) => s.categoryId === p.categoryId);
-            const items = lists.items.filter((s) => s.subCategoryId === p.subCategoryId);
-            const addingHere = adding?.line === i ? adding : null;
-            return (
-              <fieldset key={l.id} className="flex flex-col gap-2 rounded-sm border border-border p-2.5">
-                <legend className="px-1 text-[13px] font-medium">
-                  {pl?.description ?? "—"}{" "}
-                  <span className="font-normal text-text-3">
-                    · {l.accepted} {pl?.unit ?? ""} accepted
-                  </span>
-                </legend>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  <Choice
-                    label="Category"
-                    value={p.categoryId}
-                    placeholder="Choose the category"
-                    options={lists.categories.map((c) => ({ value: c.id, label: c.name }))}
-                    addLabel="+ New category…"
-                    onChange={(v) => (v === NEW ? setAdding({ line: i, what: "category", name: "" }) : set(i, { categoryId: v, subCategoryId: "", spareId: NEW }))}
-                  />
-                  <Choice
-                    label="Sub-category"
-                    value={p.subCategoryId}
-                    placeholder={p.categoryId ? "Choose the sub-category" : "Choose the category first"}
-                    disabled={!p.categoryId}
-                    options={subs.map((s) => ({ value: s.id, label: s.name }))}
-                    addLabel="+ New sub-category…"
-                    onChange={(v) => (v === NEW ? setAdding({ line: i, what: "sub", name: "" }) : set(i, { subCategoryId: v, spareId: NEW }))}
-                  />
-                  <Choice
-                    label="Inventory item"
-                    value={p.spareId}
-                    placeholder=""
-                    disabled={!p.subCategoryId}
-                    options={items.map((s) => ({ value: s.id, label: s.label }))}
-                    addLabel="+ New item"
-                    addFirst
-                    onChange={(v) => set(i, { spareId: v })}
-                  />
+
+          {p && l && (
+            <>
+              {prev && prev.subCategoryId && !prev.later && (
+                <div>
+                  <Button size="sm" variant="secondary" onClick={() => set(step, sameAsPrevious(p, prev))}>
+                    <Copy aria-hidden /> Same as the previous item
+                  </Button>
                 </div>
-                {addingHere && (
-                  <div className="flex flex-wrap items-end gap-2 rounded-sm bg-sunken p-2">
-                    <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-text-3">
-                      {addingHere.what === "category" ? "New category" : `New sub-category in ${lists.categories.find((c) => c.id === p.categoryId)?.name ?? "the category"}`}
-                      <input
-                        autoFocus
-                        maxLength={60}
-                        value={addingHere.name}
-                        onChange={(e) => setAdding({ ...addingHere, name: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            addToList();
-                          }
-                        }}
-                        className={inputClass}
-                      />
-                    </label>
-                    <Button size="sm" loading={pending} disabled={!addingHere.name.trim()} onClick={addToList}>
-                      <Plus aria-hidden /> Add
-                    </Button>
-                    <Button size="sm" variant="ghost" disabled={pending} onClick={() => setAdding(null)}>
-                      Cancel
-                    </Button>
-                  </div>
-                )}
-                {p.subCategoryId && p.spareId === NEW && (
-                  <label className="flex flex-col gap-1 text-xs text-text-3">
-                    Name in the inventory
-                    <input maxLength={120} value={p.newName} onChange={(e) => set(i, { newName: e.target.value })} className={inputClass} />
-                  </label>
-                )}
-              </fieldset>
-            );
-          })}
-          <p className="text-xs text-text-3">New categories and sub-categories also appear on the Categories page, for assets too.</p>
+              )}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Choice
+                  label="Category"
+                  value={p.categoryId}
+                  placeholder="Choose the category"
+                  options={lists.categories.map((c) => ({ value: c.id, label: c.name }))}
+                  addLabel="+ New category…"
+                  onChange={(v) => (v === NEW ? setPopup({ kind: "category" }) : set(step, { categoryId: v, subCategoryId: "", spareId: NEW, spec: {} }))}
+                />
+                <Choice
+                  label="Sub-category"
+                  value={p.subCategoryId}
+                  placeholder={p.categoryId ? "Choose the sub-category" : "Choose the category first"}
+                  disabled={!p.categoryId}
+                  options={subs.map((s) => ({ value: s.id, label: s.name }))}
+                  addLabel="+ New sub-category…"
+                  onChange={(v) => (v === NEW ? setPopup({ kind: "sub", categoryId: p.categoryId }) : set(step, { subCategoryId: v, spareId: NEW, spec: {} }))}
+                />
+                <Choice
+                  label="Inventory item"
+                  value={p.spareId}
+                  placeholder=""
+                  disabled={!p.subCategoryId}
+                  options={items.map((s) => ({ value: s.id, label: s.label }))}
+                  addLabel="+ New item"
+                  addFirst
+                  onChange={(v) => set(step, { spareId: v })}
+                />
+              </div>
+
+              {p.subCategoryId && p.spareId === NEW && (
+                <div className="flex flex-col gap-3 rounded-sm border border-border p-3">
+                  <TextField label="Name in the inventory" name="inv-name" maxLength={120} value={p.newName} onChange={(e) => set(step, { newName: e.target.value })} />
+                  {(sub?.fields.length ?? 0) > 0 ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {sub?.fields.map((f) =>
+                        f.type === "date" ? (
+                          <DateField
+                            key={f.key}
+                            label={f.label}
+                            name={`spec-${f.key}`}
+                            optional={!f.required}
+                            value={p.spec[f.key] ?? ""}
+                            onChange={(v) => set(step, { spec: { ...p.spec, [f.key]: v } })}
+                          />
+                        ) : (
+                          <TextField
+                            key={f.key}
+                            label={f.label}
+                            name={`spec-${f.key}`}
+                            optional={!f.required}
+                            inputMode={f.type === "number" ? "decimal" : undefined}
+                            maxLength={200}
+                            suffix={f.unit ? <span className="text-small text-text-3">{f.unit}</span> : undefined}
+                            value={p.spec[f.key] ?? ""}
+                            onChange={(e) => set(step, { spec: { ...p.spec, [f.key]: e.target.value } })}
+                          />
+                        ),
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-small text-text-3">{sub?.name ?? "This sub-category"} has no extra fields.</p>
+                  )}
+                </div>
+              )}
+
+              {existing && (
+                <div className="flex flex-col gap-2 rounded-sm border border-border p-3 text-cell">
+                  <span>
+                    Stock of {existing.label}:{" "}
+                    <span className="font-medium tabular-nums">
+                      {existing.quantity.toLocaleString("en-IN")} → {(existing.quantity + l.accepted).toLocaleString("en-IN")}
+                    </span>
+                  </span>
+                  {(sub?.fields.length ?? 0) > 0 && (
+                    <dl className="grid gap-x-4 gap-y-1 text-small sm:grid-cols-2">
+                      {sub?.fields.map((f) => (
+                        <div key={f.key} className="flex gap-2">
+                          <dt className="text-text-3">{f.label}</dt>
+                          <dd>{specDisplay(f, existing.specValues[f.key]) || "—"}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </div>
+              )}
+              <p className="text-xs text-text-3">New categories and sub-categories also appear on the Categories page, for assets too.</p>
+            </>
+          )}
+
+          {step === last && (
+            <table className="w-full text-cell">
+              <thead className="text-left text-xs text-text-3">
+                <tr>
+                  <th className="pb-1 font-normal">Item</th>
+                  <th className="pb-1 font-normal">Goes into</th>
+                  <th className="pb-1 text-right font-normal">Stock</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((x, i) => {
+                  const row = summaryRow(picks[i], x.accepted, lists);
+                  const d = poLine(x.poItemId);
+                  return (
+                    <tr key={x.id} className={cn("border-t border-border align-top", row.later && "text-text-3")}>
+                      <td className="py-1.5 pr-2">
+                        <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => setStep(i)}>
+                          {x.accepted} {d?.unit ?? ""} {d?.description ?? "—"}
+                        </button>
+                      </td>
+                      <td className="py-1.5 pr-2">
+                        {row.target}
+                        {row.place && !row.later && <span className="block text-xs text-text-3">{row.place}</span>}
+                      </td>
+                      <td className="py-1.5 text-right tabular-nums">{row.stock ?? (row.later ? "" : "new")}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
         </div>
+
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button type="button" loading={pending && !adding} disabled={pending} onClick={save}>
-            <Boxes aria-hidden /> Add to inventory
-          </Button>
+          {step === 0 ? (
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+              Cancel
+            </Button>
+          ) : (
+            <Button type="button" variant="ghost" onClick={() => (setError(null), setStep(step - 1))} disabled={pending}>
+              <ChevronLeft aria-hidden /> Back
+            </Button>
+          )}
+          {step < last ? (
+            <>
+              <Button type="button" variant="secondary" onClick={later}>
+                Later
+              </Button>
+              <Button type="button" onClick={next}>
+                Next <ChevronRight aria-hidden />
+              </Button>
+            </>
+          ) : (
+            <Button type="button" loading={pending} disabled={toAdd === 0} onClick={save}>
+              <Boxes aria-hidden /> {toAdd === 1 ? "Add 1 item to the inventory" : `Add ${toAdd} items to the inventory`}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
+
+      {popup?.kind === "category" && (
+        <CategoryDialog
+          category={null}
+          note="It also appears on the Categories page, for assets too. Its first sub-category comes next."
+          save={addInventoryCategory}
+          onClose={() => setPopup(null)}
+          onDone={(r) => {
+            if (!r.id) return;
+            onAdd({ categories: [{ id: r.id, name: r.name ?? "" }] });
+            set(step, { categoryId: r.id, subCategoryId: "", spareId: NEW, spec: {} });
+            // A new category has no sub-categories yet: add the first one now.
+            setPopup({ kind: "sub", categoryId: r.id });
+          }}
+        />
+      )}
+      {popup?.kind === "sub" && (
+        <SubCategoryDialog
+          key={popup.categoryId}
+          mode="procurement"
+          sub={null}
+          category={lists.categories.find((c) => c.id === popup.categoryId) ?? { id: popup.categoryId, name: "the category" }}
+          save={(prev, formData) => addInventorySubCategory(popup.categoryId, prev, formData)}
+          onClose={() => setPopup(null)}
+          onDone={(r) => {
+            if (!r.id) return;
+            onAdd({ subCategories: [{ id: r.id, name: r.name ?? "", categoryId: popup.categoryId, fields: r.fields ?? [] }] });
+            set(step, { categoryId: popup.categoryId, subCategoryId: r.id, spareId: NEW, spec: {} });
+            setPopup(null);
+          }}
+        />
+      )}
     </Dialog>
   );
 }
@@ -585,9 +735,9 @@ function Choice({
   onChange: (v: string) => void;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-xs text-text-3">
+    <label className="flex flex-col gap-1.5 text-[13px] font-medium">
       {label}
-      <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, "disabled:opacity-60")}>
+      <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, "font-normal disabled:opacity-60")}>
         {addFirst ? <option value={NEW}>{addLabel}</option> : <option value="">{placeholder}</option>}
         {options.map((o) => (
           <option key={o.value} value={o.value}>

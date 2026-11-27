@@ -21,7 +21,7 @@ import type { PoDetail, PoRow } from "@/lib/purchase-orders-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
-import { IssueSection } from "./issue-section";
+import { IssueSection, type Places } from "./issue-section";
 import { ReceiptsSection, type InventoryChoices, type ReceiptAccess } from "./receipts-section";
 
 const PO_ICON: Record<PoStatus, LucideIcon> = {
@@ -73,6 +73,8 @@ export function PoView({
   today,
   receiptAccess,
   inventory,
+  sparesOn,
+  places,
 }: {
   rows: PoRow[];
   total: number;
@@ -91,6 +93,10 @@ export function PoView({
   receiptAccess: ReceiptAccess;
   /** Categories, sub-categories and inventory items, for "Add to inventory". */
   inventory: InventoryChoices;
+  /** Spares & inventory is switched on. */
+  sparesOn: boolean;
+  /** Buildings and rooms, for equipment issued as assets. */
+  places: Places;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
@@ -334,12 +340,29 @@ export function PoView({
               </DrawerSection>
               {!NOT_SENT.includes(open.status) && (
                 <DrawerSection title="Goods received">
-                  <ReceiptsSection key={open.id} po={open} access={receiptAccess} inventory={inventory} today={today} timeZone={timeZone} onNotice={setNotice} />
+                  <ReceiptsSection
+                    key={open.id}
+                    po={open}
+                    access={receiptAccess}
+                    inventory={inventory}
+                    sparesOn={sparesOn}
+                    today={today}
+                    timeZone={timeZone}
+                    onNotice={setNotice}
+                  />
                 </DrawerSection>
               )}
               {open.issueLines.some((l) => l.stocked > 0 || l.awaitingInventory > 0) && (
                 <DrawerSection title="Issued to the requester">
-                  <IssueSection key={`${open.id}-${open.issues.length}`} po={open} canIssue={receiptAccess.canRecord} timeZone={timeZone} onNotice={setNotice} />
+                  <IssueSection
+                    key={`${open.id}-${open.issues.length}`}
+                    po={open}
+                    canIssue={receiptAccess.canRecord}
+                    places={places}
+                    today={today}
+                    timeZone={timeZone}
+                    onNotice={setNotice}
+                  />
                 </DrawerSection>
               )}
               <DrawerSection title="Files">
