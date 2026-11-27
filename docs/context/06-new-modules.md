@@ -82,11 +82,11 @@
 
 ### Decisions (owner, 21-11-2026)
 
-- **Admins see requisitions** on the desk (Procurement → Requisitions), with their items, approvals and quotations. They raise or approve one only where they could anyway (their own department, or a step that is theirs). The purchase-order and invoice pages stay with the procurement roles.
+- **Admins see requisitions** on the desk (Procurement → Requisitions), with their items, approvals and quotations. They raise or approve one only where they could anyway (their own department, or a step that is theirs). The purchase-order pages stay with the procurement roles (invoices were removed on 24-11-2026).
 - **The SoMS purchase-order number** follows its file-naming rule (§7.1, `[Document Reference]-[Category]-[Year]-[Version]`) with the running number before the version: `SOMSQP-PRO-01-FL5-PO-2026-0001-v1`. Set on "Who approves what" → Rules: number prefix `SOMSQP-PRO-01-FL5-PO`, number ends with `v1`. Other clients keep `PO-2026-0001` unless they set their own.
 - **Email:** Resend is the likely provider, after a later discussion. Until then the purchase order is emailed by hand (download the PDF, then record who it was sent to), and alerts are in-app and push only.
 
-### Built 21-11-2026: the store (5.11, 5.9), with defaults for the owner to confirm
+### Built 21-11-2026: the store (5.11, 5.9). **Removed 27-11-2026** (owner: "we don't need the extra store"); kept here for the record
 
 - **Store requests** (FL7, "material request") are raised on the phone (Profile → Store requests) by staff with a department, for items on the store's list (the spares list; both modules on). No approval step: the procedure has none.
 - **The store gives** (the Procurement Executive, or the Manager) on the desk: Procurement → Store requests. Giving everything closes it; otherwise the store closes it with a reason. The requester is told each time.
@@ -95,16 +95,28 @@
 - **Admins** see store requests and counts (they keep the spares list); the other procurement roles see the pages.
 - **Not built** (not in the owner's list of 19-11): a draft requisition when stock falls below its minimum, and a consumption report.
 
+### Decision (owner, 27-11-2026, second round): items into the inventory, equipment, replacements, the review
+
+- **Several items:** "Add to inventory" goes one item at a time ("Item 2 of 3"): category → sub-category → an existing inventory item, or a new one. "Same as the previous item" copies the previous item's category and sub-category; "Later" leaves an item waiting; a last step shows everything before it is added. One inventory item holds the whole accepted quantity of a line; a later delivery of the line is offered the same item.
+- **New category / sub-category in a popup:** the category popup (name, description) opens the sub-category popup straight after. The Executive's sub-category popup has the name, description and the **extra fields** (owner); the SLA priority and checklists keep their defaults and an Admin sets them on the Categories page.
+- **Extra fields:** a new inventory item fills in its sub-category's extra fields (required ones checked); an existing item shows its values and the stock change. (Before this, a required extra field made the step fail.) The receipt's warranty date goes onto the new item.
+- **Equipment becomes an asset when it is issued** (owner): the Executive picks the building and room, optionally a serial number per unit and the installation date; each unit becomes an asset there with the item's details, extra fields, documents and running warranty, and leaves the stock. Admins are no longer asked to register received equipment separately (no double counting).
+- **Replacements** (owner: "Replacements only"): only accepted goods count as delivered, so rejected goods stay due and the vendor's replacements are recorded as another delivery. A PO isn't closed short.
+- **Date picker** on every date field, desk and phone.
+- **Review fixes (owner: all four groups):** wrong text (the urgent hint; the approver chain now comes from "Who approves what"); duplicate requisitions after a "Saved, but…" error; the urgent clock stops when the request closes and shows on the phone; expired quotations flagged and warned about; quotation buttons hidden once a PO exists; "Mark as received" and "Issue" ask to confirm; the delivery note number is required on screen; a warning when Spares & inventory is off; the PO PDF says "DRAFT, NOT APPROVED" until Accounts approves; the HOD and the requester can open the vendors' quotation files (desk and phone) and see per-line prices on the phone; notifications for procurement tasks count as "Assigned to me"; the requester is told when a vendor is selected and when a PO is cancelled (Accounts too, if it was with them); approvers are told when a withdrawal cancels their step; a daily reminder (09:00 IST) to the Executive and Manager for deliveries past their date; the history also records quotation price changes, PO changes and files added; the phone shows the order (PO, status, vendor, delivery date, the vendor's confirmation).
+- **Kept, for the owner to decide:** the "Bill" (invoice) file kind on receipts, as a copy of the vendor's bill; the HOD can still reject at the selection step.
+- **Built:** migrations `procurement_inventory_review` and `fix_issue_without_equipment`; DB test `supabase/tests/procurement_inventory_review.sql`.
+
 ### Decision (owner, 27-11-2026): receiving, inventory, history, dashboards
 
 On top of the 24-11 workflow below:
 - **New vendor while entering a quotation:** the Procurement Executive, Manager or an Admin adds one (name, contact person, phone, email) from the quotation form (`procurement_add_vendor`). Admins keep the full details on the Vendors page.
 - **Receiving in steps:**
   1. The Executive records the delivery against the PO: quantities received / accepted / rejected, a reason for any rejection, the delivery note, the equipment flag. **Photos of the goods** can be attached as evidence: optional (owner), several, JPEG / PNG / WebP (`procurement_files` kind `photo`).
-  2. **Mark as received:** the PO's quantities and status; the requester is told; Admins are told about equipment to register. Nothing goes into the inventory yet.
+  2. **Mark as received:** the PO's quantities and status; the requester is told. Nothing goes into the inventory yet. (Equipment: see the second round above.)
   3. **Add to inventory:** for each accepted line, a category → sub-category (either can be added on the spot by the Executive or Manager: `procurement_add_category`, `procurement_add_sub_category`) → an existing item in it or a new one. Stock goes up by the accepted quantity (`add_receipt_to_inventory`).
   4. **Issue to the requester:** only what is in the inventory and not yet issued. Everything issued, and the PO received → requisition completed, PO closed.
-- **Everything goes into Spares & inventory** (owner); equipment is still flagged for an Admin to register as an asset.
+- **Everything goes into Spares & inventory** (owner); equipment becomes an asset when issued (second round).
 - **Store requests and Stock counts are removed** (owner: "we don't need the extra store"): their pages on the desk and the phone, functions, tables (empty) and the monthly reminder.
 - **History:** every step is recorded on the requisition (`requisition_events`, written by triggers and the functions, with who and when, and the remarks), shown on the desk and the phone to everyone who can see the requisition.
 - **Dashboards:** the desk's Procurement → Overview (`/admin/procurement`), where the procurement roles now land: "Waiting for you" tiles by role (Executive, Manager, Dean / Director, Accounts, Admin), the requisitions in progress by stage (four stages), this month (sent to vendors, completed, average days, urgent open) and the latest steps. The phone's Purchase requests page has a summary at the top (waiting for you, your requests in progress, ordered, your department's in progress).
@@ -148,8 +160,8 @@ From the owner's "Procurement Management Workflow" (infographic and approval tab
 - The PM or the Executive sends an approved PO to the vendor. The PM can also receive and issue, so a client without an Executive isn't stuck.
 - Quantities are whole numbers (the store counts whole units).
 - The urgent reasons (FL10) stay required.
-- Equipment received is still flagged for an Admin to register as an asset.
-- Store requests and the monthly stock count are unchanged.
+- Equipment received is still flagged for an Admin to register as an asset. (Changed 27-11-2026: it becomes an asset when issued.)
+- Store requests and the monthly stock count are unchanged. (Removed 27-11-2026.)
 
 **Built (24-11-2026):** migrations `procurement_workflow_types` and `procurement_workflow_v2`.
 - **The HOD's selection** is a step of the approval engine (stage `selection`), so stand-ins, alerts, reminders and "Waiting for me" work for it. It isn't an approval: "one approval per person" ignores it.
