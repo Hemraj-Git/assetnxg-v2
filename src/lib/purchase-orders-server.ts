@@ -1,7 +1,7 @@
 import "server-only";
 
 import { loadPeopleNames } from "@/lib/people-names";
-import type { ApprovalStatus, PoStatus, RequisitionStatus } from "@/lib/procurement";
+import { readChecklist, type ApprovalStatus, type PoStatus, type RequisitionStatus, type DeliveryMethod, type PaymentMode, type PoCheck } from "@/lib/procurement";
 import type { ProcurementFileKind } from "@/lib/procurement-files";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -91,6 +91,8 @@ export type PoLine = {
   spareId: string | null;
   /** Asset (registered by the requester when issued), consumable or service. */
   itemType: "asset" | "consumable" | "service";
+  /** The inventory item's code (INV-…), once known: the PO's "Product ID". */
+  productId: string | null;
 };
 
 export type PoApproval = {
@@ -138,7 +140,23 @@ export type PoDetail = PoRow & {
   vendorUpdates: { id: string; at: string; kind: string; note: string | null; newDate: string | null; ref: string | null; byName: string | null }[];
   /** The latest date the vendor gave, if any. */
   expectedOn: string | null;
-  vendor: { name: string; contactPerson: string | null; phone: string | null; email: string | null; address: string | null };
+  vendor: {
+    name: string;
+    contactPerson: string | null;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    gstin: string | null;
+    altPhone: string | null;
+    bankDetails: string | null;
+  };
+  /** Delivery and payment terms, payment mode, delivery method and the
+   *  checklist (the SoMS PO, owner 28-11-2026). */
+  deliveryTerms: string | null;
+  paymentTerms: string | null;
+  paymentMode: PaymentMode | null;
+  deliveryMethod: DeliveryMethod | null;
+  checklist: PoCheck[];
   departmentName: string;
   requesterName: string;
   requisitionStatus: RequisitionStatus | null;
@@ -170,7 +188,7 @@ export type PoDetail = PoRow & {
 };
 
 const COLUMNS =
-  "id, code, status, vendor_id, requisition_id, quotation_id, total, subtotal, tax, deliver_by, expected_on, delivery_address, terms, notes, issued_at, issued_by, sent_to, acknowledged_on, acknowledgement_ref, cancelled_reason, created_at";
+  "id, code, status, vendor_id, requisition_id, quotation_id, total, subtotal, tax, deliver_by, expected_on, delivery_terms, payment_terms, payment_mode, delivery_method, checklist, delivery_address, terms, notes, issued_at, issued_by, sent_to, acknowledged_on, acknowledgement_ref, cancelled_reason, created_at";
 
 async function myPoApprovals(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
   const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
@@ -217,7 +235,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       .select("id, line_no, description, specs, quantity, unit, unit_price, tax_percent, line_total, received_quantity, requisition_item_id")
       .eq("po_id", id)
       .order("line_no"),
-    supabase.from("vendors").select("name, contact_person, phone, email, address").eq("id", p.vendor_id).maybeSingle(),
+    supabase.from("vendors").select("name, contact_person, phone, email, address, gstin, alt_phone, bank_details").eq("id", p.vendor_id).maybeSingle(),
     supabase.from("requisitions").select("code, title, status, department_id, requester_id, kind").eq("id", p.requisition_id).maybeSingle(),
     supabase.from("quotations").select("code").eq("id", p.quotation_id).maybeSingle(),
     supabase
@@ -268,6 +286,10 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
     assetIds.length ? supabase.from("assets").select("id, code").in("id", assetIds) : Promise.resolve({ data: [] as { id: string; code: string }[] }),
   ]);
   const assetCode = new Map((assets.data ?? []).map((a) => [a.id, a.code]));
+  const spareIds = [...new Set((reqItems.data ?? []).flatMap((i) => (i.spare_id ? [i.spare_id] : [])))];
+  const spareCode = new Map(
+    (spareIds.length ? ((await supabase.from("spares").select("id, code").in("id", spareIds)).data ?? []) : []).map((x) => [x.id, x.code]),
+  );
   const person = (u: string | null) => (u ? (names.get(u) ?? "Someone who has left") : null);
 
   // Per requisition line, on received deliveries: in the inventory, or
@@ -327,7 +349,15 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       phone: vendor.data?.phone ?? null,
       email: vendor.data?.email ?? null,
       address: vendor.data?.address ?? null,
+      gstin: vendor.data?.gstin ?? null,
+      altPhone: vendor.data?.alt_phone ?? null,
+      bankDetails: vendor.data?.bank_details ?? null,
     },
+    deliveryTerms: p.delivery_terms,
+    paymentTerms: p.payment_terms,
+    paymentMode: (p.payment_mode as PaymentMode | null) ?? null,
+    deliveryMethod: (p.delivery_method as DeliveryMethod | null) ?? null,
+    checklist: readChecklist(p.checklist),
     departmentName: dept.data?.name ?? "—",
     requesterName: (req.data?.requester_id && names.get(req.data.requester_id)) || "Someone who has left",
     requisitionStatus: req.data?.status ?? null,
@@ -391,6 +421,10 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       requisitionItemId: l.requisition_item_id,
       spareId: l.requisition_item_id ? (itemById.get(l.requisition_item_id)?.spare_id ?? null) : null,
       itemType: ((l.requisition_item_id ? itemById.get(l.requisition_item_id)?.item_type : null) ?? "consumable") as PoLine["itemType"],
+      productId: (() => {
+        const sp = l.requisition_item_id ? itemById.get(l.requisition_item_id)?.spare_id : null;
+        return sp ? (spareCode.get(sp) ?? null) : null;
+      })(),
     })),
     issueLines: (reqItems.data ?? []).map((i) => ({
       requisitionItemId: i.id,

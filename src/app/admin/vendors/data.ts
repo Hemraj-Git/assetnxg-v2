@@ -18,7 +18,7 @@ export async function loadVendors(
   const [v, c, k] = await Promise.all([
     supabase
       .from("vendors")
-      .select("id, code, name, category_ids, contact_person, phone, email, address")
+      .select("id, code, name, category_ids, contact_person, phone, email, address, gstin, alt_phone, bank_details")
       .eq("organization_id", orgId),
     supabase.from("categories").select("id, code, name").eq("organization_id", orgId),
     supabase
@@ -62,6 +62,9 @@ export async function loadVendors(
     phone: x.phone,
     email: x.email,
     address: x.address,
+    gstin: x.gstin,
+    altPhone: x.alt_phone,
+    bankDetails: x.bank_details,
     contracts: (contractsOf.get(x.id) ?? []).sort((a, b) => b.endsOn.localeCompare(a.endsOn)),
   }));
 

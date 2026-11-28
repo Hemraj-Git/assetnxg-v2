@@ -5,7 +5,7 @@ import { formatDate, todayIso } from "@/lib/dates";
 import { storedAssetFields } from "@/lib/categories";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol } from "@/lib/money";
-import { PO_STATUS_LABEL, isOpenPo } from "@/lib/procurement";
+import { PO_STATUS_LABEL, isOpenPo, type CheckHeading, type TermSection } from "@/lib/procurement";
 import { loadPurchaseOrder, loadPurchaseOrders, type PoRow } from "@/lib/purchase-orders-server";
 import { applyTableParams, formatCount, pageContaining, parseTableParams, type TableDefaults } from "@/lib/table-params";
 import { PoView } from "./po-view";
@@ -42,6 +42,12 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
   const canAct = isPm || ctx.roles.includes("procurement_executive");
   const sparesOn = ctx.modules.includes("spares");
   const none = Promise.resolve({ data: [] });
+  const [templates, checks] = isPm
+    ? await Promise.all([
+        supabase.from("po_term_templates").select("id, section, name, body, is_default").eq("organization_id", ctx.brand.id).eq("active", true).order("name"),
+        supabase.from("po_checklist_items").select("kind, heading, label").eq("organization_id", ctx.brand.id).eq("active", true).order("position"),
+      ])
+    : [{ data: [] }, { data: [] }];
   const [open, spares, categories, subCategories] = wanted
     ? await Promise.all([
         loadPurchaseOrder(supabase, ctx.brand.id, wanted),
@@ -92,6 +98,10 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
           })),
         }}
         sparesOn={sparesOn}
+        termChoices={{
+          templates: (templates.data ?? []).map((t) => ({ id: t.id, section: t.section as TermSection, name: t.name, body: t.body, isDefault: t.is_default })),
+          checks: (checks.data ?? []).map((c) => ({ kind: c.kind as "goods" | "service", heading: c.heading as CheckHeading, label: c.label })),
+        }}
       />
     </PageBody>
   );

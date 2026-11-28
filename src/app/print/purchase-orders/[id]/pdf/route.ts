@@ -4,7 +4,7 @@ import { formatDate } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { formatAmount } from "@/lib/money";
 import { buildPoPdf } from "@/lib/po-pdf";
-import { PO_STATUS_LABEL, deskAccess } from "@/lib/procurement";
+import { CHECK_HEADING_LABEL, DELIVERY_METHOD_LABEL, PAYMENT_MODE_LABEL, PO_STATUS_LABEL, deskAccess } from "@/lib/procurement";
 import { loadPurchaseOrder } from "@/lib/purchase-orders-server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,14 +18,16 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/print/purcha
   if (!isId(id)) return new Response("Not found", { status: 404 });
 
   const supabase = await createClient({ orgId: org.brand.id });
-  const [po, settings] = await Promise.all([
+  const [po, settings, proc] = await Promise.all([
     loadPurchaseOrder(supabase, org.brand.id, id),
     supabase.from("organizations").select("currency").eq("id", org.brand.id).maybeSingle(),
+    supabase.from("procurement_settings").select("org_address, invoice_to_address, gst_no, delivery_phone").eq("organization_id", org.brand.id).maybeSingle(),
   ]);
   if (!po) return new Response("Not found", { status: 404 });
 
   const bytes = await buildPoPdf({
-    org: { name: org.brand.name, currency: settings.data?.currency ?? "INR" },
+    org: { name: org.brand.name, currency: settings.data?.currency ?? "INR", address: proc.data?.org_address ?? null, gstNo: proc.data?.gst_no ?? null },
+    kind: po.kind,
     code: po.code,
     date: formatDate(po.issuedAt ?? po.createdAt, org.timeZone),
     status: PO_STATUS_LABEL[po.status],
@@ -34,9 +36,13 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/print/purcha
     department: po.departmentName,
     vendor: po.vendor,
     deliverTo: po.deliveryAddress,
-    deliverBy: po.deliverBy ? formatDate(po.deliverBy) : null,
+    deliveryPhone: proc.data?.delivery_phone ?? null,
+    invoiceTo: proc.data?.invoice_to_address ?? null,
+    deliveryMethod: po.deliveryMethod ? DELIVERY_METHOD_LABEL[po.deliveryMethod] : null,
+    deliverBy: po.expectedOn ? formatDate(po.expectedOn) : po.deliverBy ? formatDate(po.deliverBy) : null,
     lines: po.lines.map((l) => ({
       lineNo: l.lineNo,
+      productId: l.productId,
       description: l.description,
       specs: l.specs,
       quantity: String(l.quantity),
@@ -44,10 +50,18 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/print/purcha
       unitPrice: formatAmount(l.unitPrice),
       taxPercent: String(l.taxPercent),
       lineTotal: formatAmount(l.lineTotal),
+      gstAmount: formatAmount(Math.round(l.lineTotal * l.taxPercent) / 100),
+      netPrice: formatAmount(Math.round(l.lineTotal * (100 + l.taxPercent)) / 100),
     })),
     subtotal: formatAmount(po.subtotal),
     tax: formatAmount(po.tax),
     total: formatAmount(po.total),
+    checklist: (["delivery", "service", "invoice"] as const)
+      .map((h) => ({ heading: CHECK_HEADING_LABEL[h], items: po.checklist.filter((c) => c.heading === h).map((c) => c.label) }))
+      .filter((g) => g.items.length),
+    paymentMode: po.paymentMode ? PAYMENT_MODE_LABEL[po.paymentMode] : null,
+    deliveryTerms: po.deliveryTerms,
+    paymentTerms: po.paymentTerms,
     terms: po.terms,
     notes: po.notes,
     issuedBy: po.issuedByName,

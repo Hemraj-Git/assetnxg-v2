@@ -5,7 +5,7 @@ import { requireProcurementDesk } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
-import { VENDOR_UPDATE_KINDS, type VendorUpdateKind } from "@/lib/procurement";
+import { DELIVERY_METHODS, PAYMENT_MODES, VENDOR_UPDATE_KINDS, type VendorUpdateKind } from "@/lib/procurement";
 
 // Purchase orders (owner's workflow, 24-11-2026), from the desk. The
 // Procurement Manager generates and sends it to Accounts; Accounts approves
@@ -143,4 +143,39 @@ export async function addVendorUpdate(input: { poId: string; kind: VendorUpdateK
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
   return { error: null, success: "Update recorded." };
+}
+
+/** The PO's delivery and payment terms, payment mode, delivery method and
+ *  checklist (owner, 28-11-2026). The Procurement Manager, on a draft. */
+export async function updatePoTerms(input: {
+  poId: string;
+  deliveryTerms: string;
+  paymentTerms: string;
+  paymentMode: string;
+  deliveryMethod: string;
+  checklist: { heading: string; label: string }[];
+}): Promise<PoResult> {
+  const { ctx, supabase } = await requireProcurementDesk();
+  if (!isId(input.poId)) return fail(TRY_AGAIN);
+  const mode = (PAYMENT_MODES as readonly string[]).includes(input.paymentMode) ? input.paymentMode : null;
+  const method = (DELIVERY_METHODS as readonly string[]).includes(input.deliveryMethod) ? input.deliveryMethod : null;
+  const delivery = String(input.deliveryTerms ?? "").trim();
+  const payment = String(input.paymentTerms ?? "").trim();
+  if (delivery.length > 4000 || payment.length > 4000) return fail("Keep each section under 4,000 characters.");
+  const checklist = (Array.isArray(input.checklist) ? input.checklist : [])
+    .filter((c) => ["delivery", "invoice", "service"].includes(c.heading) && String(c.label ?? "").trim())
+    .slice(0, 30)
+    .map((c) => ({ heading: c.heading, label: String(c.label).trim().slice(0, 120) }));
+  const { error } = await supabase.rpc("update_po_terms", {
+    p_org: ctx.brand.id,
+    p_po: input.poId,
+    p_delivery_terms: delivery || null,
+    p_payment_terms: payment || null,
+    p_payment_mode: mode,
+    p_delivery_method: method,
+    p_checklist: checklist,
+  });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return { error: null, success: "Terms saved." };
 }

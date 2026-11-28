@@ -146,11 +146,11 @@ describe("who sees the procurement pages", () => {
       ?.items.map((i) => i.label) ?? [];
 
   it("Admins see the overview and requisitions (owner, 21-11 and 27-11-2026)", () => {
-    expect(procurementPages({ admin: true, procurement: false })).toEqual(["Overview", "Requisitions"]);
+    expect(procurementPages({ admin: true, procurement: false })).toEqual(["Overview", "Requisitions", "PO terms"]);
   });
 
   it("procurement roles see the whole flow, and no Admin pages", () => {
-    expect(procurementPages({ admin: false, procurement: true })).toEqual(["Overview", "Requisitions", "Purchase orders"]);
+    expect(procurementPages({ admin: false, procurement: true })).toEqual(["Overview", "Requisitions", "Purchase orders", "PO terms"]);
     expect(labels(navForModules(["procurement"], NAV, { admin: false, procurement: true }))).not.toContain("Assets");
   });
 });

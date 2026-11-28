@@ -377,3 +377,44 @@ export const VENDOR_UPDATE_LABEL: Record<VendorUpdateKind, string> = {
 export function vendorUpdateKinds(kind: RequestKind): VendorUpdateKind[] {
   return VENDOR_UPDATE_KINDS.filter((k) => kind === "service" || (k !== "work_started" && k !== "work_done"));
 }
+
+// ── PO terms and the SoMS PO layout (owner, 28-11-2026) ──────────────────
+export const PAYMENT_MODES = ["cash", "neft_rtgs", "upi", "online_banking", "cheque"] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+export const PAYMENT_MODE_LABEL: Record<PaymentMode, string> = {
+  cash: "Cash",
+  neft_rtgs: "NEFT / RTGS",
+  upi: "UPI",
+  online_banking: "Online banking",
+  cheque: "Cheque",
+};
+export const DELIVERY_METHODS = ["vendor_delivers", "courier", "we_collect", "on_site"] as const;
+export type DeliveryMethod = (typeof DELIVERY_METHODS)[number];
+export const DELIVERY_METHOD_LABEL: Record<DeliveryMethod, string> = {
+  vendor_delivers: "The vendor delivers",
+  courier: "By courier",
+  we_collect: "We collect",
+  on_site: "On site (a service)",
+};
+export type CheckHeading = "delivery" | "invoice" | "service";
+export const CHECK_HEADING_LABEL: Record<CheckHeading, string> = {
+  delivery: "Delivery requirement",
+  invoice: "Invoice requirement",
+  service: "Service requirement",
+};
+export type PoCheck = { heading: CheckHeading; label: string };
+/** A stored checklist, read leniently. */
+export function readChecklist(raw: unknown): PoCheck[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((x) =>
+    x && typeof x === "object" && typeof (x as PoCheck).label === "string" && ["delivery", "invoice", "service"].includes((x as PoCheck).heading)
+      ? [{ heading: (x as PoCheck).heading, label: (x as PoCheck).label }]
+      : [],
+  );
+}
+export type TermSection = "terms" | "delivery" | "payment";
+export const TERM_SECTION_LABEL: Record<TermSection, string> = {
+  delivery: "Delivery terms",
+  payment: "Payment terms",
+  terms: "Terms and conditions",
+};

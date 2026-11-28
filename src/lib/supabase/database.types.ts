@@ -1826,6 +1826,10 @@ export type Database = {
       }
       procurement_settings: {
         Row: {
+          delivery_phone: string | null
+          gst_no: string | null
+          invoice_to_address: string | null
+          org_address: string | null
           amount_includes_tax: boolean
           approval_reminder_days: number
           id: string
@@ -1840,6 +1844,10 @@ export type Database = {
           po_number_ending: string | null
         }
         Insert: {
+          delivery_phone?: string | null
+          gst_no?: string | null
+          invoice_to_address?: string | null
+          org_address?: string | null
           amount_includes_tax?: boolean
           approval_reminder_days?: number
           id?: string
@@ -1854,6 +1862,10 @@ export type Database = {
           po_number_ending?: string | null
         }
         Update: {
+          delivery_phone?: string | null
+          gst_no?: string | null
+          invoice_to_address?: string | null
+          org_address?: string | null
           amount_includes_tax?: boolean
           approval_reminder_days?: number
           id?: string
@@ -1990,6 +2002,11 @@ export type Database = {
       }
       purchase_orders: {
         Row: {
+          checklist: Json
+          delivery_method: string | null
+          delivery_terms: string | null
+          payment_mode: string | null
+          payment_terms: string | null
           acknowledged_on: string | null
           acknowledgement_recorded_by: string | null
           acknowledgement_ref: string | null
@@ -2020,6 +2037,11 @@ export type Database = {
           vendor_id: string
         }
         Insert: {
+          checklist?: Json
+          delivery_method?: string | null
+          delivery_terms?: string | null
+          payment_mode?: string | null
+          payment_terms?: string | null
           acknowledged_on?: string | null
           acknowledgement_recorded_by?: string | null
           acknowledgement_ref?: string | null
@@ -2050,6 +2072,11 @@ export type Database = {
           vendor_id: string
         }
         Update: {
+          checklist?: Json
+          delivery_method?: string | null
+          delivery_terms?: string | null
+          payment_mode?: string | null
+          payment_terms?: string | null
           acknowledged_on?: string | null
           acknowledgement_recorded_by?: string | null
           acknowledgement_ref?: string | null
@@ -2331,6 +2358,78 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      po_checklist_items: {
+        Row: {
+          active: boolean
+          created_at: string
+          default_on: boolean
+          heading: string
+          id: string
+          kind: string
+          label: string
+          organization_id: string
+          position: number
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          default_on?: boolean
+          heading: string
+          id?: string
+          kind: string
+          label: string
+          organization_id: string
+          position?: number
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          default_on?: boolean
+          heading?: string
+          id?: string
+          kind?: string
+          label?: string
+          organization_id?: string
+          position?: number
+        }
+        Relationships: []
+      }
+      po_term_templates: {
+        Row: {
+          active: boolean
+          body: string
+          created_at: string
+          id: string
+          is_default: boolean
+          name: string
+          organization_id: string
+          section: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          body: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name: string
+          organization_id: string
+          section: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          body?: string
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name?: string
+          organization_id?: string
+          section?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       po_vendor_updates: {
         Row: {
@@ -3361,6 +3460,9 @@ export type Database = {
       }
       vendors: {
         Row: {
+          alt_phone: string | null
+          bank_details: string | null
+          gstin: string | null
           address: string | null
           category_ids: string[]
           code: string
@@ -3374,6 +3476,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          alt_phone?: string | null
+          bank_details?: string | null
+          gstin?: string | null
           address?: string | null
           category_ids?: string[]
           code?: string
@@ -3387,6 +3492,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          alt_phone?: string | null
+          bank_details?: string | null
+          gstin?: string | null
           address?: string | null
           category_ids?: string[]
           code?: string
@@ -3914,6 +4022,10 @@ export type Database = {
       save_requisition: {
         Args: { p_id: string | null; p_items: Json; p_justification: string | null; p_kind: string; p_needed_by: string | null; p_org: string; p_title: string }
         Returns: string
+      }
+      update_po_terms: {
+        Args: { p_checklist: Json; p_delivery_method: string | null; p_delivery_terms: string | null; p_org: string; p_payment_mode: string | null; p_payment_terms: string | null; p_po: string }
+        Returns: undefined
       }
       update_purchase_order: {
         Args: { p_address: string | null; p_deliver_by: string | null; p_notes: string | null; p_org: string; p_po: string; p_terms: string | null }

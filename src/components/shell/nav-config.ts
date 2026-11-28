@@ -8,17 +8,18 @@ import {
   Inbox,
   LayoutDashboard,
   ListChecks,
+  type LucideIcon,
   MapPin,
   Package,
+  QrCode,
+  ScrollText,
   ShieldCheck,
   ShoppingCart,
   Stamp,
-  QrCode,
   Tag,
   Truck,
   Users,
   Wrench,
-  type LucideIcon,
 } from "lucide-react";
 import { moduleEnabled, type AppModule, type ModuleRequirement } from "@/lib/modules";
 import type { DeskAccess } from "@/lib/procurement";
@@ -94,6 +95,7 @@ export const NAV: NavGroup[] = [
       { label: "Overview", href: "/admin/procurement", icon: LayoutDashboard, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "Purchase orders", href: "/admin/procurement/purchase-orders", icon: FileText, phase: 5, module: "procurement", audience: "procurement", built: true },
+      { label: "PO terms", href: "/admin/procurement/po-terms", icon: ScrollText, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
     ],
   },
   {

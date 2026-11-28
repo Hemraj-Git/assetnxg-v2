@@ -23,6 +23,7 @@ import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
 import { IssueSection } from "./issue-section";
+import { PoTerms, type PoTermChoices } from "./po-terms";
 import { ServiceSection } from "./service-section";
 import { VendorUpdates } from "./vendor-updates";
 import { ReceiptsSection, type InventoryChoices, type ReceiptAccess } from "./receipts-section";
@@ -77,6 +78,7 @@ export function PoView({
   receiptAccess,
   inventory,
   sparesOn,
+  termChoices,
 }: {
   rows: PoRow[];
   total: number;
@@ -97,6 +99,8 @@ export function PoView({
   inventory: InventoryChoices;
   /** Spares & inventory is switched on. */
   sparesOn: boolean;
+  /** PO term templates and checklist items, for "Change terms". */
+  termChoices: PoTermChoices;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
@@ -371,8 +375,11 @@ export function PoView({
               <DrawerSection title="Files">
                 <ProcurementFilesPanel table="purchase_orders" recordId={open.id} files={open.files} kinds={["acknowledgement", "other"]} canAdd={canAct} />
               </DrawerSection>
+              <DrawerSection title="Delivery and payment">
+                <PoTerms key={open.id} po={open} canChange={isPm && open.status === "draft"} choices={termChoices} onNotice={setNotice} />
+              </DrawerSection>
               <DrawerSection title="Terms and conditions">
-                <p className="text-small whitespace-pre-line text-text-2">{open.terms ?? "None set. Add the standard terms on \"Who approves what\" → Rules, or here while it is a draft."}</p>
+                <p className="text-small whitespace-pre-line text-text-2">{open.terms ?? "None set. Add them under Procurement → PO terms, or here with “Change” while it is a draft."}</p>
                 {open.notes && <p className="text-small whitespace-pre-line text-text-2">Notes: {open.notes}</p>}
               </DrawerSection>
             </DrawerBody>

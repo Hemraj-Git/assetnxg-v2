@@ -24,6 +24,9 @@ export type VendorRow = {
   phone: string | null;
   email: string | null;
   address: string | null;
+  gstin: string | null;
+  altPhone: string | null;
+  bankDetails: string | null;
   /** Warranty and AMC contracts with this vendor, latest end first. */
   contracts: VendorContract[];
 };

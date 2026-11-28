@@ -23,6 +23,13 @@ const schema = z.object({
     .regex(/^([+0-9 ()-]{3,20})?$/, "Use digits, spaces and + ( ) - in the phone number."),
   email: z.union([z.literal(""), z.email("Enter a valid email address.")]),
   address: z.string().max(300, "Keep the address under 300 characters."),
+  // For the purchase order (the SoMS PO, owner 28-11-2026).
+  gstin: z.string().regex(/^([0-9A-Z]{15})?$/, "A GSTIN is 15 letters and digits."),
+  alt_phone: z
+    .string()
+    .max(20, "Keep the phone number under 20 characters.")
+    .regex(/^([+0-9 ()-]{3,20})?$/, "Use digits, spaces and + ( ) - in the phone number."),
+  bank_details: z.string().max(500, "Keep the bank details under 500 characters."),
 });
 
 /** Add (id = null) or edit a vendor. */
@@ -40,6 +47,9 @@ export async function saveVendor(
     phone: text(formData, "phone"),
     email: text(formData, "email").toLowerCase(),
     address: text(formData, "address"),
+    gstin: text(formData, "gstin").toUpperCase().replace(/\s/g, ""),
+    alt_phone: text(formData, "alt_phone"),
+    bank_details: text(formData, "bank_details"),
   });
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
 
@@ -53,6 +63,9 @@ export async function saveVendor(
     phone: parsed.data.phone || null,
     email: parsed.data.email || null,
     address: parsed.data.address || null,
+    gstin: parsed.data.gstin || null,
+    alt_phone: parsed.data.alt_phone || null,
+    bank_details: parsed.data.bank_details || null,
   };
   const duplicate = `There is already a vendor called “${parsed.data.name}”.`;
 
