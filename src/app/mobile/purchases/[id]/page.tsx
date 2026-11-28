@@ -12,6 +12,7 @@ import { FieldSkeleton } from "../../field-skeleton";
 import { LiveRefresh } from "../../live-refresh";
 import { PurchaseActions } from "./purchase-actions";
 import { QuoteSelect } from "./quote-select";
+import { CheckWork } from "./check-work";
 import { RegisterAssets } from "./register-assets";
 
 export const metadata: Metadata = { title: "Purchase request" };
@@ -212,6 +213,17 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                   </div>
                 ))}
               </Card>
+            ) : null}
+
+            {mine && r.purchaseOrder && r.serviceChecks[0]?.status === "waiting" ? (
+              <div className="max-lg:order-1">
+                <CheckWork
+                  checkId={r.serviceChecks[0].id}
+                  poId={r.purchaseOrder.id}
+                  photos={r.servicePhotos}
+                  where={[...new Set(r.items.flatMap((i) => (i.roomName ? [i.roomName] : [])))].join(", ") || null}
+                />
+              </div>
             ) : null}
 
             {registering ? (

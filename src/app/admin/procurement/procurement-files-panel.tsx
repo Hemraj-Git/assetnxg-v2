@@ -65,7 +65,7 @@ export function ProcurementFilesPanel({
       let added = 0;
       for (const file of list) {
         setMessage({ tone: "ok", text: `Uploading ${file.name}…` });
-        const ticket = await prepareProcurementUpload({ table, recordId, type: file.type, size: file.size });
+        const ticket = await prepareProcurementUpload({ table, recordId, type: file.type, size: file.size, photo: photos });
         if (ticket.error || !ticket.url || !ticket.path) return setMessage({ tone: "error", text: ticket.error ?? "Couldn't upload. Try again." });
         if (!(await put(ticket.url, file))) return setMessage({ tone: "error", text: `${file.name}: the upload didn't finish. Check your connection and try again.` });
         const r = await attachProcurementFile({ table, recordId, kind: photos ? "photo" : kind, path: ticket.path, name: file.name, size: file.size, type: file.type });

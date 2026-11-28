@@ -2329,6 +2329,48 @@ export type Database = {
           },
         ]
       }
+      service_checks: {
+        Row: {
+          answered_at: string | null
+          answered_by: string | null
+          asked_at: string
+          asked_by: string | null
+          id: string
+          organization_id: string
+          po_id: string
+          rating: number | null
+          remarks: string | null
+          requisition_id: string
+          status: string
+        }
+        Insert: {
+          answered_at?: string | null
+          answered_by?: string | null
+          asked_at?: string
+          asked_by?: string | null
+          id?: string
+          organization_id: string
+          po_id: string
+          rating?: number | null
+          remarks?: string | null
+          requisition_id: string
+          status?: string
+        }
+        Update: {
+          answered_at?: string | null
+          answered_by?: string | null
+          asked_at?: string
+          asked_by?: string | null
+          id?: string
+          organization_id?: string
+          po_id?: string
+          rating?: number | null
+          remarks?: string | null
+          requisition_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       issued_units: {
         Row: {
           asset_id: string | null
@@ -3787,6 +3829,18 @@ export type Database = {
           kind: string
           name: string
         }[]
+      }
+      ask_service_check: {
+        Args: { p_org: string; p_po: string }
+        Returns: string
+      }
+      answer_service_check: {
+        Args: { p_check: string; p_decision: string; p_org: string; p_rating: number | null; p_remarks: string | null }
+        Returns: string
+      }
+      mark_service_received: {
+        Args: { p_org: string; p_po: string }
+        Returns: Database["public"]["Enums"]["requisition_status"]
       }
       register_issued_asset: {
         Args: { p_installed_on: string | null; p_name: string | null; p_org: string; p_room: string; p_serial_no: string | null; p_spec_values: Json; p_unit: string }

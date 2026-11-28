@@ -147,6 +147,10 @@ export type RequisitionDetail = RequisitionRow & {
   events: RequisitionEvent[];
   /** Assets issued to the requester and not yet registered by them. */
   toRegister: UnitToRegister[];
+  /** A service: the requester's checks of the work (newest first) and the
+   *  photos of it, on the purchase order. */
+  serviceChecks: { id: string; status: "waiting" | "done" | "not_satisfactory"; askedAt: string; remarks: string | null; rating: number | null }[];
+  servicePhotos: ProcurementFile[];
   /** The organisation's spend approvals for this route ("Who approves what"),
    *  to say who approves a selection before it is made. */
   spendSteps: SpendStep[];
@@ -258,12 +262,16 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
   if (items.error ?? steps.error ?? quotes.error ?? issues.error) {
     throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error ?? issues.error)!.message}`);
   }
-  const [units, rooms] = await Promise.all([
+  const [units, rooms, checks, poFiles] = await Promise.all([
     supabase.from("issued_units").select("id, spare_id, requisition_item_id").eq("requisition_id", id).is("registered_at", null).order("created_at"),
     (() => {
       const ids = [...new Set((items.data ?? []).flatMap((i) => (i.room_id ? [i.room_id] : [])))];
       return ids.length ? supabase.from("rooms").select("id, name, code").in("id", ids) : Promise.resolve({ data: [] as { id: string; name: string; code: string }[] });
     })(),
+    r.kind === "service"
+      ? supabase.from("service_checks").select("id, status, asked_at, remarks, rating").eq("requisition_id", id).order("asked_at", { ascending: false })
+      : Promise.resolve({ data: [] as { id: string; status: string; asked_at: string; remarks: string | null; rating: number | null }[] }),
+    r.kind === "service" && po.data ? loadProcurementFiles(supabase, [po.data.id]) : Promise.resolve(new Map<string, ProcurementFile[]>()),
   ]);
   const roomName = new Map((rooms.data ?? []).map((x) => [x.id, `${x.name} (${x.code})`]));
   const unitSpares = [...new Set((units.data ?? []).map((u) => u.spare_id))];
@@ -424,6 +432,14 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       roomId: i.room_id,
       roomName: i.room_id ? (roomName.get(i.room_id) ?? null) : null,
     })),
+    serviceChecks: (checks.data ?? []).map((c) => ({
+      id: c.id,
+      status: c.status as "waiting" | "done" | "not_satisfactory",
+      askedAt: c.asked_at,
+      remarks: c.remarks,
+      rating: c.rating,
+    })),
+    servicePhotos: po.data ? (poFiles.get(po.data.id) ?? []).filter((f) => f.kind === "photo") : [],
     toRegister: (units.data ?? []).flatMap((u) => {
       const sp = spareById.get(u.spare_id);
       if (!sp) return [];

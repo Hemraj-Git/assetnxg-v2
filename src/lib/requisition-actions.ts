@@ -208,3 +208,33 @@ export async function registerIssuedAsset(unitId: string, input: RegisterAssetIn
   refresh();
   return { error: null, success: `Registered as ${data}. It is now on the asset list, in its room.` };
 }
+
+/** The requester checks a finished service (owner, 28-11-2026): done (with
+ *  an optional 1-5 rating) or not satisfactory (with what is wrong). */
+export async function answerServiceCheck(
+  checkId: string,
+  decision: "done" | "not_satisfactory",
+  remarks: string,
+  rating: number | null,
+): Promise<RequisitionResult> {
+  const { ctx, supabase } = await requireModule("procurement");
+  if (!isId(checkId) || (decision !== "done" && decision !== "not_satisfactory")) return fail(TRY_AGAIN);
+  const note = String(remarks ?? "").trim();
+  if (decision === "not_satisfactory" && !note) return fail("Say what is wrong, so the vendor can fix it.");
+  if (note.length > 1000) return fail("Keep it under 1,000 characters.");
+  const stars = rating === null || rating === undefined ? null : Math.round(Number(rating));
+  if (stars !== null && !(stars >= 1 && stars <= 5)) return fail("Rate it from 1 to 5.");
+  const { error } = await supabase.rpc("answer_service_check", {
+    p_org: ctx.brand.id,
+    p_check: checkId,
+    p_decision: decision,
+    p_remarks: note || null,
+    p_rating: decision === "done" ? stars : null,
+  });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return {
+    error: null,
+    success: decision === "done" ? "Thank you. The Procurement Executive will close it." : "Sent back to the Procurement Executive to get it fixed.",
+  };
+}

@@ -228,3 +228,25 @@ export async function issueToRequester(requisitionId: string, lines: IssueLineIn
     success: data === "completed" ? "Issued. Everything has been given: the request is completed." : "Issued. The requester has been told it is ready to collect.",
   };
 }
+
+/** A service (owner, 28-11-2026): once the vendor says the work is done,
+ *  ask the requester to check it. */
+export async function askServiceCheck(poId: string): Promise<ReceiptResult> {
+  const { ctx, supabase } = await requireProcurementDesk();
+  if (!isId(poId)) return fail(TRY_AGAIN);
+  const { error } = await supabase.rpc("ask_service_check", { p_org: ctx.brand.id, p_po: poId });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return { error: null, success: "The requester has been asked to check the work." };
+}
+
+/** After the requester confirms the work is done: the PO closes and the
+ *  request is completed. */
+export async function markServiceReceived(poId: string): Promise<ReceiptResult> {
+  const { ctx, supabase } = await requireProcurementDesk();
+  if (!isId(poId)) return fail(TRY_AGAIN);
+  const { error } = await supabase.rpc("mark_service_received", { p_org: ctx.brand.id, p_po: poId });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return { error: null, success: "Marked received. The service is complete and the request closed." };
+}
