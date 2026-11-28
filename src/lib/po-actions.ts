@@ -5,6 +5,7 @@ import { requireProcurementDesk } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
+import { VENDOR_UPDATE_KINDS, type VendorUpdateKind } from "@/lib/procurement";
 
 // Purchase orders (owner's workflow, 24-11-2026), from the desk. The
 // Procurement Manager generates and sends it to Accounts; Accounts approves
@@ -115,4 +116,31 @@ export async function cancelPurchaseOrder(id: string, reason: string): Promise<P
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
   return { error: null, success: "Cancelled. The requisition is approved again: generate a new purchase order when ready." };
+}
+
+/** What the vendor said, between the PO going out and the goods (or work)
+ *  arriving (owner, 28-11-2026). A new date becomes the expected date. */
+export async function addVendorUpdate(input: { poId: string; kind: VendorUpdateKind; note: string; newDate: string; ref: string }): Promise<PoResult> {
+  const { ctx, supabase } = await requireProcurementDesk();
+  if (!isId(input.poId) || !VENDOR_UPDATE_KINDS.includes(input.kind)) return fail(TRY_AGAIN);
+  const note = String(input.note ?? "").trim();
+  if (note.length > 1000) return fail("Keep the note under 1,000 characters.");
+  const ref = String(input.ref ?? "").trim();
+  if (ref.length > 120) return fail("Keep the reference under 120 characters.");
+  let date: string | null = null;
+  if (String(input.newDate ?? "").trim()) {
+    date = parseDisplayDate(String(input.newDate).trim());
+    if (!date) return fail("Enter the date as DD-MM-YYYY.");
+  }
+  const { error } = await supabase.rpc("add_vendor_update", {
+    p_org: ctx.brand.id,
+    p_po: input.poId,
+    p_kind: input.kind,
+    p_note: note || null,
+    p_new_date: date,
+    p_ref: ref || null,
+  });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return { error: null, success: "Update recorded." };
 }

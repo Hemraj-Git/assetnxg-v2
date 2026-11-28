@@ -2000,6 +2000,7 @@ export type Database = {
           created_by: string | null
           deliver_by: string | null
           delivery_reminded_on: string | null
+          expected_on: string | null
           delivery_address: string | null
           id: string
           issued_at: string | null
@@ -2029,6 +2030,7 @@ export type Database = {
           created_by?: string | null
           deliver_by?: string | null
           delivery_reminded_on?: string | null
+          expected_on?: string | null
           delivery_address?: string | null
           id?: string
           issued_at?: string | null
@@ -2058,6 +2060,7 @@ export type Database = {
           created_by?: string | null
           deliver_by?: string | null
           delivery_reminded_on?: string | null
+          expected_on?: string | null
           delivery_address?: string | null
           id?: string
           issued_at?: string | null
@@ -2328,6 +2331,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      po_vendor_updates: {
+        Row: {
+          at: string
+          created_by: string | null
+          id: string
+          kind: string
+          new_date: string | null
+          note: string | null
+          organization_id: string
+          po_id: string
+          ref: string | null
+        }
+        Insert: {
+          at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          new_date?: string | null
+          note?: string | null
+          organization_id: string
+          po_id: string
+          ref?: string | null
+        }
+        Update: {
+          at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          new_date?: string | null
+          note?: string | null
+          organization_id?: string
+          po_id?: string
+          ref?: string | null
+        }
+        Relationships: []
       }
       service_checks: {
         Row: {
@@ -3829,6 +3868,10 @@ export type Database = {
           kind: string
           name: string
         }[]
+      }
+      add_vendor_update: {
+        Args: { p_kind: string; p_new_date: string | null; p_note: string | null; p_org: string; p_po: string; p_ref: string | null }
+        Returns: string
       }
       ask_service_check: {
         Args: { p_org: string; p_po: string }

@@ -24,6 +24,7 @@ import { cn } from "cn";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
 import { IssueSection } from "./issue-section";
 import { ServiceSection } from "./service-section";
+import { VendorUpdates } from "./vendor-updates";
 import { ReceiptsSection, type InventoryChoices, type ReceiptAccess } from "./receipts-section";
 
 const PO_ICON: Record<PoStatus, LucideIcon> = {
@@ -225,11 +226,6 @@ export function PoView({
                       <Send aria-hidden /> Send to the vendor
                     </Button>
                   )}
-                  {canAct && open.status === "issued" && (
-                    <Button onClick={() => setDialog("ack")}>
-                      <Mail aria-hidden /> Record acknowledgement
-                    </Button>
-                  )}
                   <Button variant="secondary" asChild>
                     <a href={`/print/purchase-orders/${open.id}/pdf`}>
                       <Download aria-hidden /> PDF
@@ -337,6 +333,11 @@ export function PoView({
                   </ol>
                 )}
               </DrawerSection>
+              {!NOT_SENT.includes(open.status) && (
+                <DrawerSection title="Vendor updates">
+                  <VendorUpdates key={open.id} po={open} canAct={canAct} timeZone={timeZone} onNotice={setNotice} />
+                </DrawerSection>
+              )}
               {open.kind === "service" && !NOT_SENT.includes(open.status) && (
                 <DrawerSection title="Service">
                   <ServiceSection key={open.id} po={open} canAct={receiptAccess.canRecord} timeZone={timeZone} onNotice={setNotice} />

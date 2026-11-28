@@ -359,3 +359,21 @@ export const PO_STATUS_TONE: Record<PoStatus, Tone> = {
 /** Still going ahead (not received in full, closed or cancelled). */
 export const isOpenPo = (s: PoStatus) =>
   s === "draft" || s === "pending_approval" || s === "approved" || s === "issued" || s === "acknowledged" || s === "part_received";
+
+// ── Vendor updates between the PO going out and receiving (owner, 28-11-2026) ─
+export const VENDOR_UPDATE_KINDS = ["confirmed", "dispatched", "partly_dispatched", "delayed", "new_date", "work_started", "work_done", "note"] as const;
+export type VendorUpdateKind = (typeof VENDOR_UPDATE_KINDS)[number];
+export const VENDOR_UPDATE_LABEL: Record<VendorUpdateKind, string> = {
+  confirmed: "Confirmed the order",
+  dispatched: "Dispatched",
+  partly_dispatched: "Partly dispatched",
+  delayed: "Delayed",
+  new_date: "New delivery date",
+  work_started: "Work started",
+  work_done: "Work done",
+  note: "Note",
+};
+/** The kinds that fit the order: work started / done are for a service. */
+export function vendorUpdateKinds(kind: RequestKind): VendorUpdateKind[] {
+  return VENDOR_UPDATE_KINDS.filter((k) => kind === "service" || (k !== "work_started" && k !== "work_done"));
+}

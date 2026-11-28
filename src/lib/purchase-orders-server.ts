@@ -134,6 +134,10 @@ export type PoDetail = PoRow & {
   kind: "goods" | "service";
   /** Newest first. */
   serviceChecks: ServiceCheck[];
+  /** What the vendor said, oldest first (owner, 28-11-2026). */
+  vendorUpdates: { id: string; at: string; kind: string; note: string | null; newDate: string | null; ref: string | null; byName: string | null }[];
+  /** The latest date the vendor gave, if any. */
+  expectedOn: string | null;
   vendor: { name: string; contactPerson: string | null; phone: string | null; email: string | null; address: string | null };
   departmentName: string;
   requesterName: string;
@@ -166,7 +170,7 @@ export type PoDetail = PoRow & {
 };
 
 const COLUMNS =
-  "id, code, status, vendor_id, requisition_id, quotation_id, total, subtotal, tax, deliver_by, delivery_address, terms, notes, issued_at, issued_by, sent_to, acknowledged_on, acknowledgement_ref, cancelled_reason, created_at";
+  "id, code, status, vendor_id, requisition_id, quotation_id, total, subtotal, tax, deliver_by, expected_on, delivery_address, terms, notes, issued_at, issued_by, sent_to, acknowledged_on, acknowledgement_ref, cancelled_reason, created_at";
 
 async function myPoApprovals(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
   const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
@@ -241,6 +245,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
   const failed = lines.error ?? receipts.error ?? approvals.error ?? reqItems.error ?? issues.error;
   if (failed) throw new Error(`Could not load the purchase order: ${failed.message}`);
   const receiptRows = receipts.data ?? [];
+  const updates = await supabase.from("po_vendor_updates").select("id, at, kind, note, new_date, ref, created_by").eq("po_id", id).order("at");
   const checks = await supabase
     .from("service_checks")
     .select("id, status, asked_at, answered_at, answered_by, remarks, rating")
@@ -257,6 +262,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       ...(approvals.data ?? []).map((a) => a.decided_by),
       ...(issues.data ?? []).map((i) => i.issued_by),
       ...(checks.data ?? []).map((c) => c.answered_by),
+      ...(updates.data ?? []).map((u) => u.created_by),
     ]),
     loadProcurementFiles(supabase, [id, ...receiptRows.map((g) => g.id)]),
     assetIds.length ? supabase.from("assets").select("id, code").in("id", assetIds) : Promise.resolve({ data: [] as { id: string; code: string }[] }),
@@ -296,6 +302,16 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
     createdAt: p.created_at,
     myApprovalId: waiting.get(p.id) ?? null,
     kind: req.data?.kind === "service" ? "service" : "goods",
+    vendorUpdates: (updates.data ?? []).map((u) => ({
+      id: u.id,
+      at: u.at,
+      kind: u.kind,
+      note: u.note,
+      newDate: u.new_date,
+      ref: u.ref,
+      byName: person(u.created_by),
+    })),
+    expectedOn: p.expected_on,
     serviceChecks: (checks.data ?? []).map((c) => ({
       id: c.id,
       status: c.status as ServiceCheck["status"],

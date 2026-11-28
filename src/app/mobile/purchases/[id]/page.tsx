@@ -5,7 +5,7 @@ import { ButtonLink, Card, CardTitle, EmptyState, IdText, ScreenHeader, Timeline
 import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol, formatAmount } from "@/lib/money";
-import { ITEM_TYPE_LABEL, PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, cheapestMatching, isEditable, isWithdrawable, urgentClock } from "@/lib/procurement";
+import { ITEM_TYPE_LABEL, VENDOR_UPDATE_LABEL, type VendorUpdateKind, PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, cheapestMatching, isEditable, isWithdrawable, urgentClock } from "@/lib/procurement";
 import { loadRequisition } from "@/lib/requisitions-server";
 import { requireField } from "../../field-context";
 import { FieldSkeleton } from "../../field-skeleton";
@@ -184,12 +184,23 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                 <p className="m-0 text-[15px] text-text-2">
                   {[
                     chosen ? chosen.vendorName : null,
-                    r.purchaseOrder.deliverBy ? `delivery by ${formatDate(r.purchaseOrder.deliverBy)}` : null,
+                    r.purchaseOrder.expectedOn
+                      ? `now expected ${formatDate(r.purchaseOrder.expectedOn)}`
+                      : r.purchaseOrder.deliverBy
+                        ? `delivery by ${formatDate(r.purchaseOrder.deliverBy)}`
+                        : null,
                     r.purchaseOrder.acknowledgedOn ? `the vendor confirmed on ${formatDate(r.purchaseOrder.acknowledgedOn)}` : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                {r.purchaseOrder.latestUpdate ? (
+                  <p className="m-0 text-[15px]">
+                    <span className="font-medium">{VENDOR_UPDATE_LABEL[r.purchaseOrder.latestUpdate.kind as VendorUpdateKind] ?? "Update"}</span>
+                    <span className="text-text-2"> · {when(r.purchaseOrder.latestUpdate.at)}</span>
+                    {r.purchaseOrder.latestUpdate.note ? <span className="block text-sm text-text-2">{r.purchaseOrder.latestUpdate.note}</span> : null}
+                  </p>
+                ) : null}
               </Card>
             ) : null}
 

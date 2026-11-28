@@ -132,7 +132,16 @@ export type RequisitionDetail = RequisitionRow & {
   /** Quotations needed before the HOD selects one (urgent: 1, chosen by the PM). */
   minQuotes: number;
   /** The purchase order going ahead (not cancelled), if any. */
-  purchaseOrder: { id: string; code: string; status: PoStatus; deliverBy: string | null; acknowledgedOn: string | null } | null;
+  purchaseOrder: {
+    id: string;
+    code: string;
+    status: PoStatus;
+    deliverBy: string | null;
+    acknowledgedOn: string | null;
+    /** The latest date the vendor gave, and their latest update (owner, 28-11-2026). */
+    expectedOn: string | null;
+    latestUpdate: { kind: string; at: string; note: string | null } | null;
+  } | null;
   /** Goods received on its purchase order (not cancelled). */
   receipts: {
     id: string;
@@ -243,7 +252,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       .eq("requisition_id", id)
       .order("code"),
     supabase.from("procurement_settings").select("min_quotes").eq("organization_id", orgId).maybeSingle(),
-    supabase.from("purchase_orders").select("id, code, status, deliver_by, acknowledged_on").eq("requisition_id", id).neq("status", "cancelled").maybeSingle(),
+    supabase.from("purchase_orders").select("id, code, status, deliver_by, acknowledged_on, expected_on").eq("requisition_id", id).neq("status", "cancelled").maybeSingle(),
     supabase
       .from("requisition_issues")
       .select("id, code, issued_at, issued_by, note, requisition_issue_items(requisition_item_id, quantity)")
@@ -262,7 +271,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
   if (items.error ?? steps.error ?? quotes.error ?? issues.error) {
     throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error ?? issues.error)!.message}`);
   }
-  const [units, rooms, checks, poFiles] = await Promise.all([
+  const [units, rooms, checks, poFiles, lastUpdate] = await Promise.all([
     supabase.from("issued_units").select("id, spare_id, requisition_item_id").eq("requisition_id", id).is("registered_at", null).order("created_at"),
     (() => {
       const ids = [...new Set((items.data ?? []).flatMap((i) => (i.room_id ? [i.room_id] : [])))];
@@ -272,6 +281,9 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       ? supabase.from("service_checks").select("id, status, asked_at, remarks, rating").eq("requisition_id", id).order("asked_at", { ascending: false })
       : Promise.resolve({ data: [] as { id: string; status: string; asked_at: string; remarks: string | null; rating: number | null }[] }),
     r.kind === "service" && po.data ? loadProcurementFiles(supabase, [po.data.id]) : Promise.resolve(new Map<string, ProcurementFile[]>()),
+    po.data
+      ? supabase.from("po_vendor_updates").select("kind, at, note").eq("po_id", po.data.id).order("at", { ascending: false }).limit(1).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
   const roomName = new Map((rooms.data ?? []).map((x) => [x.id, `${x.name} (${x.code})`]));
   const unitSpares = [...new Set((units.data ?? []).map((u) => u.spare_id))];
@@ -347,7 +359,15 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     chosenAt: r.chosen_at,
     minQuotes: r.urgent ? 1 : (settings.data?.min_quotes ?? 2),
     purchaseOrder: po.data
-      ? { id: po.data.id, code: po.data.code, status: po.data.status, deliverBy: po.data.deliver_by, acknowledgedOn: po.data.acknowledged_on }
+      ? {
+          id: po.data.id,
+          code: po.data.code,
+          status: po.data.status,
+          deliverBy: po.data.deliver_by,
+          acknowledgedOn: po.data.acknowledged_on,
+          expectedOn: po.data.expected_on,
+          latestUpdate: lastUpdate.data ? { kind: lastUpdate.data.kind, at: lastUpdate.data.at, note: lastUpdate.data.note } : null,
+        }
       : null,
     receipts: (receipts.data ?? []).map((g) => ({
       id: g.id,
