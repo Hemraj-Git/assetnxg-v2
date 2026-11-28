@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Plus, Send, Trash2, Zap } from "lucide-react";
-import { DateField, Button, Card, ScreenHeader, SelectField, SettingRow, StickyActionBar, TextAreaField, TextButton, TextField, Toast, Toggle } from "@/components/field";
+import { DateField, Button, Card, ScreenHeader, SelectField, SettingRow, StickyActionBar, TextAreaField, TextButton, TextField, Toast, Toggle, SegmentedControl } from "@/components/field";
 import { formatAmount } from "@/lib/money";
-import { URGENT_BASIS_LABEL, itemProblem, itemsTotal, type ItemDraft, type UrgentBasis } from "@/lib/procurement";
+import { URGENT_BASIS_LABEL, itemProblem, itemsTotal, type ItemDraft, type UrgentBasis, ITEM_TYPE_HINT, type ItemType, type RequestKind } from "@/lib/procurement";
 import { saveRequisition } from "@/lib/requisition-actions";
 
 type Editing = {
@@ -15,13 +15,17 @@ type Editing = {
   title: string;
   justification: string;
   neededBy: string;
+  kind: RequestKind;
   items: ItemDraft[];
   urgent: boolean;
   urgentBasis: UrgentBasis | "";
   urgentImpact: string;
 };
 
-const blank = (): ItemDraft => ({ description: "", specs: "", quantity: "1", unit: "nos", estUnitCost: "" });
+const blank = (kind: RequestKind = "goods"): ItemDraft =>
+  kind === "service"
+    ? { description: "", specs: "", quantity: "1", unit: "job", estUnitCost: "", itemType: "service", roomId: "" }
+    : { description: "", specs: "", quantity: "1", unit: "nos", estUnitCost: "", itemType: "consumable" };
 
 /** Which box an item's problem belongs under. */
 function problemField(problem: string | null): "description" | "quantity" | "cost" | null {
@@ -31,12 +35,22 @@ function problemField(problem: string | null): "description" | "quantity" | "cos
   return "description";
 }
 
-export function PurchaseForm({ currency, editing }: { currency: string; editing: Editing | null }) {
+export function PurchaseForm({
+  currency,
+  editing,
+  rooms = [],
+}: {
+  currency: string;
+  editing: Editing | null;
+  /** Rooms, for where a service is done. */
+  rooms?: { id: string; label: string }[];
+}) {
   const router = useRouter();
   const [title, setTitle] = useState(editing?.title ?? "");
   const [why, setWhy] = useState(editing?.justification ?? "");
   const [neededBy, setNeededBy] = useState(editing?.neededBy ?? "");
   const [items, setItems] = useState<ItemDraft[]>(editing?.items.length ? editing.items : [blank()]);
+  const [kind, setKind] = useState<RequestKind>(editing?.kind ?? "goods");
   const [urgent, setUrgent] = useState(editing?.urgent ?? false);
   const [basis, setBasis] = useState<UrgentBasis | "">(editing?.urgentBasis ?? "");
   const [impact, setImpact] = useState(editing?.urgentImpact ?? "");
@@ -51,7 +65,7 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
   const save = (send: boolean) => {
     setTried(true);
     start(async () => {
-      const r = await saveRequisition({ id: savedId, title, justification: why, neededBy, items, urgent, urgentBasis: basis, urgentImpact: impact, send });
+      const r = await saveRequisition({ id: savedId, kind, title, justification: why, neededBy, items, urgent, urgentBasis: basis, urgentImpact: impact, send });
       if (r.id) setSavedId(r.id);
       if (r.error) setToast(r.error);
       else if (r.id) router.replace(`/mobile/purchases/${r.id}?done=${encodeURIComponent(r.success ?? "")}`);
@@ -67,7 +81,20 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
             <p className="m-0 text-[15px] text-warning-ink">It was sent back. Make the changes asked for, then send it again.</p>
           </Card>
         ) : null}
-        <TextField label="What is it for?" required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Two multimeters for the lab" error={tried && !title.trim() ? "Give it a short title." : undefined} />
+        <SegmentedControl
+          label="What is it for?"
+          value={kind}
+          onChange={(k) => {
+            const next = k as RequestKind;
+            setKind(next);
+            setItems((list) => list.map((it) => ({ ...blank(next), description: it.description, specs: it.specs, quantity: it.quantity, estUnitCost: it.estUnitCost })));
+          }}
+          options={[
+            { value: "goods", label: "Goods" },
+            { value: "service", label: "A service" },
+          ]}
+        />
+        <TextField label={kind === "service" ? "What work is needed?" : "What is it for?"} required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Two multimeters for the lab" error={tried && !title.trim() ? "Give it a short title." : undefined} />
         <TextAreaField label="Why is it needed?" rows={3} maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} hint="Optional. Helps the approvers decide." />
         <DateField label="Needed by" value={neededBy} onChange={setNeededBy} hint="Optional." />
 
@@ -114,10 +141,31 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
                     </TextButton>
                   ) : null}
                 </div>
-                <TextField label="What is needed" required maxLength={300} value={it.description} onChange={(e) => set(i, { description: e.target.value })} error={on === "description" ? (problem ?? undefined) : undefined} />
-                <TextField label="Make, model or size" maxLength={1000} value={it.specs} onChange={(e) => set(i, { specs: e.target.value })} hint="Optional." />
+                {kind === "goods" ? (
+                  <SegmentedControl
+                    label={`Item ${i + 1}: asset or consumable`}
+                    value={it.itemType ?? "consumable"}
+                    onChange={(t) => set(i, { itemType: t as ItemType })}
+                    options={[
+                      { value: "asset", label: "Asset" },
+                      { value: "consumable", label: "Consumable" },
+                    ]}
+                  />
+                ) : null}
+                {kind === "goods" ? <p className="m-0 -mt-1 text-sm text-text-2">{ITEM_TYPE_HINT[it.itemType ?? "consumable"]}</p> : null}
+                <TextField label={kind === "service" ? "What needs doing" : "What is needed"} required maxLength={300} value={it.description} onChange={(e) => set(i, { description: e.target.value })} error={on === "description" ? (problem ?? undefined) : undefined} />
+                <TextField label={kind === "service" ? "Details" : "Make, model or size"} maxLength={1000} value={it.specs} onChange={(e) => set(i, { specs: e.target.value })} hint="Optional." />
+                {kind === "service" ? (
+                  <SelectField
+                    label="Where"
+                    placeholder="Not a particular room"
+                    value={it.roomId ?? ""}
+                    onChange={(e) => set(i, { roomId: e.target.value })}
+                    options={rooms.map((r) => ({ value: r.id, label: r.label }))}
+                  />
+                ) : null}
                 <div className="grid grid-cols-2 gap-3">
-                  <TextField label="How many" inputMode="numeric" value={it.quantity} onChange={(e) => set(i, { quantity: e.target.value })} error={on === "quantity" ? (problem ?? undefined) : undefined} />
+                  <TextField label="How many" inputMode={it.itemType === "asset" ? "numeric" : "decimal"} value={it.quantity} onChange={(e) => set(i, { quantity: e.target.value })} error={on === "quantity" ? (problem ?? undefined) : undefined} />
                   <TextField label="Unit" maxLength={20} value={it.unit} onChange={(e) => set(i, { unit: e.target.value })} />
                 </div>
                 <TextField label={`Cost each (${currency})`} inputMode="decimal" value={it.estUnitCost} onChange={(e) => set(i, { estUnitCost: e.target.value })} hint="Your best guess. Leave blank if you don't know." error={on === "cost" ? (problem ?? undefined) : undefined} />
@@ -125,7 +173,7 @@ export function PurchaseForm({ currency, editing }: { currency: string; editing:
             );
           })}
           {items.length < 50 ? (
-            <Button variant="secondary" icon={Plus} onClick={() => setItems((l) => [...l, blank()])}>
+            <Button variant="secondary" icon={Plus} onClick={() => setItems((l) => [...l, blank(kind)])}>
               Add another item
             </Button>
           ) : null}

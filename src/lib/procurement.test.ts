@@ -109,10 +109,10 @@ describe("requisition items", () => {
   it("checks each line", () => {
     expect(itemProblem(item("2", "4500"))).toBeNull();
     expect(itemProblem(item("2", ""))).toBeNull();
-    expect(itemProblem(item("0", "1"))).toBe("Enter how many, as a whole number.");
-    expect(itemProblem(item("two", "1"))).toBe("Enter how many, as a whole number.");
-    // Everything bought goes into the store, which counts whole units.
-    expect(itemProblem(item("1.5", "1"))).toBe("Enter how many, as a whole number.");
+    expect(itemProblem(item("0", "1"))).toBe("Enter how many, as a number (up to 2 decimals).");
+    expect(itemProblem(item("two", "1"))).toBe("Enter how many, as a number (up to 2 decimals).");
+    // Consumables take decimals (owner, 28-11-2026); assets are whole units (procurement-review.test.ts).
+    expect(itemProblem(item("1.5", "1"))).toBeNull();
     expect(itemProblem(item("1", "x"))).toBe("Enter the cost per unit as a number, or leave it blank.");
     expect(itemProblem(item("1", "1", "  "))).toBe("Say what is needed.");
   });

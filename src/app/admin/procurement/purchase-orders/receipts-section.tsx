@@ -137,7 +137,7 @@ export function ReceiptsSection({
                         )}
                         {l.isEquipment && (
                           <span className="block text-xs text-text-3">
-                            Equipment: becomes an asset when issued
+                            Asset: the requester registers it once issued
                             {l.warrantyUntil ? ` · warranty until ${formatDate(l.warrantyUntil)}` : ""}
                           </span>
                         )}
@@ -298,7 +298,7 @@ function ReceiptDialog({
         accepted: g ? String(g.accepted) : "",
         rejected: g ? String(g.rejected) : "",
         condition: g?.condition ?? "",
-        isEquipment: g?.isEquipment ?? false,
+        isEquipment: l.itemType === "asset",
         warrantyUntil: g?.warrantyUntil ? formatDate(g.warrantyUntil) : "",
       };
     }),
@@ -366,13 +366,7 @@ function ReceiptDialog({
                     aria-invalid={Number(v.rejected) > 0 && !v.condition.trim() ? true : undefined}
                     className={inputClass}
                   />
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label className="flex items-center gap-2 text-[13px]">
-                      <input type="checkbox" checked={v.isEquipment} onChange={(e) => set(i, { isEquipment: e.target.checked })} className="accent-(--color-primary)" />
-                      Equipment: becomes an asset when issued
-                    </label>
-                  </div>
-                  {v.isEquipment && (
+                  {l.itemType === "asset" && (
                     <div className="max-w-64">
                       <DateField
                         label="Warranty until"

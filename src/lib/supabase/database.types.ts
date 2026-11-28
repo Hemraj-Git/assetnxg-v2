@@ -2227,6 +2227,8 @@ export type Database = {
       }
       requisition_items: {
         Row: {
+          item_type: string
+          room_id: string | null
           created_at: string
           description: string
           est_unit_cost: number
@@ -2241,6 +2243,8 @@ export type Database = {
           unit: string
         }
         Insert: {
+          item_type?: string
+          room_id?: string | null
           created_at?: string
           description: string
           est_unit_cost?: number
@@ -2255,6 +2259,8 @@ export type Database = {
           unit?: string
         }
         Update: {
+          item_type?: string
+          room_id?: string | null
           created_at?: string
           description?: string
           est_unit_cost?: number
@@ -2322,6 +2328,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      issued_units: {
+        Row: {
+          asset_id: string | null
+          created_at: string
+          id: string
+          issue_item_id: string
+          organization_id: string
+          registered_at: string | null
+          registered_by: string | null
+          reminded_on: string | null
+          requester_id: string | null
+          requisition_id: string
+          requisition_item_id: string
+          spare_id: string
+        }
+        Insert: {
+          asset_id?: string | null
+          created_at?: string
+          id?: string
+          issue_item_id: string
+          organization_id: string
+          registered_at?: string | null
+          registered_by?: string | null
+          reminded_on?: string | null
+          requester_id?: string | null
+          requisition_id: string
+          requisition_item_id: string
+          spare_id: string
+        }
+        Update: {
+          asset_id?: string | null
+          created_at?: string
+          id?: string
+          issue_item_id?: string
+          organization_id?: string
+          registered_at?: string | null
+          registered_by?: string | null
+          reminded_on?: string | null
+          requester_id?: string | null
+          requisition_id?: string
+          requisition_item_id?: string
+          spare_id?: string
+        }
+        Relationships: []
       }
       requisition_events: {
         Row: {
@@ -2410,6 +2461,7 @@ export type Database = {
       }
       requisitions: {
         Row: {
+          kind: string
           closed_at: string | null
           closed_reason: string | null
           code: string
@@ -2438,6 +2490,7 @@ export type Database = {
           urgent_impact: string | null
         }
         Insert: {
+          kind?: string
           closed_at?: string | null
           closed_reason?: string | null
           code?: string
@@ -2466,6 +2519,7 @@ export type Database = {
           urgent_impact?: string | null
         }
         Update: {
+          kind?: string
           closed_at?: string | null
           closed_reason?: string | null
           code?: string
@@ -3734,6 +3788,10 @@ export type Database = {
           name: string
         }[]
       }
+      register_issued_asset: {
+        Args: { p_installed_on: string | null; p_name: string | null; p_org: string; p_room: string; p_serial_no: string | null; p_spec_values: Json; p_unit: string }
+        Returns: string
+      }
       register_push_subscription: {
         Args: { p_auth: string; p_endpoint: string; p_p256dh: string; p_user_agent?: string }
         Returns: undefined
@@ -3757,7 +3815,7 @@ export type Database = {
         Returns: number
       }
       save_requisition: {
-        Args: { p_id: string | null; p_items: Json; p_justification: string | null; p_needed_by: string | null; p_org: string; p_title: string }
+        Args: { p_id: string | null; p_items: Json; p_justification: string | null; p_kind: string; p_needed_by: string | null; p_org: string; p_title: string }
         Returns: string
       }
       update_purchase_order: {

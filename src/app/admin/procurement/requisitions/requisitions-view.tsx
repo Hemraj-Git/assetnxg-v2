@@ -15,7 +15,7 @@ import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, isEditable, isWithdrawable, quoteExpired, sendBackText, urgentClock, type ApprovalStage, type ApprovalStatus } from "@/lib/procurement";
+import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, ITEM_TYPE_LABEL, isEditable, isWithdrawable, quoteExpired, sendBackText, urgentClock, type ApprovalStage, type ApprovalStatus } from "@/lib/procurement";
 import { createPurchaseOrder } from "@/lib/po-actions";
 import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
 import type { ApprovalStep, RequisitionDetail, RequisitionRow } from "@/lib/requisitions-server";
@@ -52,6 +52,7 @@ export function RequisitionsView({
   isPm,
   poDesk,
   now,
+  rooms,
 }: {
   rows: RequisitionRow[];
   total: number;
@@ -63,6 +64,8 @@ export function RequisitionsView({
   currency: string;
   timeZone: string;
   vendors: { id: string; name: string }[];
+  /** Rooms, for where a service is done. */
+  rooms: { id: string; label: string }[];
   /** The Procurement Executive or Manager: records quotations and sends them to the HOD. */
   handlesQuotations: boolean;
   /** The Procurement Manager: selects the vendor on urgent requests, generates the PO. */
@@ -280,6 +283,10 @@ export function RequisitionsView({
                       <tr key={i.id} className="border-t border-border align-top">
                         <td className="py-1.5 pr-2">
                           {i.description}
+                          <span className="block text-xs text-text-3">
+                            {ITEM_TYPE_LABEL[i.itemType]}
+                            {i.roomName ? ` · ${i.roomName}` : ""}
+                          </span>
                           {i.specs && <span className="block text-small text-text-3">{i.specs}</span>}
                         </td>
                         <td className="py-1.5 text-right tabular-nums">
@@ -401,6 +408,7 @@ export function RequisitionsView({
         <RequisitionDialog
           editing={form.editing}
           currency={currency}
+          rooms={rooms}
           onClose={() => setForm(null)}
           onDone={(message, id) => {
             setForm(null);

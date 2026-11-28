@@ -186,14 +186,44 @@ export function parseAmount(input: string): number | null | "bad" {
   return Number(t);
 }
 
-export type ItemDraft = { description: string; specs: string; quantity: string; unit: string; estUnitCost: string };
+// ── What is bought (owner, 28-11-2026) ───────────────────────────────────
+/** A request is for goods or a service. */
+export type RequestKind = "goods" | "service";
+/** Goods items are assets (installed and tracked) or consumables (used up). */
+export type ItemType = "asset" | "consumable" | "service";
+export const REQUEST_KIND_LABEL: Record<RequestKind, string> = { goods: "Goods", service: "Service" };
+export const ITEM_TYPE_LABEL: Record<ItemType, string> = { asset: "Asset", consumable: "Consumable", service: "Service" };
+export const ITEM_TYPE_HINT: Record<ItemType, string> = {
+  asset: "Installed and tracked, e.g. an AC or a table. You register each one when you get it.",
+  consumable: "Used up, e.g. toner or diesel.",
+  service: "Work done by a vendor, e.g. painting or deep cleaning.",
+};
+export const isRequestKind = (v: unknown): v is RequestKind => v === "goods" || v === "service";
+export const isItemType = (v: unknown): v is ItemType => v === "asset" || v === "consumable" || v === "service";
 
-/** What's wrong with one item line, or null. */
+export type ItemDraft = {
+  description: string;
+  specs: string;
+  quantity: string;
+  unit: string;
+  estUnitCost: string;
+  /** Goods: asset or consumable (default consumable). Service requests: service. */
+  itemType?: ItemType;
+  /** Services: where the work is done (a room), optional. */
+  roomId?: string;
+};
+
+/** What's wrong with one item line, or null. Assets are whole units (one
+ *  asset each); consumables and services take up to 2 decimals (150.5 L). */
 export function itemProblem(item: ItemDraft): string | null {
   if (!item.description.trim()) return "Say what is needed.";
   if (item.description.trim().length > 300) return "Keep the item under 300 characters.";
-  // Everything bought goes into the store, which counts whole units.
-  if (!/^\d{1,9}$/.test(item.quantity.trim()) || Number(item.quantity) <= 0) return "Enter how many, as a whole number.";
+  const q = item.quantity.trim();
+  if (item.itemType === "asset") {
+    if (!/^\d{1,9}$/.test(q) || Number(q) <= 0) return "Enter how many, as a whole number (assets are counted one by one).";
+  } else if (!/^\d{1,9}(\.\d{1,2})?$/.test(q) || Number(q) <= 0) {
+    return "Enter how many, as a number (up to 2 decimals).";
+  }
   const cost = parseAmount(item.estUnitCost);
   if (cost === "bad") return "Enter the cost per unit as a number, or leave it blank.";
   return null;

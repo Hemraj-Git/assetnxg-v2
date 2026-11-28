@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { HandHelping } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DateField } from "@/components/ui/date-field";
 import { inputClass } from "@/components/ui/field";
 import { formatDate, formatTime } from "@/lib/dates";
 import type { PoDetail } from "@/lib/purchase-orders-server";
@@ -13,67 +12,27 @@ import { cn } from "cn";
 
 type Notice = { error: string | null; success: string | null };
 
-/** Buildings and rooms, for equipment that becomes an asset when issued. */
-export type Places = {
-  buildings: { id: string; name: string }[];
-  rooms: { id: string; code: string; name: string; buildingId: string }[];
-};
-
-type Equip = { buildingId: string; roomId: string; serials: string; installedOn: string };
-
 /** Issue goods to the requester (owner's workflow, 24-11 and 27-11-2026):
  *  out of the inventory, recorded against the requisition, up to what has
- *  been added to the inventory and not yet issued. Equipment becomes an
- *  asset in the room it goes to, one per unit. */
-export function IssueSection({
-  po,
-  canIssue,
-  places,
-  today,
-  timeZone,
-  onNotice,
-}: {
-  po: PoDetail;
-  canIssue: boolean;
-  places: Places;
-  /** Today, DD-MM-YYYY. */
-  today: string;
-  timeZone: string;
-  onNotice: (n: Notice) => void;
-}) {
+ *  been added to the inventory and not yet issued. Assets: the requester
+ *  then registers each one (where it is, serial number), owner 28-11-2026. */
+export function IssueSection({ po, canIssue, timeZone, onNotice }: { po: PoDetail; canIssue: boolean; timeZone: string; onNotice: (n: Notice) => void }) {
   const left = (l: PoDetail["issueLines"][number]) => Math.max(0, l.stocked - l.issued);
   const awaiting = po.issueLines.reduce((n, l) => n + l.awaitingInventory, 0);
   const [qty, setQty] = useState<Record<string, string>>(() => Object.fromEntries(po.issueLines.map((l) => [l.requisitionItemId, String(left(l) || "")])));
-  const [equip, setEquip] = useState<Record<string, Equip>>(() =>
-    Object.fromEntries(po.issueLines.filter((l) => l.isEquipment).map((l) => [l.requisitionItemId, { buildingId: "", roomId: "", serials: "", installedOn: today }])),
-  );
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, start] = useTransition();
   const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;
   const anyLeft = po.issueLines.some((l) => left(l) > 0);
   const open = canIssue && po.requisitionStatus === "ordered" && anyLeft;
-  const setE = (id: string, patch: Partial<Equip>) => setEquip((e) => ({ ...e, [id]: { ...e[id], ...patch } }));
   const giving = po.issueLines.filter((l) => left(l) > 0 && Number(qty[l.requisitionItemId] || 0) > 0);
 
   const issue = () =>
     start(async () => {
       const lines: IssueLineInput[] = po.issueLines
         .filter((l) => left(l) > 0)
-        .map((l) => {
-          const base = { requisitionItemId: l.requisitionItemId, quantity: qty[l.requisitionItemId] ?? "" };
-          const e = equip[l.requisitionItemId];
-          if (!l.isEquipment || !e) return base;
-          return {
-            ...base,
-            roomId: e.roomId || null,
-            serials: e.serials
-              .split(/[\n,]/)
-              .map((x) => x.trim())
-              .filter(Boolean),
-            installedOn: e.installedOn,
-          };
-        });
+        .map((l) => ({ requisitionItemId: l.requisitionItemId, quantity: qty[l.requisitionItemId] ?? "" }));
       const r = await issueToRequester(po.requisitionId, lines, note);
       onNotice(r);
       setConfirming(false);
@@ -96,7 +55,7 @@ export function IssueSection({
             <tr key={l.requisitionItemId} className="border-t border-border align-middle">
               <td className="py-1.5 pr-2">
                 {l.description} <span className="text-text-3">{l.unit}</span>
-                {l.isEquipment && <span className="block text-xs text-text-3">Equipment: each unit becomes an asset</span>}
+                {l.isEquipment && <span className="block text-xs text-text-3">Asset: {po.requesterName} registers each one (where it is, serial number)</span>}
               </td>
               <td className="py-1.5 text-right tabular-nums">
                 {l.stocked}
@@ -122,63 +81,6 @@ export function IssueSection({
           ))}
         </tbody>
       </table>
-
-      {open &&
-        po.issueLines
-          .filter((l) => l.isEquipment && left(l) > 0 && Number(qty[l.requisitionItemId] || 0) > 0)
-          .map((l) => {
-            const e = equip[l.requisitionItemId];
-            const rooms = places.rooms.filter((r) => r.buildingId === e.buildingId);
-            return (
-              <fieldset key={l.requisitionItemId} className="flex flex-col gap-3 rounded-sm border border-border p-3">
-                <legend className="px-1 text-[13px] font-medium">Where does {l.description} go?</legend>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="flex flex-col gap-1.5 text-[13px] font-medium">
-                    Building or block
-                    <select value={e.buildingId} onChange={(x) => setE(l.requisitionItemId, { buildingId: x.target.value, roomId: "" })} className={cn(inputClass, "font-normal")}>
-                      <option value="">Choose…</option>
-                      {places.buildings.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-1.5 text-[13px] font-medium">
-                    Room or area
-                    <select
-                      value={e.roomId}
-                      disabled={!e.buildingId}
-                      onChange={(x) => setE(l.requisitionItemId, { roomId: x.target.value })}
-                      className={cn(inputClass, "font-normal disabled:opacity-60")}
-                    >
-                      <option value="">{e.buildingId ? "Choose…" : "Choose a building first"}</option>
-                      {rooms.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name} · {r.code}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-1.5 text-[13px] font-medium">
-                    <span>
-                      Serial numbers <span className="text-xs font-normal text-text-3">(optional, one per unit)</span>
-                    </span>
-                    <textarea
-                      rows={2}
-                      maxLength={2000}
-                      value={e.serials}
-                      placeholder="One per line, or separated by commas"
-                      onChange={(x) => setE(l.requisitionItemId, { serials: x.target.value })}
-                      className={cn(inputClass, "h-auto py-2 font-normal")}
-                    />
-                  </label>
-                  <DateField label="Installed on" name={`inst-${l.requisitionItemId}`} value={e.installedOn} onChange={(v) => setE(l.requisitionItemId, { installedOn: v })} />
-                </div>
-                <p className="text-xs text-text-3">Each unit becomes an asset in that room, with the item&apos;s details, extra fields and warranty. It leaves the stock.</p>
-              </fieldset>
-            );
-          })}
 
       {po.issues.length > 0 && (
         <ul className="flex flex-col gap-1 text-small text-text-2">

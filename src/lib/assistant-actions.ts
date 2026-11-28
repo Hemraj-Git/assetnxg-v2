@@ -149,7 +149,7 @@ async function run(kind: ActionKind, payload: unknown): Promise<{ error: string 
     }
     case "requisition": {
       const p = PAYLOAD.requisition.parse(payload);
-      const r = await saveRequisition({ id: null, title: p.title, justification: p.justification, neededBy: p.neededBy, items: p.items, urgent: false, urgentBasis: "", urgentImpact: "", send: false });
+      const r = await saveRequisition({ id: null, kind: "goods", title: p.title, justification: p.justification, neededBy: p.neededBy, items: p.items, urgent: false, urgentBasis: "", urgentImpact: "", send: false });
       return { error: r.error, success: r.success ? `${r.success} It's a draft: open it to check and send it.` : null, link: r.id ? `/admin/procurement/requisitions?open=${r.id}` : undefined };
     }
   }

@@ -22,7 +22,7 @@ import type { PoDetail, PoRow } from "@/lib/purchase-orders-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
-import { IssueSection, type Places } from "./issue-section";
+import { IssueSection } from "./issue-section";
 import { ReceiptsSection, type InventoryChoices, type ReceiptAccess } from "./receipts-section";
 
 const PO_ICON: Record<PoStatus, LucideIcon> = {
@@ -75,7 +75,6 @@ export function PoView({
   receiptAccess,
   inventory,
   sparesOn,
-  places,
 }: {
   rows: PoRow[];
   total: number;
@@ -96,8 +95,6 @@ export function PoView({
   inventory: InventoryChoices;
   /** Spares & inventory is switched on. */
   sparesOn: boolean;
-  /** Buildings and rooms, for equipment issued as assets. */
-  places: Places;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
@@ -359,8 +356,6 @@ export function PoView({
                     key={`${open.id}-${open.issues.length}`}
                     po={open}
                     canIssue={receiptAccess.canRecord}
-                    places={places}
-                    today={today}
                     timeZone={timeZone}
                     onNotice={setNotice}
                   />

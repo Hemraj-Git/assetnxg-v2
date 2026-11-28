@@ -2,7 +2,8 @@ import "server-only";
 
 import { loadPeopleNames } from "@/lib/people-names";
 import { loadProcurementFiles, type ProcurementFile } from "@/lib/purchase-orders-server";
-import type { ApprovalStage, ApprovalStatus, PoStatus, RequisitionStatus, SpendStep, UrgentBasis } from "@/lib/procurement";
+import { storedAssetFields, type AssetField } from "@/lib/categories";
+import type { ApprovalStage, ApprovalStatus, ItemType, PoStatus, RequestKind, RequisitionStatus, SpendStep, UrgentBasis } from "@/lib/procurement";
 import type { createClient } from "@/lib/supabase/server";
 
 // Requisitions as the desk and the phone show them. RLS decides which ones a
@@ -15,6 +16,8 @@ export type RequisitionRow = {
   code: string;
   title: string;
   status: RequisitionStatus;
+  /** Goods or a service (owner, 28-11-2026). */
+  kind: RequestKind;
   urgent: boolean;
   departmentName: string;
   requesterId: string | null;
@@ -48,6 +51,23 @@ export type RequisitionItem = {
   accepted: number;
   /** Already issued to the requester. */
   issued: number;
+  itemType: ItemType;
+  /** Services: where the work is done. */
+  roomId: string | null;
+  roomName: string | null;
+};
+
+/** An asset issued to the requester, waiting for them to say where it is
+ *  and its details (owner, 28-11-2026). */
+export type UnitToRegister = {
+  id: string;
+  /** The inventory item it came from. */
+  name: string;
+  spareCode: string;
+  description: string;
+  /** The sub-category's extra fields, and the values the item already has. */
+  fields: AssetField[];
+  specValues: Record<string, unknown>;
 };
 
 export type ApprovalStep = {
@@ -125,6 +145,8 @@ export type RequisitionDetail = RequisitionRow & {
   issues: GoodsIssue[];
   /** Every step, oldest first (owner, 27-11-2026). */
   events: RequisitionEvent[];
+  /** Assets issued to the requester and not yet registered by them. */
+  toRegister: UnitToRegister[];
   /** The organisation's spend approvals for this route ("Who approves what"),
    *  to say who approves a selection before it is made. */
   spendSteps: SpendStep[];
@@ -133,7 +155,7 @@ export type RequisitionDetail = RequisitionRow & {
 export type RequisitionEvent = { id: string; at: string; kind: string; summary: string; amount: number | null; actorName: string | null };
 
 const COLUMNS =
-  "id, code, title, status, urgent, department_id, requester_id, estimated_total, needed_by, created_at, submitted_at, closed_at, justification, closed_reason, round, urgent_basis, urgent_impact, chosen_quotation_id, chosen_reason, chosen_at";
+  "id, code, title, status, kind, urgent, department_id, requester_id, estimated_total, needed_by, created_at, submitted_at, closed_at, justification, closed_reason, round, urgent_basis, urgent_impact, chosen_quotation_id, chosen_reason, chosen_at";
 
 async function mine(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
   const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
@@ -172,6 +194,7 @@ export async function loadRequisitions(supabase: Supabase, orgId: string, opts: 
       code: r.code,
       title: r.title,
       status: r.status,
+      kind: r.kind === "service" ? "service" : "goods",
       urgent: r.urgent,
       departmentName: dept.get(r.department_id) ?? "—",
       requesterId: r.requester_id,
@@ -197,7 +220,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
   const [items, steps, dept, waiting, quotes, settings, po, issues, events, spend] = await Promise.all([
     supabase
       .from("requisition_items")
-      .select("id, line_no, description, specs, quantity, unit, est_unit_cost, spare_id, issued_qty")
+      .select("id, line_no, description, specs, quantity, unit, est_unit_cost, spare_id, issued_qty, item_type, room_id")
       .eq("requisition_id", id)
       .order("line_no"),
     supabase
@@ -235,6 +258,22 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
   if (items.error ?? steps.error ?? quotes.error ?? issues.error) {
     throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error ?? issues.error)!.message}`);
   }
+  const [units, rooms] = await Promise.all([
+    supabase.from("issued_units").select("id, spare_id, requisition_item_id").eq("requisition_id", id).is("registered_at", null).order("created_at"),
+    (() => {
+      const ids = [...new Set((items.data ?? []).flatMap((i) => (i.room_id ? [i.room_id] : [])))];
+      return ids.length ? supabase.from("rooms").select("id, name, code").in("id", ids) : Promise.resolve({ data: [] as { id: string; name: string; code: string }[] });
+    })(),
+  ]);
+  const roomName = new Map((rooms.data ?? []).map((x) => [x.id, `${x.name} (${x.code})`]));
+  const unitSpares = [...new Set((units.data ?? []).map((u) => u.spare_id))];
+  const spareRows = unitSpares.length
+    ? ((await supabase.from("spares").select("id, code, name, sub_category_id, spec_values").in("id", unitSpares)).data ?? [])
+    : [];
+  const spareById = new Map(spareRows.map((x) => [x.id, x]));
+  const subIds = [...new Set(spareRows.map((x) => x.sub_category_id))];
+  const subRows = subIds.length ? ((await supabase.from("sub_categories").select("id, asset_fields").in("id", subIds)).data ?? []) : [];
+  const fieldsBySub = new Map(subRows.map((x) => [x.id, storedAssetFields(x.asset_fields)]));
   const vendorIds = [...new Set((quotes.data ?? []).map((q) => q.vendor_id))];
   const [vendors, quoteFiles, receipts, poLines] = await Promise.all([
     vendorIds.length ? supabase.from("vendors").select("id, name").in("id", vendorIds) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
@@ -276,7 +315,8 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     code: r.code,
     title: r.title,
     status: r.status,
-    urgent: r.urgent,
+    kind: r.kind === "service" ? "service" : "goods",
+      urgent: r.urgent,
     departmentName: dept.data?.name ?? "—",
     requesterId: r.requester_id,
     requesterName: (r.requester_id && names.get(r.requester_id)) || "Someone who has left",
@@ -380,7 +420,24 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       spareId: i.spare_id,
       accepted: accepted.get(i.id) ?? 0,
       issued: Number(i.issued_qty),
+      itemType: (i.item_type === "asset" || i.item_type === "service" ? i.item_type : "consumable") as ItemType,
+      roomId: i.room_id,
+      roomName: i.room_id ? (roomName.get(i.room_id) ?? null) : null,
     })),
+    toRegister: (units.data ?? []).flatMap((u) => {
+      const sp = spareById.get(u.spare_id);
+      if (!sp) return [];
+      return [
+        {
+          id: u.id,
+          name: sp.name,
+          spareCode: sp.code,
+          description: itemById.get(u.requisition_item_id)?.description ?? sp.name,
+          fields: fieldsBySub.get(sp.sub_category_id) ?? [],
+          specValues: (sp.spec_values ?? {}) as Record<string, unknown>,
+        },
+      ];
+    }),
     steps: list.map((s) => ({
       id: s.id,
       round: s.round,

@@ -40,12 +40,14 @@ async function Purchases() {
       </>
     );
   }
-  const [all, org, headed] = await Promise.all([
+  const [all, org, headed, toRegister] = await Promise.all([
     loadRequisitions(supabase, ctx.brand.id),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
     // The departments this person heads: "Your department's" counts only these
     // (a Dean or Accounts sees every request, but they aren't all "theirs").
     supabase.from("departments").select("name").eq("organization_id", ctx.brand.id).eq("head_user_id", ctx.user.id),
+    // Assets given to me that I still have to register (owner, 28-11-2026).
+    supabase.from("issued_units").select("id", { count: "exact", head: true }).eq("organization_id", ctx.brand.id).eq("requester_id", ctx.user.id).is("registered_at", null),
   ]);
   const myDepartments = new Set((headed.data ?? []).map((d) => d.name));
   const currency = currencySymbol(org.data?.currency ?? "INR");
@@ -56,6 +58,7 @@ async function Purchases() {
   const OPEN = ["submitted", "need_approved", "selection_pending", "spend_pending", "approved", "ordered"];
   const summary = [
     { label: "Waiting for you", value: waiting.length, strong: waiting.length > 0 },
+    ...((toRegister.count ?? 0) > 0 ? [{ label: "Assets to register", value: toRegister.count ?? 0, strong: true }] : []),
     { label: "Your requests in progress", value: mine.filter((r) => OPEN.includes(r.status)).length },
     { label: "Ordered, on the way to you", value: mine.filter((r) => r.status === "ordered").length },
     ...(() => {

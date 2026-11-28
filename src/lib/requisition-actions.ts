@@ -4,8 +4,11 @@ import { refresh } from "next/cache";
 import { requireModule } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
+import { parseSpecInputs } from "@/lib/assets";
+import { storedAssetFields } from "@/lib/categories";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
-import { itemProblem, parseAmount, type ItemDraft, type UrgentBasis } from "@/lib/procurement";
+import type { Json } from "@/lib/supabase/database.types";
+import { isRequestKind, itemProblem, parseAmount, type ItemDraft, type RequestKind, type UrgentBasis } from "@/lib/procurement";
 
 // Requisitions and their approvals, from the desk and the phone. The
 // database checks who may do what (only the requester edits, sends or
@@ -17,6 +20,8 @@ const fail = (error: string): RequisitionResult => ({ error, success: null });
 
 export type RequisitionInput = {
   id: string | null;
+  /** Goods (assets and consumables) or a service (owner, 28-11-2026). */
+  kind: RequestKind;
   title: string;
   justification: string;
   /** DD-MM-YYYY, or blank. */
@@ -44,7 +49,11 @@ export async function saveRequisition(input: RequisitionInput): Promise<Requisit
     neededBy = parseDisplayDate(String(input.neededBy).trim());
     if (!neededBy) return fail("Enter the \"needed by\" date as DD-MM-YYYY.");
   }
-  const items = Array.isArray(input.items) ? input.items.slice(0, 51) : [];
+  if (!isRequestKind(input.kind)) return fail("Choose goods or a service.");
+  const items = (Array.isArray(input.items) ? input.items.slice(0, 51) : []).map((i) => ({
+    ...i,
+    itemType: input.kind === "service" ? ("service" as const) : i.itemType === "asset" ? ("asset" as const) : ("consumable" as const),
+  }));
   if (items.length === 0) return fail("Add at least one item.");
   if (items.length > 50) return fail("Up to 50 items on one requisition.");
   for (const [i, item] of items.entries()) {
@@ -61,6 +70,7 @@ export async function saveRequisition(input: RequisitionInput): Promise<Requisit
   const { data: id, error } = await supabase.rpc("save_requisition", {
     p_org: ctx.brand.id,
     p_id: input.id,
+    p_kind: input.kind,
     p_title: title,
     p_justification: justification || null,
     p_needed_by: neededBy,
@@ -72,6 +82,8 @@ export async function saveRequisition(input: RequisitionInput): Promise<Requisit
         quantity: i.quantity.trim(),
         unit: i.unit.trim() || "nos",
         est_unit_cost: typeof cost === "number" ? String(cost) : "0",
+        item_type: i.itemType,
+        room_id: input.kind === "service" && i.roomId && isId(i.roomId) ? i.roomId : null,
       };
     }),
   });
@@ -143,4 +155,56 @@ export async function decideApproval(approvalId: string, decision: Decision, rem
             ? "Approved. Every approval is in: the purchase order comes next."
             : "Approved. It moves to the next step.";
   return { error: null, success: done };
+}
+
+export type RegisterAssetInput = {
+  roomId: string;
+  /** The asset's name; blank keeps the inventory item's. */
+  name: string;
+  serialNo: string;
+  /** DD-MM-YYYY, or blank for today. */
+  installedOn: string;
+  /** The sub-category's extra fields as typed (dates DD-MM-YYYY), by key. */
+  spec: Record<string, string>;
+};
+
+/** The requester registers an asset issued to them (owner, 28-11-2026):
+ *  where it is, its serial number and its details. It becomes an asset. */
+export async function registerIssuedAsset(unitId: string, input: RegisterAssetInput): Promise<RequisitionResult> {
+  const { ctx, supabase } = await requireModule("procurement");
+  if (!isId(unitId)) return fail(TRY_AGAIN);
+  if (!isId(input.roomId)) return fail("Choose the room or area where it is.");
+  const name = String(input.name ?? "").trim();
+  if (name.length > 120) return fail("Keep the name under 120 characters.");
+  const serial = String(input.serialNo ?? "").trim();
+  if (serial.length > 80) return fail("Keep the serial number under 80 characters.");
+  let installed: string | null = null;
+  if (String(input.installedOn ?? "").trim()) {
+    installed = parseDisplayDate(String(input.installedOn).trim());
+    if (!installed) return fail("Enter the installation date as DD-MM-YYYY.");
+  }
+  // The extra fields come from the item's sub-category, read here, not trusted from the page.
+  const { data: unit } = await supabase.from("issued_units").select("spare_id").eq("id", unitId).maybeSingle();
+  if (!unit) return fail("That asset isn't waiting to be registered. Refresh the page.");
+  const { data: spare } = await supabase.from("spares").select("sub_category_id").eq("id", unit.spare_id).maybeSingle();
+  const { data: sub } = spare
+    ? await supabase.from("sub_categories").select("asset_fields").eq("id", spare.sub_category_id).maybeSingle()
+    : { data: null };
+  const spec = input.spec ?? {};
+  // Only what was typed is sent; values the item already has are kept by the database.
+  const typed = storedAssetFields(sub?.asset_fields).filter((f) => String(spec[f.key] ?? "").trim() !== "");
+  const parsed = parseSpecInputs(typed, (key) => String(spec[key] ?? ""));
+  if (!parsed.ok) return fail(parsed.error);
+  const { data, error } = await supabase.rpc("register_issued_asset", {
+    p_org: ctx.brand.id,
+    p_unit: unitId,
+    p_room: input.roomId,
+    p_name: name || null,
+    p_serial_no: serial || null,
+    p_installed_on: installed,
+    p_spec_values: parsed.values as unknown as Json,
+  });
+  if (error) return fail(plainDbError(error, TRY_AGAIN));
+  refresh();
+  return { error: null, success: `Registered as ${data}. It is now on the asset list, in its room.` };
 }

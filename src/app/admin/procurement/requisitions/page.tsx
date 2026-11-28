@@ -25,10 +25,12 @@ export default async function RequisitionsPage({ searchParams }: PageProps<"/adm
   const query = await searchParams;
   const handlesQuotations = ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager");
   const isPm = ctx.roles.includes("procurement_manager");
-  const [all, org, vendors] = await Promise.all([
+  const [all, org, vendors, rooms] = await Promise.all([
     loadRequisitions(supabase, ctx.brand.id),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
     handlesQuotations ? supabase.from("vendors").select("id, name").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
+    // Where a service is done (the requisition form).
+    supabase.from("rooms").select("id, name, code").eq("organization_id", ctx.brand.id).order("name").limit(3000),
   ]);
   const me = ctx.user.id;
   const view = parseRequisitionView(query.view);
@@ -68,6 +70,7 @@ export default async function RequisitionsPage({ searchParams }: PageProps<"/adm
         isPm={isPm}
         poDesk={access.procurement}
         now={new Date().toISOString()}
+        rooms={(rooms.data ?? []).map((r) => ({ id: r.id, label: `${r.name} (${r.code})` }))}
       />
     </PageBody>
   );

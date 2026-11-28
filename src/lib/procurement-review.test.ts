@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeSpendChain, quoteExpired, sendBackText, urgentClock, type SpendStep } from "@/lib/procurement";
+import { describeSpendChain, itemProblem, quoteExpired, sendBackText, urgentClock, type SpendStep } from "@/lib/procurement";
 
 // The workflow review (owner, 27-11-2026): who approves a selection, the
 // urgent clock, expired quotations, where a send-back goes.
@@ -57,5 +57,19 @@ describe("sendBackText", () => {
     expect(sendBackText("spend", false)).toContain("HOD");
     expect(sendBackText("spend", true)).toContain("Procurement Manager");
     expect(sendBackText("po", false)).toContain("draft");
+  });
+});
+
+describe("itemProblem by type (owner, 28-11-2026)", () => {
+  const base = { description: "Item", specs: "", unit: "nos", estUnitCost: "" };
+  it("counts assets in whole units", () => {
+    expect(itemProblem({ ...base, quantity: "2", itemType: "asset" })).toBeNull();
+    expect(itemProblem({ ...base, quantity: "1.5", itemType: "asset" })).toMatch(/whole number/);
+  });
+  it("lets consumables and services take up to 2 decimals", () => {
+    expect(itemProblem({ ...base, quantity: "150.5", itemType: "consumable" })).toBeNull();
+    expect(itemProblem({ ...base, quantity: "400.25", itemType: "service" })).toBeNull();
+    expect(itemProblem({ ...base, quantity: "1.255", itemType: "consumable" })).toMatch(/up to 2 decimals/);
+    expect(itemProblem({ ...base, quantity: "0", itemType: "consumable" })).toMatch(/how many/);
   });
 });

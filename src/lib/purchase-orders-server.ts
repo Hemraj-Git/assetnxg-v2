@@ -89,6 +89,8 @@ export type PoLine = {
   /** The requisition line, and its store item once known. */
   requisitionItemId: string | null;
   spareId: string | null;
+  /** Asset (registered by the requester when issued), consumable or service. */
+  itemType: "asset" | "consumable" | "service";
 };
 
 export type PoApproval = {
@@ -214,7 +216,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       .order("round", { ascending: false })
       .order("position"),
     myPoApprovals(supabase, orgId),
-    supabase.from("requisition_items").select("id, line_no, description, unit, spare_id, issued_qty").eq("requisition_id", p.requisition_id).order("line_no"),
+    supabase.from("requisition_items").select("id, line_no, description, unit, spare_id, issued_qty, item_type").eq("requisition_id", p.requisition_id).order("line_no"),
     supabase
       .from("requisition_issues")
       .select("id, code, issued_at, issued_by, requisition_issue_items(requisition_item_id, quantity, asset_ids)")
@@ -341,6 +343,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       receivedQuantity: Number(l.received_quantity),
       requisitionItemId: l.requisition_item_id,
       spareId: l.requisition_item_id ? (itemById.get(l.requisition_item_id)?.spare_id ?? null) : null,
+      itemType: ((l.requisition_item_id ? itemById.get(l.requisition_item_id)?.item_type : null) ?? "consumable") as PoLine["itemType"],
     })),
     issueLines: (reqItems.data ?? []).map((i) => ({
       requisitionItemId: i.id,

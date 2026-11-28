@@ -2,16 +2,17 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CircleCheck, SearchX } from "lucide-react";
 import { ButtonLink, Card, CardTitle, EmptyState, IdText, ScreenHeader, Timeline, type TimelineStep } from "@/components/field";
-import { formatDate, formatTime } from "@/lib/dates";
+import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol, formatAmount } from "@/lib/money";
-import { PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, cheapestMatching, isEditable, isWithdrawable, urgentClock } from "@/lib/procurement";
+import { ITEM_TYPE_LABEL, PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, cheapestMatching, isEditable, isWithdrawable, urgentClock } from "@/lib/procurement";
 import { loadRequisition } from "@/lib/requisitions-server";
 import { requireField } from "../../field-context";
 import { FieldSkeleton } from "../../field-skeleton";
 import { LiveRefresh } from "../../live-refresh";
 import { PurchaseActions } from "./purchase-actions";
 import { QuoteSelect } from "./quote-select";
+import { RegisterAssets } from "./register-assets";
 
 export const metadata: Metadata = { title: "Purchase request" };
 
@@ -64,6 +65,14 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
   const done = typeof query.done === "string" ? query.done.slice(0, 200) : null;
   const mine = r.requesterId === ctx.user.id;
   const selecting = r.myStage === "selection" && r.status === "selection_pending";
+  // Assets given to the requester, for them (or an Admin) to register.
+  const registering = r.toRegister.length > 0 && (mine || ctx.roles.includes("admin"));
+  const [buildings, rooms] = registering
+    ? await Promise.all([
+        supabase.from("buildings").select("id, name").eq("organization_id", ctx.brand.id).order("name"),
+        supabase.from("rooms").select("id, name, code, building_id").eq("organization_id", ctx.brand.id).order("name").limit(3000),
+      ])
+    : [{ data: [] }, { data: [] }];
 
   return (
     <>
@@ -100,6 +109,10 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                   <li key={i.id} className="flex flex-col border-b border-border py-2 last:border-b-0">
                     <span className="text-base font-medium">
                       {i.quantity} {i.unit} · {i.description}
+                    </span>
+                    <span className="text-sm text-text-3">
+                      {ITEM_TYPE_LABEL[i.itemType]}
+                      {i.roomName ? ` · ${i.roomName}` : ""}
                     </span>
                     {i.specs ? <span className="text-sm text-text-2">{i.specs}</span> : null}
                     {i.estUnitCost ? (
@@ -199,6 +212,19 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                   </div>
                 ))}
               </Card>
+            ) : null}
+
+            {registering ? (
+              <div className="max-lg:order-1">
+                <RegisterAssets
+                  units={r.toRegister}
+                  today={formatDate(todayIso(ctx.timeZone))}
+                  places={{
+                    buildings: (buildings.data ?? []).map((b) => ({ id: b.id, name: b.name })),
+                    rooms: (rooms.data ?? []).map((x) => ({ id: x.id, name: x.name, code: x.code, buildingId: x.building_id })),
+                  }}
+                />
+              </div>
             ) : null}
 
             {r.issues.length || (mine && r.status === "ordered" && r.items.some((i) => i.accepted > i.issued)) ? (

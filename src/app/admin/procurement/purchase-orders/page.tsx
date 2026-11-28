@@ -42,7 +42,7 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
   const canAct = isPm || ctx.roles.includes("procurement_executive");
   const sparesOn = ctx.modules.includes("spares");
   const none = Promise.resolve({ data: [] });
-  const [open, spares, categories, subCategories, buildings, rooms] = wanted
+  const [open, spares, categories, subCategories] = wanted
     ? await Promise.all([
         loadPurchaseOrder(supabase, ctx.brand.id, wanted),
         // Where received goods go: Spares & inventory, by category and
@@ -52,11 +52,8 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
           : none,
         canAct ? supabase.from("categories").select("id, name").eq("organization_id", ctx.brand.id).order("name") : none,
         canAct ? supabase.from("sub_categories").select("id, name, category_id, asset_fields").eq("organization_id", ctx.brand.id).order("name") : none,
-        // Where issued equipment goes, as an asset.
-        canAct ? supabase.from("buildings").select("id, name").eq("organization_id", ctx.brand.id).order("name") : none,
-        canAct ? supabase.from("rooms").select("id, code, name, building_id").eq("organization_id", ctx.brand.id).order("name") : none,
       ])
-    : [null, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
+    : [null, { data: [] }, { data: [] }, { data: [] }];
   const openCount = all.filter((p) => isOpenPo(p.status)).length;
 
   return (
@@ -95,10 +92,6 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
           })),
         }}
         sparesOn={sparesOn}
-        places={{
-          buildings: (buildings.data ?? []).map((b) => ({ id: b.id, name: b.name })),
-          rooms: (rooms.data ?? []).map((r) => ({ id: r.id, code: r.code, name: r.name, buildingId: r.building_id })),
-        }}
       />
     </PageBody>
   );

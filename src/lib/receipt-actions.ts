@@ -201,40 +201,21 @@ export async function addInventorySubCategory(categoryId: string, _prev: Taxonom
   return { error: null, success: `${n} added.`, id: data, name: n, description, fields: fields.fields };
 }
 
-export type IssueLineInput = {
-  requisitionItemId: string;
-  quantity: string;
-  /** Equipment: the room it goes to, a serial number per unit (optional)
-   *  and the installation date (DD-MM-YYYY, today if blank). */
-  roomId?: string | null;
-  serials?: string[];
-  installedOn?: string;
-};
+export type IssueLineInput = { requisitionItemId: string; quantity: string };
 
 /** Issue goods to the requester, out of the inventory, against the
- *  requisition. Equipment becomes an asset in the room chosen (owner). */
+ *  requisition. Assets wait for the requester to register them (owner,
+ *  28-11-2026). Up to 2 decimals for consumables; whole units for assets. */
 export async function issueToRequester(requisitionId: string, lines: IssueLineInput[], note: string): Promise<ReceiptResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if (!isId(requisitionId)) return fail(TRY_AGAIN);
   const out: Json[] = [];
-  for (const [i, l] of (Array.isArray(lines) ? lines : []).entries()) {
+  for (const l of Array.isArray(lines) ? lines : []) {
     if (!isId(l.requisitionItemId)) return fail(TRY_AGAIN);
     const q = String(l.quantity ?? "").trim() || "0";
-    if (!/^\d{1,6}$/.test(q)) return fail("Enter how many, as whole numbers.");
-    if (q === "0") continue;
-    const line: { [k: string]: Json } = { requisition_item_id: l.requisitionItemId, quantity: q };
-    if (l.roomId !== undefined) {
-      if (l.roomId !== null && !isId(l.roomId)) return fail(TRY_AGAIN);
-      line.room_id = l.roomId;
-      line.serials = (Array.isArray(l.serials) ? l.serials : []).map((x) => String(x ?? "").trim().slice(0, 80));
-      const on = String(l.installedOn ?? "").trim();
-      if (on) {
-        const iso = parseDisplayDate(on);
-        if (!iso) return fail(`Item ${i + 1}: enter the installation date as DD-MM-YYYY.`);
-        line.installed_on = iso;
-      }
-    }
-    out.push(line);
+    if (!/^\d{1,6}(\.\d{1,2})?$/.test(q)) return fail("Enter how many, as numbers (up to 2 decimals).");
+    if (Number(q) === 0) continue;
+    out.push({ requisition_item_id: l.requisitionItemId, quantity: q });
   }
   if (out.length === 0) return fail("Enter how many you are giving on at least one item.");
   const why = String(note ?? "").trim();
