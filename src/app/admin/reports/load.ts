@@ -13,6 +13,9 @@ import type { createClient } from "@/lib/supabase/server";
 import { DONE_BY_LABEL, PENDING_ASSIGNMENT, WORK_STATUS_LABEL } from "@/lib/work-orders";
 import { loadAssignees, type Assignee } from "../work-orders/data";
 import { FORMER_MEMBER } from "@/lib/people-names";
+import { ITEM_TYPE_LABEL } from "@/lib/procurement";
+import { byDepartment, spendByMonth } from "@/lib/procurement-analytics";
+import { loadProcurementAnalytics } from "@/lib/procurement-analytics-server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 type AppRole = Database["public"]["Enums"]["app_role"];
@@ -513,6 +516,102 @@ export async function loadReport(key: ReportKey, ctx: ReportContext): Promise<Re
           ? sumRows(rows, ["open_jobs", "overdue_jobs", "jobs_completed", "open_inspections", "inspections_completed"], { person: "Total" })
           : undefined,
         note: "Completed counts are for the dates chosen; open work is counted whatever its date.",
+      };
+    }
+
+    case "procurement-departments": {
+      const { requisitions, lines } = await loadProcurementAnalytics(supabase, orgId, timeZone, f.from, f.to);
+      const rows = byDepartment(requisitions, lines);
+      const sum = (k: "raised" | "completed" | "rejected" | "open" | "urgent" | "asset" | "consumable" | "service" | "total") =>
+        Math.round(rows.reduce((n, r) => n + r[k], 0) * 100) / 100;
+      return {
+        columns: [
+          { key: "department", label: "Department", kind: "text" },
+          { key: "raised", label: "Raised", kind: "number" },
+          { key: "completed", label: "Completed", kind: "number" },
+          { key: "rejected", label: "Rejected", kind: "number" },
+          { key: "open", label: "In progress", kind: "number" },
+          { key: "urgent", label: "Urgent", kind: "number" },
+          { key: "asset", label: "Assets", kind: "money" },
+          { key: "consumable", label: "Consumables", kind: "money" },
+          { key: "service", label: "Services", kind: "money" },
+          { key: "total", label: "Total ordered", kind: "money" },
+          { key: "avgDays", label: "Avg days to complete", kind: "number" },
+        ],
+        rows: rows.map((r) => ({ ...r })),
+        totals: {
+          department: "All departments",
+          raised: sum("raised"),
+          completed: sum("completed"),
+          rejected: sum("rejected"),
+          open: sum("open"),
+          urgent: sum("urgent"),
+          asset: sum("asset"),
+          consumable: sum("consumable"),
+          service: sum("service"),
+          total: sum("total"),
+          avgDays: null,
+        },
+        note: "Requests count by the day they were raised; money by the day the purchase order went to the vendor, with GST.",
+      };
+    }
+
+    case "purchase-register": {
+      const { lines } = await loadProcurementAnalytics(supabase, orgId, timeZone, f.from, f.to);
+      const rows = [...lines]
+        .sort((a, b) => a.sentOn.localeCompare(b.sentOn) || a.poCode.localeCompare(b.poCode, "en", { numeric: true }))
+        .map((l) => ({
+          sent_on: l.sentOn,
+          po: l.poCode,
+          requisition: l.requisitionCode,
+          department: l.department,
+          requester: l.requester,
+          type: ITEM_TYPE_LABEL[l.itemType],
+          category: l.category,
+          description: l.description,
+          vendor: l.vendor,
+          quantity: l.quantity,
+          unit: l.unit,
+          unit_price: l.unitPrice,
+          gst: l.taxPercent,
+          value: l.value,
+        }));
+      return {
+        columns: [
+          { key: "sent_on", label: "Sent", kind: "date" },
+          { key: "po", label: "PO", kind: "id" },
+          { key: "requisition", label: "Requisition", kind: "id" },
+          { key: "department", label: "Department", kind: "text" },
+          { key: "requester", label: "Requester", kind: "text" },
+          { key: "type", label: "Type", kind: "text" },
+          { key: "category", label: "Category", kind: "text" },
+          { key: "description", label: "Item", kind: "text" },
+          { key: "vendor", label: "Vendor", kind: "text" },
+          { key: "quantity", label: "Qty", kind: "number" },
+          { key: "unit", label: "Unit", kind: "text" },
+          { key: "unit_price", label: "Unit price", kind: "money" },
+          { key: "gst", label: "GST %", kind: "number" },
+          { key: "value", label: "Value with GST", kind: "money" },
+        ],
+        rows,
+        totals: { sent_on: null, description: "Total", value: Math.round(rows.reduce((n, r) => n + r.value, 0) * 100) / 100 },
+      };
+    }
+
+    case "department-spend": {
+      const { lines } = await loadProcurementAnalytics(supabase, orgId, timeZone, f.from, f.to);
+      const rows = spendByMonth(lines);
+      return {
+        columns: [
+          { key: "month", label: "Month", kind: "text" },
+          { key: "department", label: "Department", kind: "text" },
+          { key: "asset", label: "Assets", kind: "money" },
+          { key: "consumable", label: "Consumables", kind: "money" },
+          { key: "service", label: "Services", kind: "money" },
+          { key: "total", label: "Total", kind: "money" },
+        ],
+        rows: rows.map((r) => ({ ...r })),
+        totals: { month: "Total", total: Math.round(rows.reduce((n, r) => n + r.total, 0) * 100) / 100 },
       };
     }
 

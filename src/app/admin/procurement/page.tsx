@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, History } from "lucide-react";
-import { KpiTile, StageBar } from "@/components/charts/figures";
+import { GroupBars, KpiTile, StageBar } from "@/components/charts/figures";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Panel } from "@/components/ui/panel";
 import { requireRequisitionsDesk } from "@/lib/auth";
 import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { currencySymbol, formatAmount } from "@/lib/money";
 import { monthFigures, monthStart, pipeline, waitingTiles } from "@/lib/procurement-dashboard";
+import { byDepartment } from "@/lib/procurement-analytics";
+import { loadProcurementAnalytics } from "@/lib/procurement-analytics-server";
 import { loadProcurementDashboard } from "@/lib/procurement-dashboard-server";
 import { formatCount } from "@/lib/table-params";
 import { cn } from "cn";
@@ -26,6 +28,10 @@ export default async function ProcurementDashboardPage() {
   ]);
   const currency = currencySymbol(org.data?.currency ?? "INR");
   const today = todayIso(ctx.timeZone);
+  // The financial year so far (from 1 April), by department (owner, 28-11-2026).
+  const fyStart = Number(today.slice(5, 7)) >= 4 ? `${today.slice(0, 4)}-04-01` : `${Number(today.slice(0, 4)) - 1}-04-01`;
+  const analytics = await loadProcurementAnalytics(supabase, ctx.brand.id, ctx.timeZone, fyStart, today);
+  const departments = byDepartment(analytics.requisitions, analytics.lines).filter((d) => d.total > 0);
   const tiles = waitingTiles(input);
   const stages = pipeline(input.requisitions);
   const open = stages.reduce((s, p) => s + p.value, 0);
@@ -93,6 +99,28 @@ export default async function ProcurementDashboardPage() {
           </div>
         </Panel>
       </div>
+
+      <Panel
+        title={`Ordered since ${formatDate(fyStart)}, by department`}
+        action={
+          ctx.roles.includes("admin") ? (
+            <Link href="/admin/reports/procurement-departments" className="text-small">
+              Report
+            </Link>
+          ) : undefined
+        }
+      >
+        {departments.length === 0 ? (
+          <p className="text-small text-text-3">Nothing sent to vendors yet this financial year.</p>
+        ) : (
+          <GroupBars
+            label="Department"
+            parts={["Assets", "Consumables", "Services"]}
+            rows={departments.map((d) => ({ key: d.department, label: d.department, values: [d.asset, d.consumable, d.service] }))}
+            format={(n) => `${currency} ${formatAmount(n)}`}
+          />
+        )}
+      </Panel>
 
       <Panel title="Latest steps" action={<History aria-hidden className="size-4 text-text-3" />}>
         {events.length === 0 ? (

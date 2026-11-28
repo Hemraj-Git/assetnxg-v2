@@ -17,7 +17,10 @@ export type ReportKey =
   | "inspections"
   | "service-requests"
   | "technician-workload"
-  | "spares";
+  | "spares"
+  | "procurement-departments"
+  | "purchase-register"
+  | "department-spend";
 
 export type FilterKind = "dates" | "place" | "asset" | "person";
 
@@ -25,7 +28,7 @@ export type ReportDef = {
   key: ReportKey;
   title: string;
   description: string;
-  group: "Assets and places" | "Maintenance" | "Requests and people" | "Stock";
+  group: "Assets and places" | "Maintenance" | "Requests and people" | "Stock" | "Procurement";
   module?: ModuleRequirement;
   filters: FilterKind[];
   /** What the date range applies to. */
@@ -44,6 +47,10 @@ export const REPORTS: ReportDef[] = [
   { key: "service-requests", title: "Service requests", description: "Requests, deadlines met or missed, and their jobs.", group: "Requests and people", module: ["maintenance", "housekeeping"], filters: ["dates", "place", "asset"], dateLabel: "Raised" },
   { key: "technician-workload", title: "Technician workload", description: "Open, overdue and completed work per person.", group: "Requests and people", module: ["maintenance", "housekeeping", "inspections"], filters: ["dates", "person"], dateLabel: "Completed" },
   { key: "spares", title: "Inventory spares", description: "Stock on hand, minimum stock, value and where it is kept.", group: "Stock", module: "spares", filters: ["place"] },
+  // By department (owner, 28-11-2026): every request belongs to the requester's department.
+  { key: "procurement-departments", title: "Procurement by department", description: "Requests raised, completed and rejected, and what was ordered (assets, consumables, services) per department.", group: "Procurement", module: "procurement", filters: ["dates"], dateLabel: "Raised / sent" },
+  { key: "purchase-register", title: "Purchase register", description: "Every line sent to a vendor: department, requester, type, category, vendor, quantity and value with GST.", group: "Procurement", module: "procurement", filters: ["dates"], dateLabel: "Sent to the vendor" },
+  { key: "department-spend", title: "Department spend by month", description: "Value ordered per department, month by month, split by assets, consumables and services.", group: "Procurement", module: "procurement", filters: ["dates"], dateLabel: "Sent to the vendor" },
 ];
 
 export const reportsFor = (modules: readonly AppModule[]) => REPORTS.filter((r) => moduleEnabled(r.module, modules));

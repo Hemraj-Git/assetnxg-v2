@@ -231,3 +231,91 @@ export function StageBar({ parts, label }: { parts: { key: string; label: string
     </div>
   );
 }
+
+// ───────────── Bars by group, split into up to four parts ─────────────
+
+/** Value per row (a department and similar), each bar split into the same
+ *  few parts in a fixed colour order (chart colours 1–4), scaled to the
+ *  largest row. A legend names the parts; each segment names itself on
+ *  hover; the numbers are also in a table, so colour is never the only cue. */
+export function GroupBars({
+  rows,
+  parts,
+  label,
+  format,
+}: {
+  rows: { key: string; label: string; values: number[] }[];
+  /** The parts' names, in colour order. */
+  parts: string[];
+  label: string;
+  format: (n: number) => string;
+}) {
+  const shownParts = parts.slice(0, STAGE_FILL.length);
+  const totals = rows.map((r) => r.values.slice(0, shownParts.length).reduce((s, v) => s + v, 0));
+  const max = Math.max(0, ...totals);
+  return (
+    <div className="flex flex-col gap-3">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]" aria-label="Legend">
+        {shownParts.map((p, i) => (
+          <li key={p} className="flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: STAGE_FILL[i] }} />
+            <span className="text-text">{p}</span>
+          </li>
+        ))}
+      </ul>
+      <ul role="img" aria-label={`${label}: ${rows.map((r, i) => `${r.label} ${format(totals[i])}`).join(", ")}`} className="flex flex-col gap-2">
+        {rows.map((r, ri) => (
+          <li key={r.key} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-[13px]">
+            <span className="truncate text-text" title={r.label}>
+              {r.label}
+            </span>
+            <span className="flex h-3 min-w-0" style={{ width: max ? `${Math.max(2, (totals[ri] / max) * 100)}%` : "0%" }}>
+              <span className="flex h-full w-full gap-0.5 overflow-hidden rounded-xs">
+                {r.values.slice(0, shownParts.length).map((v, i) =>
+                  v > 0 ? (
+                    <span
+                      key={shownParts[i]}
+                      title={`${r.label} · ${shownParts[i]}: ${format(v)}`}
+                      style={{ flexGrow: v, background: STAGE_FILL[i] }}
+                      className="h-full min-w-1 first:rounded-l-xs last:rounded-r-xs"
+                    />
+                  ) : null,
+                )}
+              </span>
+            </span>
+            <span className="text-right font-semibold tabular-nums">{format(totals[ri])}</span>
+          </li>
+        ))}
+      </ul>
+      <details className="text-small">
+        <summary className="cursor-pointer text-text-2">Show as a table</summary>
+        <table className="mt-2 w-full text-cell">
+          <thead className="text-left text-xs text-text-3">
+            <tr>
+              <th className="pb-1 font-normal">{label}</th>
+              {shownParts.map((p) => (
+                <th key={p} className="pb-1 text-right font-normal">
+                  {p}
+                </th>
+              ))}
+              <th className="pb-1 text-right font-normal">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, ri) => (
+              <tr key={r.key} className="border-t border-border">
+                <td className="py-1 pr-2">{r.label}</td>
+                {shownParts.map((p, i) => (
+                  <td key={p} className="py-1 text-right tabular-nums">
+                    {format(r.values[i] ?? 0)}
+                  </td>
+                ))}
+                <td className="py-1 text-right font-medium tabular-nums">{format(totals[ri])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </div>
+  );
+}
