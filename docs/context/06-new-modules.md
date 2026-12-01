@@ -95,6 +95,19 @@
 - **Admins** see store requests and counts (they keep the spares list); the other procurement roles see the pages.
 - **Not built** (not in the owner's list of 19-11): a draft requisition when stock falls below its minimum, and a consumption report.
 
+### Decision (owner, 01-12-2026): payments, documents before closing, vendor evaluation
+
+This changes one line of the 24-11-2026 decision, "invoices and payments are out": **payments are in**. Invoices and three-way matching stay out; an invoice on a payment is always optional.
+
+- **Payment schedule**: before a PO goes to Accounts the Procurement Manager says how it is paid, in 1 to 10 parts adding up to exactly 100%: in advance, on dispatch, on delivery, after everything is received (or the work is accepted), or on a date, "within N days". A PO starts from the client's default plan (PO terms → Payment plans). Accounts approves the schedule with the PO; then it is fixed. It is printed on the PO.
+- **Payments**: once a part is due the Manager asks for it. A part is due when its event has happened; "within N days" is when it is to be paid by, so "30 days after receipt" can be asked for on receipt. It goes to the **Dean, then the Director, for every payment** ("Who approves what" → Payments, can be changed), then Accounts pays and records it: date, how, reference, amount and TDS, in one or more payments. Never more than the part. Nothing is deleted: a mistake is a reversal with a reason.
+- **Separation of duties**: whoever asked for a payment, or raised the requisition, can't approve it; whoever asked for or approved it can't record it as paid.
+- **Who sees payments**: the Procurement Manager and Executive, Accounts, Dean, Director and Admins. Not requesters or HODs. The vendor's bank details the same.
+- **Everything received before completing**: each ticked checklist item (warranty card, user manual, work completion report…) is marked received by the Executive or Manager; **only the Manager can waive one, with a reason**. The requisition completes on goods and documents; **the PO stays open until it is fully paid**. A PO can't be cancelled once anything is paid.
+- **Vendor evaluation** once the requisition is completed, by the Executive or Manager (the Manager can correct it; never the requester): Product / Service Quality, Price Competitiveness, Delivery Capability, Technical Support, Compliance with Terms / Documentation, Past Performance, each 1-5, with remarks. It blocks nothing. The average shows on the vendor and in the quotation comparison, to the procurement roles and Admins (an HOD selecting a quotation doesn't see it).
+- **Service requests**: no room selection on the form.
+- **Reports**: Payments and Vendor performance; the procurement reports open for the Manager, Accounts, Dean and Director too.
+
 ### Decision (owner, 28-11-2026): procurement by type, vendor updates, PO terms, departments
 
 - **Goods or a service** (owner): each request is one or the other. Goods items are an **Asset** (installed and tracked: an AC, a table) or a **Consumable** (used up: toner, diesel). (The room on a service item was removed on 01-12-2026, owner: the place, if it matters, is written in "Details". Older requests keep theirs.) Consumables and services take up to 2 decimals (150.5 L); assets are whole units. The inventory's stock takes decimals too.
