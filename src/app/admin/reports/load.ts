@@ -520,7 +520,7 @@ export async function loadReport(key: ReportKey, ctx: ReportContext): Promise<Re
     }
 
     case "procurement-departments": {
-      const { requisitions, lines } = await loadProcurementAnalytics(supabase, orgId, timeZone, f.from, f.to);
+      const { requisitions, lines } = await loadProcurementAnalytics(supabase, orgId, timeZone, f.from, f.to, { department: f.department, type: f.type });
       const rows = byDepartment(requisitions, lines);
       const sum = (k: "raised" | "completed" | "rejected" | "open" | "urgent" | "asset" | "consumable" | "service" | "total") =>
         Math.round(rows.reduce((n, r) => n + r[k], 0) * 100) / 100;
@@ -557,7 +557,7 @@ export async function loadReport(key: ReportKey, ctx: ReportContext): Promise<Re
     }
 
     case "purchase-register": {
-      const { lines } = await loadProcurementAnalytics(supabase, orgId, timeZone, f.from, f.to);
+      const { lines } = await loadProcurementAnalytics(supabase, orgId, timeZone, f.from, f.to, { department: f.department, type: f.type });
       const rows = [...lines]
         .sort((a, b) => a.sentOn.localeCompare(b.sentOn) || a.poCode.localeCompare(b.poCode, "en", { numeric: true }))
         .map((l) => ({
@@ -599,7 +599,7 @@ export async function loadReport(key: ReportKey, ctx: ReportContext): Promise<Re
     }
 
     case "department-spend": {
-      const { lines } = await loadProcurementAnalytics(supabase, orgId, timeZone, f.from, f.to);
+      const { lines } = await loadProcurementAnalytics(supabase, orgId, timeZone, f.from, f.to, { department: f.department, type: f.type });
       const rows = spendByMonth(lines);
       return {
         columns: [

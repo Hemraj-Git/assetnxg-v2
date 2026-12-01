@@ -41,9 +41,10 @@ const SOMS = [
 
 describe("desk access", () => {
   it("gives Admins the desk, and procurement roles the procurement pages when the module is on", () => {
-    expect(deskAccess(["admin"], [])).toEqual({ admin: true, procurement: false });
-    expect(deskAccess(["accounts"], ["procurement"])).toEqual({ admin: false, procurement: true });
-    expect(deskAccess(["accounts"], [])).toEqual({ admin: false, procurement: false });
+    expect(deskAccess(["admin"], [])).toEqual({ admin: true, procurement: false, reports: true });
+    expect(deskAccess(["accounts"], ["procurement"])).toEqual({ admin: false, procurement: true, reports: true });
+    expect(deskAccess(["accounts"], [])).toEqual({ admin: false, procurement: false, reports: false });
+    expect(deskAccess(["procurement_executive"], ["procurement"])).toEqual({ admin: false, procurement: true, reports: false });
     expect(canUseDesk(deskAccess(["faculty"], ["procurement"]))).toBe(false);
     expect(canUseDesk(deskAccess(["faculty", "dean"], ["procurement"]))).toBe(true);
   });

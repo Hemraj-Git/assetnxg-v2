@@ -5,7 +5,7 @@ import { ChevronRight, Plus, ShoppingCart } from "lucide-react";
 import { ButtonLink, Card, CardTitle, EmptyState, IdText, ScreenHeader } from "@/components/field";
 import { formatDate } from "@/lib/dates";
 import { currencySymbol, formatAmount } from "@/lib/money";
-import { REQUISITION_STATUS_LABEL } from "@/lib/procurement";
+import { REQUEST_KIND_LABEL, REQUISITION_STATUS_LABEL, urgentClock } from "@/lib/procurement";
 import { loadRequisitions, type RequisitionRow } from "@/lib/requisitions-server";
 import { cn } from "cn";
 import { requireField } from "../field-context";
@@ -159,7 +159,7 @@ function Table({
                 <Link href={`/mobile/purchases/${r.id}`} className="flex flex-col gap-0.5 no-underline after:absolute after:inset-0 after:content-['']">
                   <span className="flex items-center gap-2">
                     <IdText>{r.code}</IdText>
-                    {r.urgent ? <span className="rounded-md bg-danger-tint px-1.5 text-xs font-semibold text-danger-ink">Urgent</span> : null}
+                    <Tags r={r} />
                   </span>
                   <span className="font-semibold text-text group-hover:underline">{r.title}</span>
                 </Link>
@@ -183,6 +183,17 @@ function Table({
   );
 }
 
+/** Service requests, and urgent ones (with the 48-hour aim once missed). */
+function Tags({ r }: { r: RequisitionRow }) {
+  const late = r.urgent && r.submittedAt && !r.closedAt ? urgentClock(r.submittedAt, null, new Date()).late : false;
+  return (
+    <>
+      {r.kind === "service" ? <span className="rounded-md bg-sunken px-1.5 text-xs font-semibold text-text-2">{REQUEST_KIND_LABEL.service}</span> : null}
+      {r.urgent ? <span className="rounded-md bg-danger-tint px-1.5 text-xs font-semibold text-danger-ink">{late ? "Past 48 hours" : "Urgent"}</span> : null}
+    </>
+  );
+}
+
 function Row({ r, currency, timeZone, note }: { r: RequisitionRow; currency: string; timeZone: string; note: string }) {
   return (
     <Link href={`/mobile/purchases/${r.id}`} className="no-underline">
@@ -191,6 +202,7 @@ function Row({ r, currency, timeZone, note }: { r: RequisitionRow; currency: str
           <span className="flex items-center gap-2">
             <IdText>{r.code}</IdText>
             <span className="text-sm text-text-2">{formatDate(r.createdAt, timeZone)}</span>
+            <Tags r={r} />
           </span>
           <span className="truncate text-[17px] font-semibold text-text">{r.title}</span>
           <span className={cn("text-[15px]", r.myApprovalId ? "font-semibold text-primary-ink" : "text-text-2")}>

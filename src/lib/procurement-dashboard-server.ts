@@ -20,7 +20,7 @@ export async function loadProcurementDashboard(
   me: string,
   roles: readonly AppRole[],
 ): Promise<{ input: DashInput; events: DashEvent[] }> {
-  const [reqs, pos, extra, quotes, closed, rounds, receipts, settings, events] = await Promise.all([
+  const [reqs, pos, extra, quotes, closed, rounds, receipts, settings, events, checks, units] = await Promise.all([
     loadRequisitions(supabase, orgId),
     loadPurchaseOrders(supabase, orgId),
     supabase.from("requisition_items").select("id, requisition_id, issued_qty").eq("organization_id", orgId),
@@ -34,6 +34,8 @@ export async function loadProcurementDashboard(
       .neq("status", "cancelled"),
     supabase.from("procurement_settings").select("min_quotes").eq("organization_id", orgId).maybeSingle(),
     supabase.from("requisition_events").select("id, at, summary, actor_id, requisition_id").eq("organization_id", orgId).order("at", { ascending: false }).limit(12),
+    supabase.from("service_checks").select("po_id, status, asked_at, requisition_id").eq("organization_id", orgId).order("asked_at", { ascending: false }),
+    supabase.from("issued_units").select("requester_id").eq("organization_id", orgId).is("registered_at", null),
   ]);
 
   const quoteCount = new Map<string, number>();
@@ -71,6 +73,20 @@ export async function loadProcurementDashboard(
     if (ordered.has(i.requisition_id) && (stocked.get(i.id) ?? 0) > Number(i.issued_qty)) toIssue.add(i.requisition_id);
   }
 
+  // Services with a vendor: what each one is waiting for (its latest check).
+  const latest = new Map<string, string>();
+  for (const c of checks.data ?? []) if (!latest.has(c.po_id)) latest.set(c.po_id, c.status);
+  const requesterOf = new Map(reqs.map((r) => [r.id, r.requesterId]));
+  const services = { toAsk: 0, notSatisfactory: 0, toMark: 0, mineToCheck: 0 };
+  for (const p of pos) {
+    if (p.kind !== "service" || !["issued", "acknowledged", "part_received"].includes(p.status)) continue;
+    const s = latest.get(p.id);
+    if (!s) services.toAsk += 1;
+    else if (s === "not_satisfactory") services.notSatisfactory += 1;
+    else if (s === "done") services.toMark += 1;
+    else if (requesterOf.get(p.requisitionId) === me) services.mineToCheck += 1;
+  }
+
   const requisitions: DashRequisition[] = reqs.map((r) => ({
     id: r.id,
     status: r.status,
@@ -98,6 +114,9 @@ export async function loadProcurementDashboard(
       receiptsToMark,
       linesToStock,
       toIssue: toIssue.size,
+      services,
+      toRegister: { mine: (units.data ?? []).filter((u) => u.requester_id === me).length, all: (units.data ?? []).length },
+      now: new Date().toISOString(),
     },
     events: (events.data ?? []).map((e) => ({
       id: e.id,

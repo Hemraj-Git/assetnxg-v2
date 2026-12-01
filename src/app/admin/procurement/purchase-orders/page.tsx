@@ -5,7 +5,7 @@ import { formatDate, todayIso } from "@/lib/dates";
 import { storedAssetFields } from "@/lib/categories";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol } from "@/lib/money";
-import { PO_STATUS_LABEL, isOpenPo, type CheckHeading, type TermSection } from "@/lib/procurement";
+import { PO_STATUS_LABEL, REQUEST_KIND_LABEL, isOpenPo, type CheckHeading, type TermSection } from "@/lib/procurement";
 import { loadPurchaseOrder, loadPurchaseOrders, type PoRow } from "@/lib/purchase-orders-server";
 import { applyTableParams, formatCount, pageContaining, parseTableParams, type TableDefaults } from "@/lib/table-params";
 import { PoView } from "./po-view";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Purchase orders" };
 
 const PO_TABLE: TableDefaults = { sortable: ["code", "vendor", "total", "status", "raised"], sort: "raised", dir: "desc" };
 
-const searchText = (p: PoRow) => [p.code, p.vendorName, p.requisitionCode, p.title, PO_STATUS_LABEL[p.status]].join(" ");
+const searchText = (p: PoRow) => [p.code, p.vendorName, p.requisitionCode, p.title, PO_STATUS_LABEL[p.status], REQUEST_KIND_LABEL[p.kind]].join(" ");
 const sortValue = (p: PoRow, c: string) =>
   c === "code" ? p.code : c === "vendor" ? p.vendorName : c === "total" ? p.total : c === "status" ? PO_STATUS_LABEL[p.status] : c === "raised" ? p.createdAt : null;
 

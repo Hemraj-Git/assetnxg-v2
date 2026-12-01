@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, Circle, CircleCheck, CircleSlash, CircleX, FileText, Hourglass, Pencil, Plus, Send, ShoppingCart, Undo2, X, Zap, type LucideIcon } from "lucide-react";
+import { Check, Circle, CircleCheck, CircleSlash, CircleX, FileText, Hourglass, Pencil, Plus, Send, ShoppingCart, Undo2, X, type LucideIcon } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import { decideApproval, submitRequisition, withdrawRequisition, type Decision }
 import type { ApprovalStep, RequisitionDetail, RequisitionRow } from "@/lib/requisitions-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
-import { RequisitionChip } from "../requisition-chip";
+import { KindChip, RequisitionChip, UrgentChip } from "../requisition-chip";
 import { QuotationsSection } from "./quotations-section";
 import { RequisitionDialog } from "./requisition-dialog";
 import { REQUISITIONS_TABLE, REQUISITION_VIEWS, type RequisitionView } from "./requisitions-table";
@@ -63,7 +63,6 @@ export function RequisitionsView({
   currency: string;
   timeZone: string;
   vendors: { id: string; name: string }[];
-  /** Rooms, for where a service is done. */
   /** The Procurement Executive or Manager: records quotations and sends them to the HOD. */
   handlesQuotations: boolean;
   /** The Procurement Manager: selects the vendor on urgent requests, generates the PO. */
@@ -104,6 +103,17 @@ export function RequisitionsView({
           <span className="truncate text-small text-text-3">
             {row.original.departmentName} · {row.original.requesterName}
           </span>
+        </span>
+      ),
+    },
+    {
+      id: "kind",
+      header: "Type",
+      meta: { priority: 1 },
+      cell: ({ row }) => (
+        <span className="flex flex-wrap items-center gap-1">
+          <KindChip kind={row.original.kind} />
+          {row.original.urgent && <UrgentChip submittedAt={row.original.submittedAt} closedAt={row.original.closedAt} now={now} />}
         </span>
       ),
     },
@@ -173,7 +183,7 @@ export function RequisitionsView({
         onOpenRow={(r) => go({ open: open?.id === r.id ? null : r.id })}
         empty={
           <TableMessage icon={ShoppingCart}>
-            {view === "waiting" ? "Nothing is waiting for your decision." : view === "mine" ? "You haven't raised a requisition yet." : "No requisitions here."}
+            {view === "waiting" ? "Nothing is waiting for your decision." : view === "mine" ? "You haven't raised a requisition yet." : view === "sent_back" ? "No request is with its requester to change." : "No requisitions here."}
           </TableMessage>
         }
         toolbar={
@@ -190,6 +200,10 @@ export function RequisitionsView({
               {r.departmentName} · {currency} {formatAmount(r.estimatedTotal)}
               {r.myApprovalId ? " · waiting for you" : ""}
             </span>
+            <span className="col-span-2 flex flex-wrap gap-1">
+              <KindChip kind={r.kind} />
+              {r.urgent && <UrgentChip submittedAt={r.submittedAt} closedAt={r.closedAt} now={now} />}
+            </span>
           </span>
         )}
       />
@@ -203,11 +217,8 @@ export function RequisitionsView({
               chips={
                 <>
                   <RequisitionChip status={open.status} />
-                  {open.urgent && (
-                    <StatusChip tone="danger" icon={Zap}>
-                      Urgent
-                    </StatusChip>
-                  )}
+                  <KindChip kind={open.kind} />
+                  {open.urgent && <UrgentChip submittedAt={open.submittedAt} closedAt={open.closedAt} now={now} />}
                 </>
               }
               actions={
@@ -359,6 +370,16 @@ export function RequisitionsView({
                       </li>
                     ))}
                   </ul>
+                </DrawerSection>
+              )}
+              {open.toRegister.length > 0 && (
+                <DrawerSection title="Assets to register">
+                  <p className="text-cell">
+                    {open.toRegister.length === 1
+                      ? "1 asset was issued and isn't on the asset list yet."
+                      : `${open.toRegister.length} assets were issued and aren't on the asset list yet.`}{" "}
+                    <Link href="/admin/procurement/assets-to-register">{mine ? "Register" : "See them"}</Link>
+                  </p>
                 </DrawerSection>
               )}
               <DrawerSection title="Approvals">

@@ -1,5 +1,6 @@
 import type { PoStatus, RequisitionStatus } from "@/lib/procurement";
-import { PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, isOpenPo } from "@/lib/procurement";
+import { PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, isOpenPo, urgentClock } from "@/lib/procurement";
+import { todayIso } from "@/lib/dates";
 import type { Database } from "@/lib/supabase/database.types";
 
 // The procurement dashboard (owner, 27-11-2026): what is waiting for each
@@ -39,6 +40,13 @@ export type DashInput = {
   linesToStock: number;
   /** Requisitions with goods in the inventory not yet issued. */
   toIssue: number;
+  /** Services sent to a vendor (owner, 28-11-2026): not checked yet, "not
+   *  satisfactory", and "work done" waiting to be marked received. */
+  services: { toAsk: number; notSatisfactory: number; toMark: number; /** With me to check. */ mineToCheck: number };
+  /** Assets issued and not registered yet: mine, and everyone's. */
+  toRegister: { mine: number; all: number };
+  /** For the 48-hour aim of urgent requests. */
+  now: string;
 };
 
 export type Tile = { key: string; label: string; count: number; href: string; hint?: string; amount?: number };
@@ -68,6 +76,17 @@ export function waitingTiles(input: DashInput): Tile[] {
   }
   if (selecting.length) {
     tiles.push({ key: "select", label: "Quotations for you to select", count: selecting.length, href: q(REQ, { view: "waiting" }) });
+  }
+
+  if (input.services.mineToCheck) {
+    tiles.push({ key: "check-work", label: "Work for you to check", count: input.services.mineToCheck, href: q(REQ, { view: "mine" }), hint: "Answer it in the phone app" });
+  }
+  if (input.toRegister.mine) {
+    tiles.push({ key: "register", label: "Assets for you to register", count: input.toRegister.mine, href: "/admin/procurement/assets-to-register" });
+  }
+  const late = reqs.filter((r) => r.urgent && OPEN.includes(r.status) && r.submittedAt && urgentClock(r.submittedAt, null, new Date(input.now)).late).length;
+  if (late) {
+    tiles.push({ key: "late", label: "Urgent, past 48 hours", count: late, href: q(REQ, { view: "open", q: "Urgent" }) });
   }
 
   if (has("procurement_manager")) {
@@ -113,6 +132,10 @@ export function waitingTiles(input: DashInput): Tile[] {
       count: input.pos.filter((p) => p.status === "issued" || p.status === "acknowledged" || p.status === "part_received").length,
       href: q(PO, {}),
     });
+    // A service is checked by the requester; nothing is stocked.
+    if (input.services.toAsk) tiles.push({ key: "service-ask", label: "Services: ask the requester to check", count: input.services.toAsk, href: q(PO, { q: "Service" }) });
+    if (input.services.notSatisfactory) tiles.push({ key: "service-fix", label: "Services not satisfactory", count: input.services.notSatisfactory, href: q(PO, { q: "Service" }) });
+    if (input.services.toMark) tiles.push({ key: "service-mark", label: "Services to mark received", count: input.services.toMark, href: q(PO, { q: "Service" }) });
     tiles.push({ key: "mark", label: "Deliveries to mark received", count: input.receiptsToMark, href: q(PO, {}) });
     tiles.push({ key: "stock", label: "Items to add to the inventory", count: input.linesToStock, href: q(PO, { q: PO_STATUS_LABEL.received }) });
     // Issuing happens on the purchase order, under "Issue to the requester".
@@ -130,6 +153,9 @@ export function waitingTiles(input: DashInput): Tile[] {
     });
   }
 
+  if (has("admin") && input.toRegister.all) {
+    tiles.push({ key: "register-all", label: "Assets waiting to be registered", count: input.toRegister.all, href: "/admin/procurement/assets-to-register" });
+  }
   if (has("admin")) {
     tiles.push({ key: "open-req", label: "Requisitions in progress", count: reqs.filter((r) => OPEN.includes(r.status)).length, href: q(REQ, { view: "open" }) });
     tiles.push({ key: "open-po", label: "Purchase orders going ahead", count: input.pos.filter((p) => isOpenPo(p.status)).length, href: q(PO, {}) });
@@ -155,14 +181,15 @@ export function pipeline(reqs: readonly DashRequisition[]): { key: string; label
 
 /** This month (IST): value sent to vendors, requests completed, the average
  *  days from sending a request to completing it (last 90 days), urgent open. */
-export function monthFigures(input: DashInput, monthStartIso: string, todayIso: string): { ordered: number; completed: number; avgDays: number | null; urgentOpen: number } {
-  const day = (ts: string | null) => (ts ? ts.slice(0, 10) : null);
+export function monthFigures(input: DashInput, monthStartIso: string, today: string, timeZone = "Asia/Kolkata"): { ordered: number; completed: number; avgDays: number | null; urgentOpen: number } {
+  // Days follow the client's time zone, never UTC (CLAUDE.md).
+  const day = (ts: string | null) => (ts ? todayIso(timeZone, new Date(ts)) : null);
   const ordered = input.pos
     .filter((p) => p.status !== "cancelled" && p.issuedAt && (day(p.issuedAt) ?? "") >= monthStartIso)
     .reduce((s, p) => s + p.total, 0);
   const done = input.requisitions.filter((r) => r.status === "completed" && r.closedAt);
   const completed = done.filter((r) => (day(r.closedAt) ?? "") >= monthStartIso).length;
-  const since = new Date(`${todayIso}T00:00:00Z`).getTime() - 90 * 86_400_000;
+  const since = new Date(`${today}T00:00:00Z`).getTime() - 90 * 86_400_000;
   const spans = done
     .filter((r) => r.submittedAt && new Date(r.closedAt!).getTime() >= since)
     .map((r) => (new Date(r.closedAt!).getTime() - new Date(r.submittedAt!).getTime()) / 86_400_000);

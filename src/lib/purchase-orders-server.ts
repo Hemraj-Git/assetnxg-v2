@@ -67,6 +67,8 @@ export type PoRow = {
   requisitionId: string;
   requisitionCode: string;
   title: string;
+  /** Goods or a service. */
+  kind: "goods" | "service";
   total: number;
   deliverBy: string | null;
   issuedAt: string | null;
@@ -132,8 +134,6 @@ export type ServiceCheck = {
 };
 
 export type PoDetail = PoRow & {
-  /** Goods or a service. A service is checked by the requester, not received into stock. */
-  kind: "goods" | "service";
   /** Newest first. */
   serviceChecks: ServiceCheck[];
   /** What the vendor said, oldest first (owner, 28-11-2026). */
@@ -205,7 +205,7 @@ export async function loadPurchaseOrders(supabase: Supabase, orgId: string): Pro
   const rows = data ?? [];
   const [vendors, reqs] = await Promise.all([
     rows.length ? supabase.from("vendors").select("id, name").in("id", [...new Set(rows.map((r) => r.vendor_id))]) : Promise.resolve({ data: [] }),
-    rows.length ? supabase.from("requisitions").select("id, code, title").in("id", [...new Set(rows.map((r) => r.requisition_id))]) : Promise.resolve({ data: [] }),
+    rows.length ? supabase.from("requisitions").select("id, code, title, kind").in("id", [...new Set(rows.map((r) => r.requisition_id))]) : Promise.resolve({ data: [] }),
   ]);
   const vendor = new Map((vendors.data ?? []).map((v) => [v.id, v.name]));
   const req = new Map((reqs.data ?? []).map((r) => [r.id, r]));
@@ -217,6 +217,7 @@ export async function loadPurchaseOrders(supabase: Supabase, orgId: string): Pro
     requisitionId: p.requisition_id,
     requisitionCode: req.get(p.requisition_id)?.code ?? "",
     title: req.get(p.requisition_id)?.title ?? "",
+    kind: req.get(p.requisition_id)?.kind === "service" ? ("service" as const) : ("goods" as const),
     total: Number(p.total),
     deliverBy: p.deliver_by,
     issuedAt: p.issued_at,

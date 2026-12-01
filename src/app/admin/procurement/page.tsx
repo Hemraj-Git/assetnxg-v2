@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Procurement" };
 // by stage, this month's figures and the latest steps. What they see is
 // what RLS lets them see.
 export default async function ProcurementDashboardPage() {
-  const { ctx, supabase } = await requireRequisitionsDesk();
+  const { ctx, supabase, access } = await requireRequisitionsDesk();
   const [{ input, events }, org] = await Promise.all([
     loadProcurementDashboard(supabase, ctx.brand.id, ctx.user.id, ctx.roles),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
@@ -35,7 +35,7 @@ export default async function ProcurementDashboardPage() {
   const tiles = waitingTiles(input);
   const stages = pipeline(input.requisitions);
   const open = stages.reduce((s, p) => s + p.value, 0);
-  const month = monthFigures(input, monthStart(today), today);
+  const month = monthFigures(input, monthStart(today), today, ctx.timeZone);
   const waiting = tiles.reduce((s, t) => s + t.count, 0);
 
   return (
@@ -103,7 +103,7 @@ export default async function ProcurementDashboardPage() {
       <Panel
         title={`Ordered since ${formatDate(fyStart)}, by department`}
         action={
-          ctx.roles.includes("admin") ? (
+          access.reports ? (
             <Link href="/admin/reports/procurement-departments" className="text-small">
               Report
             </Link>

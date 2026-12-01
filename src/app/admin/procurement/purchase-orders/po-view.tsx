@@ -22,6 +22,7 @@ import type { PoDetail, PoRow } from "@/lib/purchase-orders-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
+import { KindChip } from "../requisition-chip";
 import { IssueSection } from "./issue-section";
 import { PoTerms, type PoTermChoices } from "./po-terms";
 import { ServiceSection } from "./service-section";
@@ -132,6 +133,12 @@ export function PoView({
         </span>
       ),
     },
+    {
+      id: "kind",
+      header: "Type",
+      meta: { priority: 2 },
+      cell: ({ row }) => <KindChip kind={row.original.kind} />,
+    },
     { id: "total", header: `Total (${currency})`, meta: { priority: 1, align: "end" }, cell: ({ row }) => <span className="tabular-nums">{formatAmount(row.original.total)}</span> },
     { id: "status", header: "Status", meta: { priority: 0 }, cell: ({ row }) => <PoChip status={row.original.status} /> },
     {
@@ -202,7 +209,12 @@ export function PoView({
             <DrawerHeader
               id={open.code}
               title={open.vendorName}
-              chips={<PoChip status={open.status} />}
+              chips={
+                <>
+                  <PoChip status={open.status} />
+                  <KindChip kind={open.kind} />
+                </>
+              }
               actions={
                 <>
                   {isPm && open.status === "draft" && (

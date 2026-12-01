@@ -200,6 +200,15 @@ export async function requireRequisitionsDesk() {
   return { ...member, access };
 }
 
+/** Reports: Admins see them all; the Procurement Manager, Accounts, Dean and
+ *  Director see the procurement ones (owner, 01-12-2026). */
+export async function requireReports() {
+  const member = await requireMember();
+  const access = deskAccess(member.ctx.roles, member.ctx.modules);
+  if (!access.reports) notFound();
+  return { ...member, access };
+}
+
 // ───────────── Super-admin console ─────────────
 
 export type PlatformAdmin = { id: string; email: string | null; fullName: string | null };

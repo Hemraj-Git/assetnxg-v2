@@ -30,18 +30,20 @@ export async function loadProcurementAnalytics(
   timeZone: string,
   from: string,
   to: string,
+  only: { department?: string; type?: "" | ItemType } = {},
 ): Promise<{ requisitions: AnalyticsRequisition[]; lines: RegisterLine[] }> {
   const start = dayBoundsUtc(from, timeZone).from;
   const end = dayBoundsUtc(to, timeZone).to;
   const day = (ts: string) => todayIso(timeZone, new Date(ts));
+  let requests = supabase
+    .from("requisitions")
+    .select("id, code, department_id, requester_id, status, urgent, created_at, closed_at, requisition_items(item_type)")
+    .eq("organization_id", orgId)
+    .gte("created_at", start)
+    .lte("created_at", end);
+  if (only.department) requests = requests.eq("department_id", only.department);
   const [reqs, pos, depts] = await Promise.all([
-    supabase
-      .from("requisitions")
-      .select("id, code, department_id, requester_id, status, urgent, created_at, closed_at")
-      .eq("organization_id", orgId)
-      .gte("created_at", start)
-      .lte("created_at", end)
-      .limit(5000),
+    requests.limit(5000),
     supabase
       .from("purchase_orders")
       .select("id, code, requisition_id, vendor_id, issued_at, status")
@@ -91,7 +93,9 @@ export async function loadProcurementAnalytics(
     const po = poById.get(i.po_id);
     const r = po ? reqById.get(po.requisition_id) : undefined;
     if (!po || !r || !po.issued_at) return [];
+    if (only.department && r.department_id !== only.department) return [];
     const ri = i.requisition_item_id ? itemById.get(i.requisition_item_id) : undefined;
+    if (only.type && (ri?.item_type ?? "consumable") !== only.type) return [];
     const sub = ri?.spare_id ? subById.get(spareSub.get(ri.spare_id) ?? "") : undefined;
     return [
       {
@@ -113,7 +117,8 @@ export async function loadProcurementAnalytics(
     ];
   });
   return {
-    requisitions: (reqs.data ?? []).map((q) => ({
+    // A request counts under a type when any of its items is of that type.
+    requisitions: (reqs.data ?? []).filter((q) => !only.type || (q.requisition_items ?? []).some((i) => i.item_type === only.type)).map((q) => ({
       id: q.id,
       department: deptName.get(q.department_id) ?? "—",
       status: q.status,

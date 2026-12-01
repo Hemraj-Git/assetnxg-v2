@@ -140,17 +140,25 @@ describe("destinationsFor", () => {
 });
 
 describe("who sees the procurement pages", () => {
-  const procurementPages = (access: { admin: boolean; procurement: boolean }) =>
+  const procurementPages = (access: { admin: boolean; procurement: boolean; reports: boolean }) =>
     navForModules(["procurement"], NAV, access)
       .find((g) => g.label === "Procurement")
       ?.items.map((i) => i.label) ?? [];
 
   it("Admins see the overview and requisitions (owner, 21-11 and 27-11-2026)", () => {
-    expect(procurementPages({ admin: true, procurement: false })).toEqual(["Overview", "Requisitions", "PO terms"]);
+    expect(procurementPages({ admin: true, procurement: false, reports: true })).toEqual(["Overview", "Requisitions", "Assets to register", "PO terms"]);
   });
 
   it("procurement roles see the whole flow, and no Admin pages", () => {
-    expect(procurementPages({ admin: false, procurement: true })).toEqual(["Overview", "Requisitions", "Purchase orders", "PO terms"]);
-    expect(labels(navForModules(["procurement"], NAV, { admin: false, procurement: true }))).not.toContain("Assets");
+    const manager = { admin: false, procurement: true, reports: true };
+    expect(procurementPages(manager)).toEqual(["Overview", "Requisitions", "Purchase orders", "Assets to register", "PO terms"]);
+    expect(labels(navForModules(["procurement"], NAV, manager))).not.toContain("Assets");
+  });
+
+  it("Reports: Admins and the roles that open the procurement reports; not the Executive", () => {
+    const seen = (access: { admin: boolean; procurement: boolean; reports: boolean }) => labels(navForModules(["procurement"], NAV, access)).includes("Reports");
+    expect(seen({ admin: false, procurement: true, reports: true })).toBe(true);
+    expect(seen({ admin: false, procurement: true, reports: false })).toBe(false);
+    expect(seen({ admin: true, procurement: false, reports: true })).toBe(true);
   });
 });

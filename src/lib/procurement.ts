@@ -27,13 +27,18 @@ export const SEES_ALL_REQUISITIONS: readonly AppRole[] = [
   "dean",
 ];
 
-export type DeskAccess = { admin: boolean; procurement: boolean };
+/** Roles that open the procurement reports (owner, 01-12-2026). Every other report stays Admin-only. */
+export const PROCUREMENT_REPORT_ROLES: readonly AppRole[] = ["procurement_manager", "accounts", "director", "dean"];
+
+export type DeskAccess = { admin: boolean; procurement: boolean; reports: boolean };
 
 /** What a member may open on the desk. Procurement pages need the module. */
 export function deskAccess(roles: readonly AppRole[], modules: readonly AppModule[]): DeskAccess {
+  const admin = roles.includes("admin");
   return {
-    admin: roles.includes("admin"),
+    admin,
     procurement: modules.includes("procurement") && roles.some((r) => PROCUREMENT_DESK_ROLES.includes(r)),
+    reports: admin || (modules.includes("procurement") && roles.some((r) => PROCUREMENT_REPORT_ROLES.includes(r))),
   };
 }
 

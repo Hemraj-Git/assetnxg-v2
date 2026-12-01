@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REPORTS, csvCell, filterQuery, findReport, parseFilters, reportsFor, toCsv } from "./reports";
+import { REPORTS, canOpenReport, csvCell, filterQuery, findReport, parseFilters, reportsFor, toCsv } from "./reports";
 
 const today = "2026-11-19";
 const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -19,9 +19,24 @@ describe("catalogue", () => {
   });
 });
 
+describe("who opens which report", () => {
+  it("Admins open all; the procurement roles only the procurement ones", () => {
+    const pm = { admin: false, reports: true };
+    expect(REPORTS.filter((r) => canOpenReport(r, pm)).map((r) => r.key)).toEqual(["procurement-departments", "purchase-register", "department-spend"]);
+    expect(REPORTS.every((r) => canOpenReport(r, { admin: true, reports: true }))).toBe(true);
+    expect(REPORTS.some((r) => canOpenReport(r, { admin: false, reports: false }))).toBe(false);
+  });
+  it("keeps a department and a type only on the reports that use them", () => {
+    const f = parseFilters({ department: uuid, type: "service" }, today);
+    expect(filterQuery(f, findReport("purchase-register")!)).toBe(`from=2026-10-21&to=2026-11-19&department=${uuid}&type=service`);
+    expect(filterQuery(f, findReport("location-summary")!)).toBe("");
+    expect(parseFilters({ department: "x", type: "boat" }, today)).toMatchObject({ department: "", type: "" });
+  });
+});
+
 describe("parseFilters", () => {
   it("defaults to the last 30 days", () => {
-    expect(parseFilters({}, today)).toEqual({ from: "2026-10-21", to: today, place: "", asset: "", person: "" });
+    expect(parseFilters({}, today)).toEqual({ from: "2026-10-21", to: today, place: "", asset: "", person: "", department: "", type: "" });
   });
   it("swaps a backwards range, caps it at 3 years, rejects bad values", () => {
     expect(parseFilters({ from: "2026-11-30", to: "2026-11-01" }, today)).toMatchObject({ from: "2026-11-01", to: "2026-11-30" });

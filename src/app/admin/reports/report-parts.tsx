@@ -91,12 +91,14 @@ export function ReportFilters({
   dateLabel,
   places,
   people,
+  departments = [],
 }: {
   filters: FilterKind[];
-  values: { from: string; to: string; place: string; asset: string; person: string };
+  values: { from: string; to: string; place: string; asset: string; person: string; department: string; type: string };
   dateLabel?: string;
   places: PlaceOption[];
   people: { id: string; name: string }[];
+  departments?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -105,6 +107,8 @@ export function ReportFilters({
   const [place, setPlace] = useState(values.place);
   const [asset, setAsset] = useState(values.asset);
   const [person, setPerson] = useState(values.person);
+  const [department, setDepartment] = useState(values.department);
+  const [type, setType] = useState(values.type);
   const [error, setError] = useState<string | null>(null);
 
   function apply(e: React.FormEvent) {
@@ -120,6 +124,8 @@ export function ReportFilters({
     if (filters.includes("place") && place) q.set("place", place);
     if (filters.includes("asset") && asset.trim()) q.set("asset", asset.trim());
     if (filters.includes("person") && person) q.set("person", person);
+    if (filters.includes("department") && department) q.set("department", department);
+    if (filters.includes("type") && type) q.set("type", type);
     setError(null);
     start(() => router.push(`${window.location.pathname}?${q.toString()}`));
   }
@@ -164,6 +170,28 @@ export function ReportFilters({
                 {p.name}
               </option>
             ))}
+          </select>
+        </Field>
+      )}
+      {filters.includes("department") && (
+        <Field label="Department" id="r-department">
+          <select id="r-department" value={department} onChange={(e) => setDepartment(e.target.value)} className={cn(inputClass, "h-9 w-48 cursor-pointer pr-8")}>
+            <option value="">All departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      {filters.includes("type") && (
+        <Field label="What was bought" id="r-type">
+          <select id="r-type" value={type} onChange={(e) => setType(e.target.value)} className={cn(inputClass, "h-9 w-44 cursor-pointer pr-8")}>
+            <option value="">Everything</option>
+            <option value="asset">Assets</option>
+            <option value="consumable">Consumables</option>
+            <option value="service">Services</option>
           </select>
         </Field>
       )}

@@ -22,7 +22,7 @@ export type ReportKey =
   | "purchase-register"
   | "department-spend";
 
-export type FilterKind = "dates" | "place" | "asset" | "person";
+export type FilterKind = "dates" | "place" | "asset" | "person" | "department" | "type";
 
 export type ReportDef = {
   key: ReportKey;
@@ -48,12 +48,16 @@ export const REPORTS: ReportDef[] = [
   { key: "technician-workload", title: "Technician workload", description: "Open, overdue and completed work per person.", group: "Requests and people", module: ["maintenance", "housekeeping", "inspections"], filters: ["dates", "person"], dateLabel: "Completed" },
   { key: "spares", title: "Inventory spares", description: "Stock on hand, minimum stock, value and where it is kept.", group: "Stock", module: "spares", filters: ["place"] },
   // By department (owner, 28-11-2026): every request belongs to the requester's department.
-  { key: "procurement-departments", title: "Procurement by department", description: "Requests raised, completed and rejected, and what was ordered (assets, consumables, services) per department.", group: "Procurement", module: "procurement", filters: ["dates"], dateLabel: "Raised / sent" },
-  { key: "purchase-register", title: "Purchase register", description: "Every line sent to a vendor: department, requester, type, category, vendor, quantity and value with GST.", group: "Procurement", module: "procurement", filters: ["dates"], dateLabel: "Sent to the vendor" },
-  { key: "department-spend", title: "Department spend by month", description: "Value ordered per department, month by month, split by assets, consumables and services.", group: "Procurement", module: "procurement", filters: ["dates"], dateLabel: "Sent to the vendor" },
+  { key: "procurement-departments", title: "Procurement by department", description: "Requests raised, completed and rejected, and what was ordered (assets, consumables, services) per department.", group: "Procurement", module: "procurement", filters: ["dates", "department", "type"], dateLabel: "Raised / sent" },
+  { key: "purchase-register", title: "Purchase register", description: "Every line sent to a vendor: department, requester, type, category, vendor, quantity and value with GST.", group: "Procurement", module: "procurement", filters: ["dates", "department", "type"], dateLabel: "Sent to the vendor" },
+  { key: "department-spend", title: "Department spend by month", description: "Value ordered per department, month by month, split by assets, consumables and services.", group: "Procurement", module: "procurement", filters: ["dates", "department", "type"], dateLabel: "Sent to the vendor" },
 ];
 
 export const reportsFor = (modules: readonly AppModule[]) => REPORTS.filter((r) => moduleEnabled(r.module, modules));
+/** The reports this person may open: an Admin all of them, the procurement
+ *  roles only the procurement ones (owner, 01-12-2026). */
+export const canOpenReport = (r: Pick<ReportDef, "group">, access: { admin: boolean; reports: boolean }) =>
+  access.admin || (access.reports && r.group === "Procurement");
 export const findReport = (key: string) => REPORTS.find((r) => r.key === key) ?? null;
 
 export type ReportFilters = {
@@ -64,6 +68,10 @@ export type ReportFilters = {
   /** Text matched against asset ID and name. */
   asset: string;
   person: string;
+  /** A department's id, or "". */
+  department: string;
+  /** What was bought: an asset, a consumable or a service, or "". */
+  type: "" | "asset" | "consumable" | "service";
 };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -80,7 +88,9 @@ export function parseFilters(q: Record<string, string | string[] | undefined>, t
   const place = typeof q.place === "string" && /^(campus|building|room):/.test(q.place) && UUID.test(q.place.split(":")[1] ?? "") ? q.place : "";
   const asset = typeof q.asset === "string" ? q.asset.trim().slice(0, 80) : "";
   const person = typeof q.person === "string" && UUID.test(q.person) ? q.person : "";
-  return { from, to, place, asset, person };
+  const department = typeof q.department === "string" && UUID.test(q.department) ? q.department : "";
+  const type = q.type === "asset" || q.type === "consumable" || q.type === "service" ? q.type : "";
+  return { from, to, place, asset, person, department, type };
 }
 
 export function filterQuery(f: ReportFilters, def: ReportDef): string {
@@ -92,6 +102,8 @@ export function filterQuery(f: ReportFilters, def: ReportDef): string {
   if (def.filters.includes("place") && f.place) p.set("place", f.place);
   if (def.filters.includes("asset") && f.asset) p.set("asset", f.asset);
   if (def.filters.includes("person") && f.person) p.set("person", f.person);
+  if (def.filters.includes("department") && f.department) p.set("department", f.department);
+  if (def.filters.includes("type") && f.type) p.set("type", f.type);
   return p.toString();
 }
 

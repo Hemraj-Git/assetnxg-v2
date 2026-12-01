@@ -61,6 +61,9 @@ export type RequisitionItem = {
  *  and its details (owner, 28-11-2026). */
 export type UnitToRegister = {
   id: string;
+  requisitionId: string;
+  requesterId: string | null;
+  issuedAt: string;
   /** The inventory item it came from. */
   name: string;
   spareCode: string;
@@ -170,6 +173,47 @@ export type RequisitionEvent = { id: string; at: string; kind: string; summary: 
 const COLUMNS =
   "id, code, title, status, kind, urgent, department_id, requester_id, estimated_total, needed_by, created_at, submitted_at, closed_at, justification, closed_reason, round, urgent_basis, urgent_impact, chosen_quotation_id, chosen_reason, chosen_at";
 
+/** Assets issued and not registered yet, oldest first, as far as RLS lets
+ *  this person see (the requester, procurement and Admins). */
+export async function loadUnitsToRegister(supabase: Supabase, orgId: string, requisitionId?: string): Promise<UnitToRegister[]> {
+  let q = supabase
+    .from("issued_units")
+    .select("id, spare_id, requisition_item_id, requisition_id, requester_id, created_at")
+    .eq("organization_id", orgId)
+    .is("registered_at", null)
+    .order("created_at")
+    .limit(1000);
+  if (requisitionId) q = q.eq("requisition_id", requisitionId);
+  const { data: units } = await q;
+  if (!units?.length) return [];
+  const [spares, items] = await Promise.all([
+    supabase.from("spares").select("id, code, name, sub_category_id, spec_values").in("id", [...new Set(units.map((u) => u.spare_id))]),
+    supabase.from("requisition_items").select("id, description").in("id", [...new Set(units.map((u) => u.requisition_item_id))]),
+  ]);
+  const spareById = new Map((spares.data ?? []).map((x) => [x.id, x]));
+  const subIds = [...new Set((spares.data ?? []).map((x) => x.sub_category_id))];
+  const subs = subIds.length ? ((await supabase.from("sub_categories").select("id, asset_fields").in("id", subIds)).data ?? []) : [];
+  const fieldsBySub = new Map(subs.map((x) => [x.id, storedAssetFields(x.asset_fields)]));
+  const described = new Map((items.data ?? []).map((i) => [i.id, i.description]));
+  return units.flatMap((u) => {
+    const sp = spareById.get(u.spare_id);
+    if (!sp) return [];
+    return [
+      {
+        id: u.id,
+        requisitionId: u.requisition_id,
+        requesterId: u.requester_id,
+        issuedAt: u.created_at,
+        name: sp.name,
+        spareCode: sp.code,
+        description: described.get(u.requisition_item_id) ?? sp.name,
+        fields: fieldsBySub.get(sp.sub_category_id) ?? [],
+        specValues: (sp.spec_values ?? {}) as Record<string, unknown>,
+      },
+    ];
+  });
+}
+
 async function mine(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
   const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
   if (error) throw new Error(`Could not load your approvals: ${error.message}`);
@@ -272,7 +316,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     throw new Error(`Could not load the requisition: ${(items.error ?? steps.error ?? quotes.error ?? issues.error)!.message}`);
   }
   const [units, rooms, checks, poFiles, lastUpdate] = await Promise.all([
-    supabase.from("issued_units").select("id, spare_id, requisition_item_id").eq("requisition_id", id).is("registered_at", null).order("created_at"),
+    loadUnitsToRegister(supabase, orgId, id),
     (() => {
       const ids = [...new Set((items.data ?? []).flatMap((i) => (i.room_id ? [i.room_id] : [])))];
       return ids.length ? supabase.from("rooms").select("id, name, code").in("id", ids) : Promise.resolve({ data: [] as { id: string; name: string; code: string }[] });
@@ -286,14 +330,6 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       : Promise.resolve({ data: null }),
   ]);
   const roomName = new Map((rooms.data ?? []).map((x) => [x.id, `${x.name} (${x.code})`]));
-  const unitSpares = [...new Set((units.data ?? []).map((u) => u.spare_id))];
-  const spareRows = unitSpares.length
-    ? ((await supabase.from("spares").select("id, code, name, sub_category_id, spec_values").in("id", unitSpares)).data ?? [])
-    : [];
-  const spareById = new Map(spareRows.map((x) => [x.id, x]));
-  const subIds = [...new Set(spareRows.map((x) => x.sub_category_id))];
-  const subRows = subIds.length ? ((await supabase.from("sub_categories").select("id, asset_fields").in("id", subIds)).data ?? []) : [];
-  const fieldsBySub = new Map(subRows.map((x) => [x.id, storedAssetFields(x.asset_fields)]));
   const vendorIds = [...new Set((quotes.data ?? []).map((q) => q.vendor_id))];
   const [vendors, quoteFiles, receipts, poLines] = await Promise.all([
     vendorIds.length ? supabase.from("vendors").select("id, name").in("id", vendorIds) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
@@ -460,20 +496,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       rating: c.rating,
     })),
     servicePhotos: po.data ? (poFiles.get(po.data.id) ?? []).filter((f) => f.kind === "photo") : [],
-    toRegister: (units.data ?? []).flatMap((u) => {
-      const sp = spareById.get(u.spare_id);
-      if (!sp) return [];
-      return [
-        {
-          id: u.id,
-          name: sp.name,
-          spareCode: sp.code,
-          description: itemById.get(u.requisition_item_id)?.description ?? sp.name,
-          fields: fieldsBySub.get(sp.sub_category_id) ?? [],
-          specValues: (sp.spec_values ?? {}) as Record<string, unknown>,
-        },
-      ];
-    }),
+    toRegister: units,
     steps: list.map((s) => ({
       id: s.id,
       round: s.round,

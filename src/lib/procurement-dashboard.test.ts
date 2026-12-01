@@ -16,8 +16,35 @@ const req = (over: Partial<DashRequisition>): DashRequisition => ({
   ...over,
 });
 
-const base: DashInput = { me: "me", roles: [], minQuotes: 2, requisitions: [], pos: [], receiptsToMark: 0, linesToStock: 0, toIssue: 0 };
+const base: DashInput = { me: "me", roles: [], minQuotes: 2, requisitions: [], pos: [], receiptsToMark: 0, linesToStock: 0, toIssue: 0, services: { toAsk: 0, notSatisfactory: 0, toMark: 0, mineToCheck: 0 }, toRegister: { mine: 0, all: 0 }, now: "2026-11-05T05:00:00Z" };
 const count = (tiles: ReturnType<typeof waitingTiles>, key: string) => tiles.find((t) => t.key === key)?.count;
+
+describe("services, registering and the 48 hours", () => {
+  it("the Executive's service tiles show only when there is something", () => {
+    expect(count(waitingTiles({ ...base, roles: ["procurement_executive"] }), "service-ask")).toBeUndefined();
+    const tiles = waitingTiles({ ...base, roles: ["procurement_executive"], services: { toAsk: 1, notSatisfactory: 2, toMark: 3, mineToCheck: 0 } });
+    expect([count(tiles, "service-ask"), count(tiles, "service-fix"), count(tiles, "service-mark")]).toEqual([1, 2, 3]);
+  });
+  it("mine to check and to register; the Admin sees everyone's", () => {
+    const tiles = waitingTiles({ ...base, roles: ["admin"], services: { toAsk: 5, notSatisfactory: 0, toMark: 0, mineToCheck: 1 }, toRegister: { mine: 2, all: 7 } });
+    expect([count(tiles, "check-work"), count(tiles, "register"), count(tiles, "register-all")]).toEqual([1, 2, 7]);
+    expect(count(tiles, "service-ask")).toBeUndefined();
+  });
+  it("urgent requests over 48 hours, while still open", () => {
+    const tiles = waitingTiles({
+      ...base,
+      roles: ["dean"],
+      now: "2026-11-05T05:00:00Z",
+      requisitions: [
+        req({ urgent: true, status: "spend_pending", submittedAt: "2026-11-02T05:00:00Z" }),
+        req({ urgent: true, status: "spend_pending", submittedAt: "2026-11-04T05:00:00Z" }),
+        req({ urgent: true, status: "completed", submittedAt: "2026-11-01T05:00:00Z" }),
+        req({ status: "spend_pending", submittedAt: "2026-11-01T05:00:00Z" }),
+      ],
+    });
+    expect(count(tiles, "late")).toBe(1);
+  });
+});
 
 describe("waiting for you", () => {
   it("the Executive: quotations to collect, ready for the HOD, POs, deliveries, inventory, issuing", () => {
