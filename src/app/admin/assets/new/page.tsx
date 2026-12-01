@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FreshOnVisit } from "@/components/fresh-on-visit";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { FormMessage } from "@/components/ui/field";
 import { requireAdmin } from "@/lib/auth";
@@ -64,16 +65,18 @@ export default async function NewAssetPage({ searchParams }: PageProps<"/admin/a
         </FormMessage>
       )}
       {ready ? (
-        <AssetForm
-          refs={refs}
-          asset={null}
-          prefill={received && received.remaining > 0 ? prefill : undefined}
-          receiptLine={received && received.remaining > 0 ? lineId! : undefined}
-          options={options}
-          modules={ctx.modules}
-          today={formatDate(today)}
-          timeZone={ctx.timeZone}
-        />
+        <FreshOnVisit>
+          <AssetForm
+            refs={refs}
+            asset={null}
+            prefill={received && received.remaining > 0 ? prefill : undefined}
+            receiptLine={received && received.remaining > 0 ? lineId! : undefined}
+            options={options}
+            modules={ctx.modules}
+            today={formatDate(today)}
+            timeZone={ctx.timeZone}
+          />
+        </FreshOnVisit>
       ) : (
         <FormMessage tone="error">
           Add at least one room (<Link href="/admin/locations">Locations</Link>) and one sub-category (

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { FreshOnVisit } from "@/components/fresh-on-visit";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireAdmin } from "@/lib/auth";
 import { KIND_LABEL, kindsFor, type ChecklistKind } from "@/lib/templates";
@@ -25,11 +26,13 @@ export default async function NewTemplatePage({ searchParams }: PageProps<"/admi
         title={copy ? `Copy of ${copy.title}` : `New ${KIND_LABEL[kind]} template`}
         description={kind === "pm" ? "The checklist a technician follows on a preventive job." : "The checklist an inspector follows."}
       />
-      <TemplateEditor
-        kind={kind}
-        template={copy ? { id: null, title: `${copy.title} (copy)`, description: copy.description, repeats: copy.repeats, items: copy.items } : null}
-        usedBy={[]}
-      />
+      <FreshOnVisit>
+        <TemplateEditor
+          kind={kind}
+          template={copy ? { id: null, title: `${copy.title} (copy)`, description: copy.description, repeats: copy.repeats, items: copy.items } : null}
+          usedBy={[]}
+        />
+      </FreshOnVisit>
     </PageBody>
   );
 }

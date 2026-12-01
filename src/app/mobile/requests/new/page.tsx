@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Inbox } from "lucide-react";
 import { ButtonLink, EmptyState, ScreenHeader } from "@/components/field";
+import { FreshOnVisit } from "@/components/fresh-on-visit";
 import { requireField } from "../../field-context";
 import { FieldSkeleton } from "../../field-skeleton";
 import { loadPlace, type FieldAsset, type FieldRoom } from "../../places";
@@ -41,11 +42,13 @@ async function NewRequest({ searchParams }: Pick<PageProps<"/mobile/requests/new
   const room = roomRef ? ((await loadPlace(supabase, ctx.brand.id, "room", roomRef)) as FieldRoom | null) : null;
   const asset = assetRef ? ((await loadPlace(supabase, ctx.brand.id, "asset", assetRef)) as FieldAsset | null) : null;
   return (
-    <NewRequestForm
-      kinds={[...kinds]}
-      room={room && room.kind === "room" ? { id: room.id, name: room.name, code: room.code, building: room.building, assets: room.assets } : null}
-      asset={asset && asset.kind === "asset" ? { id: asset.id, priority: asset.priority } : null}
-      backHref={room ? `/mobile/rooms/${room.id}` : "/mobile/requests"}
-    />
+    <FreshOnVisit>
+      <NewRequestForm
+        kinds={[...kinds]}
+        room={room && room.kind === "room" ? { id: room.id, name: room.name, code: room.code, building: room.building, assets: room.assets } : null}
+        asset={asset && asset.kind === "asset" ? { id: asset.id, priority: asset.priority } : null}
+        backHref={room ? `/mobile/rooms/${room.id}` : "/mobile/requests"}
+      />
+    </FreshOnVisit>
   );
 }

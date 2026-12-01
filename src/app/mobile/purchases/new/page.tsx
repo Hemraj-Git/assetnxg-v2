@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ShoppingCart } from "lucide-react";
 import { ButtonLink, EmptyState, ScreenHeader } from "@/components/field";
+import { FreshOnVisit } from "@/components/fresh-on-visit";
 import { formatDate } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol } from "@/lib/money";
@@ -54,34 +55,36 @@ async function NewPurchase({ searchParams }: Pick<PageProps<"/mobile/purchases/n
     );
   }
   return (
-    <PurchaseForm
-      currency={currencySymbol(org.data?.currency ?? "INR")}
-      editing={
-        usable
-          ? {
-              id: usable.id,
-              code: usable.code,
-              returned: usable.status === "returned",
-              title: usable.title,
-              justification: usable.justification ?? "",
-              neededBy: usable.neededBy ? formatDate(usable.neededBy) : "",
-              kind: usable.kind,
-              items: usable.items.map((i) => ({
-                description: i.description,
-                specs: i.specs ?? "",
-                quantity: String(i.quantity),
-                unit: i.unit,
-                estUnitCost: i.estUnitCost ? String(i.estUnitCost) : "",
-                itemType: i.itemType,
-                // Not asked for (owner, 01-12-2026); an older request keeps its room.
-                roomId: i.roomId ?? undefined,
-              })),
-              urgent: usable.urgent,
-              urgentBasis: usable.urgentBasis ?? "",
-              urgentImpact: usable.urgentImpact ?? "",
-            }
-          : null
-      }
-    />
+    <FreshOnVisit>
+      <PurchaseForm
+        currency={currencySymbol(org.data?.currency ?? "INR")}
+        editing={
+          usable
+            ? {
+                id: usable.id,
+                code: usable.code,
+                returned: usable.status === "returned",
+                title: usable.title,
+                justification: usable.justification ?? "",
+                neededBy: usable.neededBy ? formatDate(usable.neededBy) : "",
+                kind: usable.kind,
+                items: usable.items.map((i) => ({
+                  description: i.description,
+                  specs: i.specs ?? "",
+                  quantity: String(i.quantity),
+                  unit: i.unit,
+                  estUnitCost: i.estUnitCost ? String(i.estUnitCost) : "",
+                  itemType: i.itemType,
+                  // Not asked for (owner, 01-12-2026); an older request keeps its room.
+                  roomId: i.roomId ?? undefined,
+                })),
+                urgent: usable.urgent,
+                urgentBasis: usable.urgentBasis ?? "",
+                urgentImpact: usable.urgentImpact ?? "",
+              }
+            : null
+        }
+      />
+    </FreshOnVisit>
   );
 }
