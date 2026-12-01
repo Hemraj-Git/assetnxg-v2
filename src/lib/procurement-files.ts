@@ -4,10 +4,10 @@
 // private "procurement" bucket at <organization id>/<table>/<record id>/<file>;
 // only the procurement roles upload and read them; nothing is deleted.
 
-export const PROCUREMENT_FILE_TABLES = ["quotations", "purchase_orders", "goods_receipts"] as const;
+export const PROCUREMENT_FILE_TABLES = ["quotations", "purchase_orders", "goods_receipts", "payment_requests", "po_document_checks"] as const;
 export type ProcurementFileTable = (typeof PROCUREMENT_FILE_TABLES)[number];
 
-export const PROCUREMENT_FILE_KINDS = ["quotation", "acknowledgement", "delivery_note", "manual", "warranty", "invoice", "photo", "other"] as const;
+export const PROCUREMENT_FILE_KINDS = ["quotation", "acknowledgement", "delivery_note", "manual", "warranty", "invoice", "photo", "other", "proforma", "payment_proof"] as const;
 export type ProcurementFileKind = (typeof PROCUREMENT_FILE_KINDS)[number];
 
 export const FILE_KIND_LABEL: Record<ProcurementFileKind, string> = {
@@ -19,6 +19,8 @@ export const FILE_KIND_LABEL: Record<ProcurementFileKind, string> = {
   invoice: "Invoice",
   photo: "Photo of the goods",
   other: "Other",
+  proforma: "Proforma invoice",
+  payment_proof: "Proof of payment",
 };
 
 export const PROCUREMENT_FILE_TYPES: Record<string, string> = {

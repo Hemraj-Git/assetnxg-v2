@@ -2,6 +2,7 @@ import "server-only";
 
 import { loadPeopleNames } from "@/lib/people-names";
 import type { DashInput, DashPo, DashRequisition } from "@/lib/procurement-dashboard";
+import { loadPartsToRequest, loadPayments } from "@/lib/payments-server";
 import { loadPurchaseOrders } from "@/lib/purchase-orders-server";
 import { loadRequisitions } from "@/lib/requisitions-server";
 import type { createClient } from "@/lib/supabase/server";
@@ -19,8 +20,10 @@ export async function loadProcurementDashboard(
   orgId: string,
   me: string,
   roles: readonly AppRole[],
+  /** Today, ISO, in the client's time zone. */
+  today: string,
 ): Promise<{ input: DashInput; events: DashEvent[] }> {
-  const [reqs, pos, extra, quotes, closed, rounds, receipts, settings, events, checks, units] = await Promise.all([
+  const [reqs, pos, extra, quotes, closed, rounds, receipts, settings, events, checks, units, payments, due, documents, evaluations, toAsk] = await Promise.all([
     loadRequisitions(supabase, orgId),
     loadPurchaseOrders(supabase, orgId),
     supabase.from("requisition_items").select("id, requisition_id, issued_qty").eq("organization_id", orgId),
@@ -36,6 +39,11 @@ export async function loadProcurementDashboard(
     supabase.from("requisition_events").select("id, at, summary, actor_id, requisition_id").eq("organization_id", orgId).order("at", { ascending: false }).limit(12),
     supabase.from("service_checks").select("po_id, status, asked_at, requisition_id").eq("organization_id", orgId).order("asked_at", { ascending: false }),
     supabase.from("issued_units").select("requester_id").eq("organization_id", orgId).is("registered_at", null),
+    loadPayments(supabase, orgId),
+    roles.includes("procurement_manager") ? loadPartsToRequest(supabase, orgId, today) : Promise.resolve([]),
+    supabase.from("po_document_checks").select("po_id").eq("organization_id", orgId).eq("status", "pending"),
+    supabase.from("vendor_evaluations").select("po_id").eq("organization_id", orgId),
+    supabase.from("purchase_orders").select("id, requisition_id").eq("organization_id", orgId).not("evaluation_asked_at", "is", null),
   ]);
 
   const quoteCount = new Map<string, number>();
@@ -87,6 +95,13 @@ export async function loadProcurementDashboard(
     else if (requesterOf.get(p.requisitionId) === me) services.mineToCheck += 1;
   }
 
+  // Payments, documents and evaluations (owner, 01-12-2026).
+  const paise = (n: number) => Math.round(n * 100);
+  const mine = payments.filter((p) => p.myApprovalId);
+  const toPay = payments.filter((p) => p.status === "approved" || p.status === "part_paid");
+  const orderedPos = new Set(pos.filter((p) => ordered.has(p.requisitionId) && p.status !== "cancelled").map((p) => p.id));
+  const evaluated = new Set((evaluations.data ?? []).map((e) => e.po_id));
+
   const requisitions: DashRequisition[] = reqs.map((r) => ({
     id: r.id,
     status: r.status,
@@ -116,6 +131,15 @@ export async function loadProcurementDashboard(
       toIssue: toIssue.size,
       services,
       toRegister: { mine: (units.data ?? []).filter((u) => u.requester_id === me).length, all: (units.data ?? []).length },
+      payments: {
+        toRequest: { count: due.length, amount: due.reduce((n, d) => n + paise(d.left), 0) / 100 },
+        sentBack: payments.filter((p) => p.status === "sent_back").length,
+        mine: { count: mine.length, amount: mine.reduce((n, p) => n + paise(p.amount), 0) / 100 },
+        toPay: { count: toPay.length, amount: toPay.reduce((n, p) => n + paise(p.amount) - paise(p.paid), 0) / 100 },
+      },
+      documentsToCheck: (documents.data ?? []).filter((d) => orderedPos.has(d.po_id)).length,
+      // Never the requester's own order.
+      toEvaluate: (toAsk.data ?? []).filter((p) => !evaluated.has(p.id) && requesterOf.get(p.requisition_id) !== me).length,
       now: new Date().toISOString(),
     },
     events: (events.data ?? []).map((e) => ({

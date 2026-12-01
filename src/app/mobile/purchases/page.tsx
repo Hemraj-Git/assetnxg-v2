@@ -5,6 +5,7 @@ import { ChevronRight, Plus, ShoppingCart } from "lucide-react";
 import { ButtonLink, Card, CardTitle, EmptyState, IdText, ScreenHeader } from "@/components/field";
 import { formatDate } from "@/lib/dates";
 import { currencySymbol, formatAmount } from "@/lib/money";
+import { loadPayments } from "@/lib/payments-server";
 import { REQUEST_KIND_LABEL, REQUISITION_STATUS_LABEL, urgentClock } from "@/lib/procurement";
 import { loadRequisitions, type RequisitionRow } from "@/lib/requisitions-server";
 import { cn } from "cn";
@@ -40,7 +41,9 @@ async function Purchases() {
       </>
     );
   }
-  const [all, org, headed, toRegister] = await Promise.all([
+  const [payments, all, org, headed, toRegister] = await Promise.all([
+    // Payments waiting for my approval (owner, 01-12-2026). Nobody else sees any.
+    loadPayments(supabase, ctx.brand.id).then((list) => list.filter((p) => p.myApprovalId)),
     loadRequisitions(supabase, ctx.brand.id),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
     // The departments this person heads: "Your department's" counts only these
@@ -57,7 +60,7 @@ async function Purchases() {
   // requests, and (an HOD) the department's.
   const OPEN = ["submitted", "need_approved", "selection_pending", "spend_pending", "approved", "ordered"];
   const summary = [
-    { label: "Waiting for you", value: waiting.length, strong: waiting.length > 0 },
+    { label: "Waiting for you", value: waiting.length + payments.length, strong: waiting.length + payments.length > 0 },
     ...((toRegister.count ?? 0) > 0 ? [{ label: "Assets to register", value: toRegister.count ?? 0, strong: true }] : []),
     { label: "Your requests in progress", value: mine.filter((r) => OPEN.includes(r.status)).length },
     { label: "Ordered, on the way to you", value: mine.filter((r) => r.status === "ordered").length },
@@ -87,6 +90,31 @@ async function Purchases() {
               </ButtonLink>
             </div>
           </div>
+
+          {payments.length > 0 && (
+            <section aria-label="Payments to approve" className="flex flex-col gap-2">
+              <CardTitle as="h2">Payments to approve ({payments.length})</CardTitle>
+              <div className="flex flex-col gap-2 lg:grid lg:grid-cols-2">
+                {payments.map((p) => (
+                  <Link key={p.id} href={`/mobile/purchases/payments/${p.id}`} className="no-underline">
+                    <Card className="flex-row items-center gap-3">
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="flex items-center gap-2">
+                          <IdText>{p.code}</IdText>
+                          <span className="text-sm text-text-2">{p.poCode}</span>
+                        </span>
+                        <span className="truncate text-[17px] font-semibold text-text">{p.vendorName}</span>
+                        <span className="text-[15px] font-semibold text-primary-ink tabular-nums">
+                          {p.partLabel} · {currency} {formatAmount(p.amount)}
+                        </span>
+                      </span>
+                      <ChevronRight className="h-5 w-5 shrink-0 text-text-2" strokeWidth={2} aria-hidden />
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
           {waiting.length > 0 && (
             <section aria-label="Waiting for your approval" className="flex flex-col gap-2">

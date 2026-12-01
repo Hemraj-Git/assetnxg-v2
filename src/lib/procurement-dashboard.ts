@@ -45,6 +45,19 @@ export type DashInput = {
   services: { toAsk: number; notSatisfactory: number; toMark: number; /** With me to check. */ mineToCheck: number };
   /** Assets issued and not registered yet: mine, and everyone's. */
   toRegister: { mine: number; all: number };
+  /** Payments (owner, 01-12-2026), as far as this person sees them. */
+  payments: {
+    /** Parts due and not asked for, and requests sent back. */
+    toRequest: { count: number; amount: number };
+    sentBack: number;
+    /** Waiting for my approval. */
+    mine: { count: number; amount: number };
+    /** Approved, not paid in full. */
+    toPay: { count: number; amount: number };
+  };
+  /** Documents still to come from vendors, and vendors to evaluate. */
+  documentsToCheck: number;
+  toEvaluate: number;
   /** For the 48-hour aim of urgent requests. */
   now: string;
 };
@@ -53,6 +66,7 @@ export type Tile = { key: string; label: string; count: number; href: string; hi
 
 const REQ = "/admin/procurement/requisitions";
 const PO = "/admin/procurement/purchase-orders";
+const PAY = "/admin/procurement/payments";
 const q = (base: string, params: Record<string, string>) => `${base}?${new URLSearchParams(params).toString()}`;
 
 /** "Waiting for you": the tiles for this person's roles, in the order they work. */
@@ -78,6 +92,9 @@ export function waitingTiles(input: DashInput): Tile[] {
     tiles.push({ key: "select", label: "Quotations for you to select", count: selecting.length, href: q(REQ, { view: "waiting" }) });
   }
 
+  if (input.payments.mine.count) {
+    tiles.push({ key: "pay-approve", label: "Payments for you to approve", count: input.payments.mine.count, amount: input.payments.mine.amount, href: q(PAY, { view: "waiting" }) });
+  }
   if (input.services.mineToCheck) {
     tiles.push({ key: "check-work", label: "Work for you to check", count: input.services.mineToCheck, href: q(REQ, { view: "mine" }), hint: "Answer it in the phone app" });
   }
@@ -142,7 +159,17 @@ export function waitingTiles(input: DashInput): Tile[] {
     tiles.push({ key: "issue", label: "Requests to issue to the requester", count: input.toIssue, href: q(PO, {}) });
   }
 
+  if (has("procurement_manager")) {
+    tiles.push({ key: "pay-ask", label: "Payments to ask for", count: input.payments.toRequest.count, amount: input.payments.toRequest.amount, href: q(PAY, { view: "to_request" }) });
+    if (input.payments.sentBack) tiles.push({ key: "pay-back", label: "Payments sent back", count: input.payments.sentBack, href: q(PAY, { view: "to_request" }) });
+  }
+  if (has("procurement_executive") || has("procurement_manager")) {
+    tiles.push({ key: "documents", label: "Documents to check", count: input.documentsToCheck, href: q(PO, {}), hint: "On orders with a vendor" });
+    if (input.toEvaluate) tiles.push({ key: "evaluate", label: "Vendors to evaluate", count: input.toEvaluate, href: q(PO, { view: "all" }) });
+  }
+
   if (has("accounts")) {
+    tiles.push({ key: "pay", label: "Payments to make", count: input.payments.toPay.count, amount: input.payments.toPay.amount, href: q(PAY, { view: "to_pay" }) });
     const waiting = input.pos.filter((p) => p.myApprovalId);
     tiles.push({
       key: "po-approve",

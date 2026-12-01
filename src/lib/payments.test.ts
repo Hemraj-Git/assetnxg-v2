@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import {
+  documentsText,
+  dueText,
+  duesFor,
+  inPaymentView,
+  leftToRequest,
+  lowCriteria,
+  partAmounts,
+  partState,
+  planForKind,
+  ratingAverage,
+  readAmount,
+  readPlanParts,
+  scheduleProblem,
+  totalPercent,
+  vendorScore,
+  type PartDraft,
+  type Ratings,
+  type SchedulePart,
+} from "./payments";
+
+const part = (over: Partial<PartDraft> = {}): PartDraft => ({ label: "Part", percent: "100", due: "after_receipt", days: "0", date: "", ...over });
+const three = [part({ percent: "33.33", due: "advance" }), part({ percent: "33.33", due: "on_delivery" }), part({ percent: "33.34" })];
+
+describe("the payment schedule", () => {
+  it("adds up exactly: 33.33 + 33.33 + 33.34 is 100", () => {
+    expect(totalPercent(three)).toBe(100);
+    expect(scheduleProblem(three)).toBeNull();
+    expect(totalPercent([part({ percent: "x" })])).toBeNull();
+  });
+  it("refuses 99% and 101%, no parts, 11 parts, 0% and a missing name", () => {
+    expect(scheduleProblem([part({ percent: "50" }), part({ percent: "49" })])).toContain("99%");
+    expect(scheduleProblem([part({ percent: "50" }), part({ percent: "51" })])).toContain("101%");
+    expect(scheduleProblem([])).toContain("1 to 10");
+    expect(scheduleProblem(Array.from({ length: 11 }, () => part({ percent: "9" })))).toContain("1 to 10");
+    expect(scheduleProblem([part({ percent: "0" })])).toContain("above 0");
+    expect(scheduleProblem([part({ percent: "33.333" })])).toContain("above 0");
+    expect(scheduleProblem([part({ label: " " })])).toContain("name");
+  });
+  it("a date only on a PO; no dispatch or delivery on a service; up to 365 days", () => {
+    expect(scheduleProblem([part({ due: "on_date", date: "31-12-2026" })])).toBeNull();
+    expect(scheduleProblem([part({ due: "on_date" })])).toContain("DD-MM-YYYY");
+    expect(scheduleProblem([part({ due: "on_date", date: "31-12-2026" })], { plan: true })).toContain("plan");
+    expect(scheduleProblem([part({ due: "on_delivery" })], { service: true })).toContain("service");
+    expect(scheduleProblem([part({ days: "366" })])).toContain("365");
+  });
+  it("rounds as the database does: the last part takes the difference", () => {
+    expect(partAmounts(three, 1000.01)).toEqual([333.3, 333.3, 333.41]);
+    expect(partAmounts([part({ percent: "30" }), part({ percent: "40" }), part({ percent: "30" })], 1000.01)).toEqual([300, 400, 300.01]);
+    for (const total of [0.01, 1, 99.99, 123456.78, 10000000.01]) {
+      const sum = partAmounts(three, total).reduce((a, b) => a + Math.round(b * 100), 0);
+      expect(sum).toBe(Math.round(total * 100));
+    }
+  });
+  it("reads a stored plan, and fits it to a service", () => {
+    const plan = readPlanParts([{ label: "A", percent: 60, due: "on_delivery", days: 5 }, { label: "B", percent: 40, due: "advance" }, { bad: 1 }, null]);
+    expect(plan).toEqual([part({ label: "A", percent: "60", due: "on_delivery", days: "5" }), part({ label: "B", percent: "40", due: "advance" })]);
+    expect(planForKind(plan, true).map((p) => p.due)).toEqual(["after_receipt", "advance"]);
+    expect(planForKind(plan, false).map((p) => p.due)).toEqual(["on_delivery", "advance"]);
+    expect(readPlanParts("x")).toEqual([]);
+  });
+  it("says when a part is due", () => {
+    expect(dueText({ due: "after_receipt", daysAfter: 15, dueDate: null })).toBe("After everything is received, within 15 days");
+    expect(dueText({ due: "after_receipt", daysAfter: 0, dueDate: null }, true)).toBe("After the work is accepted");
+    expect(dueText({ due: "on_date", daysAfter: 0, dueDate: "2026-12-31" })).toBe("On 31-12-2026");
+    expect(duesFor(true).map((d) => d.value)).toEqual(["advance", "after_receipt", "on_date"]);
+  });
+});
+
+describe("a part on its way to being paid", () => {
+  const p = (over: Partial<SchedulePart>): SchedulePart => ({
+    id: "1", position: 1, label: "Advance", percent: 30, amount: 300, due: "advance", daysAfter: 0, dueDate: null, eventOn: null, payBy: null, requested: 0, paid: 0, ...over,
+  });
+  const today = "2026-12-05";
+  it("not due, due, overdue, asked for, part paid, paid", () => {
+    expect(partState(p({}), today).text).toBe("Not due yet");
+    expect(partState(p({ eventOn: "2026-12-06", payBy: "2026-12-06" }), today).text).toBe("Not due yet");
+    expect(partState(p({ eventOn: "2026-12-05", payBy: "2026-12-05" }), today).text).toBe("Due now");
+    expect(partState(p({ eventOn: "2026-12-01", payBy: "2026-12-31" }), today)).toEqual({ text: "Due, pay by 31-12-2026", tone: "warning" });
+    expect(partState(p({ eventOn: "2026-11-01", payBy: "2026-12-04" }), today).tone).toBe("danger");
+    expect(partState(p({ eventOn: "2026-12-01", requested: 300 }), today).text).toBe("Asked for");
+    expect(partState(p({ eventOn: "2026-12-01", requested: 300, paid: 100 }), today).text).toBe("Part paid");
+    expect(partState(p({ requested: 300, paid: 300 }), today).text).toBe("Paid");
+    expect(partState(p({ amount: 0 }), today).text).toBe("Paid");
+  });
+  it("what is left to ask for, counted in paise", () => {
+    expect(leftToRequest({ amount: 0.3, requested: 0.1 })).toBe(0.2);
+    expect(leftToRequest({ amount: 300, requested: 300 })).toBe(0);
+  });
+  it("reads a typed amount", () => {
+    expect(readAmount("1,000.50", 2000)).toEqual({ value: 1000.5 });
+    expect(readAmount("300.01", 300)).toEqual({ error: "Only 300.00 is left." });
+    for (const bad of ["", "0", "x", "1.005", "-5"]) expect(readAmount(bad, 2000)).toHaveProperty("error");
+  });
+  it("puts each request on one list; a sent-back one is the Manager's", () => {
+    expect(inPaymentView("sent_back", "to_request")).toBe(true);
+    expect(inPaymentView("pending_approval", "waiting")).toBe(true);
+    expect(inPaymentView("part_paid", "to_pay")).toBe(true);
+    expect(inPaymentView("paid", "to_pay")).toBe(false);
+    expect(inPaymentView("cancelled", "all")).toBe(true);
+  });
+});
+
+describe("documents and evaluation", () => {
+  const r = (n: number, over: Partial<Ratings> = {}): Ratings => ({ quality: n, price: n, delivery: n, support: n, compliance: n, past_performance: n, ...over });
+  it("counts the documents", () => {
+    expect(documentsText([{ status: "received" }, { status: "pending" }, { status: "waived" }])).toBe("1 of 3 received, 1 not needed");
+    expect(documentsText([{ status: "received" }])).toBe("1 of 1 received");
+  });
+  it("averages the six to 2 decimals, and flags a 1", () => {
+    const x: Ratings = { quality: 5, price: 4, delivery: 4, support: 3, compliance: 5, past_performance: 4 };
+    expect(ratingAverage(x)).toBe(4.17);
+    expect(lowCriteria(x)).toEqual([]);
+    expect(lowCriteria(r(3, { support: 1 }))).toEqual(["support"]);
+  });
+  it("a vendor's score over its evaluations", () => {
+    expect(vendorScore([])).toBeNull();
+    expect(vendorScore([r(5), r(2, { quality: 1 })])).toEqual({ average: 3.42, count: 2, by: r(3.5, { quality: 3 }) });
+  });
+});

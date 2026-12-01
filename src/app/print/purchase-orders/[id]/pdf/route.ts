@@ -3,6 +3,8 @@ import { getOrgContext } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { formatAmount } from "@/lib/money";
+import { dueText } from "@/lib/payments";
+import { loadSchedule } from "@/lib/payments-server";
 import { buildPoPdf } from "@/lib/po-pdf";
 import { CHECK_HEADING_LABEL, DELIVERY_METHOD_LABEL, PAYMENT_MODE_LABEL, PO_STATUS_LABEL, deskAccess } from "@/lib/procurement";
 import { loadPurchaseOrder } from "@/lib/purchase-orders-server";
@@ -18,10 +20,11 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/print/purcha
   if (!isId(id)) return new Response("Not found", { status: 404 });
 
   const supabase = await createClient({ orgId: org.brand.id });
-  const [po, settings, proc] = await Promise.all([
+  const [po, settings, proc, schedule] = await Promise.all([
     loadPurchaseOrder(supabase, org.brand.id, id),
     supabase.from("organizations").select("currency").eq("id", org.brand.id).maybeSingle(),
     supabase.from("procurement_settings").select("org_address, invoice_to_address, gst_no, delivery_phone").eq("organization_id", org.brand.id).maybeSingle(),
+    loadSchedule(supabase, org.brand.id, id),
   ]);
   if (!po) return new Response("Not found", { status: 404 });
 
@@ -62,6 +65,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/print/purcha
     paymentMode: po.paymentMode ? PAYMENT_MODE_LABEL[po.paymentMode] : null,
     deliveryTerms: po.deliveryTerms,
     paymentTerms: po.paymentTerms,
+    schedule: schedule.map((s) => ({ label: s.label, percent: String(s.percent), amount: formatAmount(s.amount), due: dueText(s, po.kind === "service") })),
     terms: po.terms,
     notes: po.notes,
     issuedBy: po.issuedByName,

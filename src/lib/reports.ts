@@ -20,7 +20,9 @@ export type ReportKey =
   | "spares"
   | "procurement-departments"
   | "purchase-register"
-  | "department-spend";
+  | "department-spend"
+  | "payments"
+  | "vendor-performance";
 
 export type FilterKind = "dates" | "place" | "asset" | "person" | "department" | "type";
 
@@ -51,6 +53,9 @@ export const REPORTS: ReportDef[] = [
   { key: "procurement-departments", title: "Procurement by department", description: "Requests raised, completed and rejected, and what was ordered (assets, consumables, services) per department.", group: "Procurement", module: "procurement", filters: ["dates", "department", "type"], dateLabel: "Raised / sent" },
   { key: "purchase-register", title: "Purchase register", description: "Every line sent to a vendor: department, requester, type, category, vendor, quantity and value with GST.", group: "Procurement", module: "procurement", filters: ["dates", "department", "type"], dateLabel: "Sent to the vendor" },
   { key: "department-spend", title: "Department spend by month", description: "Value ordered per department, month by month, split by assets, consumables and services.", group: "Procurement", module: "procurement", filters: ["dates", "department", "type"], dateLabel: "Sent to the vendor" },
+  // Payments and vendors (owner, 01-12-2026).
+  { key: "payments", title: "Payments", description: "Each part of each purchase order: when it falls due, what was asked for, paid (with TDS) and is outstanding, by vendor and department.", group: "Procurement", module: "procurement", filters: ["dates", "department"], dateLabel: "Sent to the vendor" },
+  { key: "vendor-performance", title: "Vendor performance", description: "Each vendor's average rating on the six criteria, orders evaluated and 1s given.", group: "Procurement", module: "procurement", filters: ["dates"], dateLabel: "Evaluated" },
 ];
 
 export const reportsFor = (modules: readonly AppModule[]) => REPORTS.filter((r) => moduleEnabled(r.module, modules));

@@ -5,9 +5,9 @@ const today = "2026-11-19";
 const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
 describe("catalogue", () => {
-  it("has the 11 reports of v1 and 3 for procurement by department, with unique keys", () => {
-    expect(REPORTS).toHaveLength(14);
-    expect(new Set(REPORTS.map((r) => r.key)).size).toBe(14);
+  it("has the 11 reports of v1, 3 by department and 2 for payments and vendors, with unique keys", () => {
+    expect(REPORTS).toHaveLength(16);
+    expect(new Set(REPORTS.map((r) => r.key)).size).toBe(16);
     expect(reportsFor(["procurement"]).map((r) => r.key)).toEqual(expect.arrayContaining(["procurement-departments", "purchase-register", "department-spend"]));
   });
   it("shows only the reports whose module is on", () => {
@@ -22,7 +22,7 @@ describe("catalogue", () => {
 describe("who opens which report", () => {
   it("Admins open all; the procurement roles only the procurement ones", () => {
     const pm = { admin: false, reports: true };
-    expect(REPORTS.filter((r) => canOpenReport(r, pm)).map((r) => r.key)).toEqual(["procurement-departments", "purchase-register", "department-spend"]);
+    expect(REPORTS.filter((r) => canOpenReport(r, pm)).map((r) => r.key)).toEqual(["procurement-departments", "purchase-register", "department-spend", "payments", "vendor-performance"]);
     expect(REPORTS.every((r) => canOpenReport(r, { admin: true, reports: true }))).toBe(true);
     expect(REPORTS.some((r) => canOpenReport(r, { admin: false, reports: false }))).toBe(false);
   });

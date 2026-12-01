@@ -19,6 +19,7 @@ import {
   Tag,
   Truck,
   Users,
+  Wallet,
   Wrench,
 } from "lucide-react";
 import { moduleEnabled, type AppModule, type ModuleRequirement } from "@/lib/modules";
@@ -95,6 +96,7 @@ export const NAV: NavGroup[] = [
       { label: "Overview", href: "/admin/procurement", icon: LayoutDashboard, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "Purchase orders", href: "/admin/procurement/purchase-orders", icon: FileText, phase: 5, module: "procurement", audience: "procurement", built: true },
+      { label: "Payments", href: "/admin/procurement/payments", icon: Wallet, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "Assets to register", href: "/admin/procurement/assets-to-register", icon: Box, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
       { label: "PO terms", href: "/admin/procurement/po-terms", icon: ScrollText, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
     ],

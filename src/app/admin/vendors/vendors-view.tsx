@@ -36,6 +36,7 @@ import type { TableParams } from "@/lib/table-params";
 import { deleteVendor, saveVendor } from "./actions";
 import type { CategoryOption } from "./data";
 import { VENDORS_TABLE, type VendorRow } from "./vendors-table";
+import { VendorEvaluations } from "./vendor-evaluations";
 
 export function VendorsView({
   rows,
@@ -221,6 +222,9 @@ export function VendorsView({
                   ]}
                 />
               </DrawerSection>
+              <DrawerSection title={`Evaluations (${open.evaluations.length})`}>
+                <VendorEvaluations list={open.evaluations} />
+              </DrawerSection>
               <DrawerSection title={`Warranty and AMC contracts (${open.contracts.length})`}>
                 {open.contracts.length === 0 ? (
                   <p className="text-small text-text-2">
@@ -336,7 +340,7 @@ export function VendorDialog({
               <TextField label="GSTIN" name="gstin" optional maxLength={15} defaultValue={vendor?.gstin ?? ""} help="Printed on the purchase order." />
               <TextField label="Alternative phone" name="alt_phone" type="tel" optional maxLength={20} defaultValue={vendor?.altPhone ?? ""} />
             </div>
-            <TextField label="Bank details" name="bank_details" optional maxLength={500} defaultValue={vendor?.bankDetails ?? ""} help="Bank, account number and IFSC, for payment." />
+            <TextField label="Bank details" name="bank_details" optional maxLength={500} defaultValue={vendor?.bankDetails ?? ""} help="Bank, account number and IFSC. Only Admins and the people who handle payments see it." />
 
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1 text-[13px] leading-[18px] font-medium">

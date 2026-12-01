@@ -8,6 +8,7 @@ import {
   cheapestMatching,
   deskAccess,
   hoursSince,
+  isOpenPo,
   itemProblem,
   itemsTotal,
   parseAmount,
@@ -50,7 +51,19 @@ describe("desk access", () => {
   });
 });
 
+describe("an order going ahead", () => {
+  it("a received one still is: it has to be issued and paid; closed and cancelled aren't", () => {
+    expect((["draft", "pending_approval", "approved", "issued", "acknowledged", "part_received", "received"] as const).every(isOpenPo)).toBe(true);
+    expect(isOpenPo("closed") || isOpenPo("cancelled")).toBe(false);
+  });
+});
+
 describe("who approves what", () => {
+  it("payment steps don't change who approves a request", () => {
+    const steps = [step({ stage: "need", position: 1, label: "HOD" }), step({ stage: "payment", position: 1, label: "Dean", amountFrom: 5000 })];
+    expect(bandPreview(steps, "standard")).toEqual([{ band: "Any amount", chain: ["HOD"] }]);
+  });
+
   it("says who a step is for", () => {
     expect(approverText({ approverKind: "department_head", roles: [] })).toBe("Head of the requester's department");
     expect(approverText({ approverKind: "role", roles: ["dean", "director"] })).toBe("Dean or Director");

@@ -159,6 +159,14 @@ export function QuotationsSection({
                   )
                 }
               />
+              {live.some((q) => q.vendorAverage) && (
+                <Row
+                  label="Vendor's rating"
+                  quotes={live}
+                  chosen={req.chosenQuotationId}
+                  value={(q) => (q.vendorAverage ? `${q.vendorAverage.average.toFixed(2)} of 5 (${q.vendorAverage.count})` : "—")}
+                />
+              )}
               <Row
                 label="Meets the specification"
                 quotes={live}

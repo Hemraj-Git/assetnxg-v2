@@ -16,6 +16,7 @@ import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, ITEM_TYPE_LABEL, isEditable, isWithdrawable, quoteExpired, sendBackText, urgentClock, type ApprovalStage, type ApprovalStatus } from "@/lib/procurement";
+import { DOCUMENT_STATUS_LABEL, documentsText } from "@/lib/payments";
 import { createPurchaseOrder } from "@/lib/po-actions";
 import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
 import type { ApprovalStep, RequisitionDetail, RequisitionRow } from "@/lib/requisitions-server";
@@ -367,6 +368,19 @@ export function RequisitionsView({
                         <span className="id">{i.code}</span> · {when(i.issuedAt)}
                         {i.issuedByName ? ` · ${i.issuedByName}` : ""}
                         <span className="block text-small text-text-2">{i.lines.map((l) => `${l.quantity} ${l.unit} ${l.description}`).join(", ")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </DrawerSection>
+              )}
+              {open.documents.length > 0 && (
+                <DrawerSection title="Documents from the vendor">
+                  <p className="text-small text-text-2">{documentsText(open.documents)}</p>
+                  <ul className="flex flex-col gap-1 text-cell">
+                    {open.documents.map((d) => (
+                      <li key={d.id}>
+                        {d.label} <span className="text-text-3">· {DOCUMENT_STATUS_LABEL[d.status]}</span>
+                        {d.status === "waived" && d.note ? <span className="block text-small text-text-2">“{d.note}”</span> : null}
                       </li>
                     ))}
                   </ul>

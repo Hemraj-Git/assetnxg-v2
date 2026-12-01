@@ -28,9 +28,9 @@ export async function saveStep(input: StepInput): Promise<ActionState> {
   const { ctx, supabase } = await requireAdminModule("procurement");
   if (input.id !== null && !isId(input.id)) return fail(TRY_AGAIN);
   if (input.route !== "standard" && input.route !== "urgent") return fail(TRY_AGAIN);
-  if (input.stage !== "need" && input.stage !== "spend" && input.stage !== "po") return fail(TRY_AGAIN);
-  // Purchase-order steps are the same for both routes; they are kept as "standard".
-  if (input.stage === "po" && input.route !== "standard") return fail(TRY_AGAIN);
+  if (input.stage !== "need" && input.stage !== "spend" && input.stage !== "po" && input.stage !== "payment") return fail(TRY_AGAIN);
+  // Purchase-order and payment steps are the same for both routes; they are kept as "standard".
+  if ((input.stage === "po" || input.stage === "payment") && input.route !== "standard") return fail(TRY_AGAIN);
   const label = String(input.label ?? "").trim();
   if (!label) return fail("Name the step, e.g. \"Accounts\".");
   if (label.length > 80) return fail("Keep the name under 80 characters.");

@@ -13,6 +13,8 @@ import type { createClient } from "@/lib/supabase/server";
 import { DONE_BY_LABEL, PENDING_ASSIGNMENT, WORK_STATUS_LABEL } from "@/lib/work-orders";
 import { loadAssignees, type Assignee } from "../work-orders/data";
 import { FORMER_MEMBER } from "@/lib/people-names";
+import { CRITERIA, CRITERION_LABEL, dueText, lowCriteria, partState, vendorScore } from "@/lib/payments";
+import { loadEvaluations, loadSchedule } from "@/lib/payments-server";
 import { ITEM_TYPE_LABEL } from "@/lib/procurement";
 import { byDepartment, spendByMonth } from "@/lib/procurement-analytics";
 import { loadProcurementAnalytics } from "@/lib/procurement-analytics-server";
@@ -516,6 +518,109 @@ export async function loadReport(key: ReportKey, ctx: ReportContext): Promise<Re
           ? sumRows(rows, ["open_jobs", "overdue_jobs", "jobs_completed", "open_inspections", "inspections_completed"], { person: "Total" })
           : undefined,
         note: "Completed counts are for the dates chosen; open work is counted whatever its date.",
+      };
+    }
+
+    case "payments": {
+      const bounds = { from: dayBoundsUtc(f.from, timeZone).from, to: dayBoundsUtc(f.to, timeZone).to };
+      const pos = await supabase
+        .from("purchase_orders")
+        .select("id, code, vendor_id, requisition_id, issued_at")
+        .eq("organization_id", orgId)
+        .neq("status", "cancelled")
+        .gte("issued_at", bounds.from)
+        .lte("issued_at", bounds.to)
+        .order("issued_at")
+        .limit(2000);
+      if (pos.error) throw new Error(`Could not load the report: ${pos.error.message}`);
+      const list = pos.data ?? [];
+      const ids = list.map((p) => p.id);
+      const [vendors, reqs, depts, requests, schedules] = await Promise.all([
+        ids.length ? supabase.from("vendors").select("id, name").in("id", [...new Set(list.map((p) => p.vendor_id))]) : Promise.resolve({ data: [] }),
+        ids.length ? supabase.from("requisitions").select("id, department_id, kind").in("id", [...new Set(list.map((p) => p.requisition_id))]) : Promise.resolve({ data: [] }),
+        supabase.from("departments").select("id, name").eq("organization_id", orgId),
+        ids.length ? supabase.from("payment_requests").select("id, part_id").in("po_id", ids) : Promise.resolve({ data: [] }),
+        Promise.all(list.map((p) => loadSchedule(supabase, orgId, p.id))),
+      ]);
+      const reqIds = (requests.data ?? []).map((r) => r.id);
+      const made = reqIds.length ? ((await supabase.from("po_payments").select("payment_request_id, kind, tds").in("payment_request_id", reqIds)).data ?? []) : [];
+      const partOf = new Map((requests.data ?? []).map((r) => [r.id, r.part_id]));
+      const tds = new Map<string, number>();
+      for (const m of made) {
+        const part = partOf.get(m.payment_request_id);
+        if (part) tds.set(part, (tds.get(part) ?? 0) + (m.kind === "payment" ? 1 : -1) * Math.round(Number(m.tds) * 100));
+      }
+      const vendor = new Map((vendors.data ?? []).map((v) => [v.id, v.name]));
+      const req = new Map((reqs.data ?? []).map((r) => [r.id, r]));
+      const dept = new Map((depts.data ?? []).map((d) => [d.id, d.name]));
+      const today = todayIso(timeZone);
+      const rows = list.flatMap((p, i) => {
+        const r = req.get(p.requisition_id);
+        if (f.department && r?.department_id !== f.department) return [];
+        return schedules[i].map((s) => ({
+          sent_on: todayIso(timeZone, new Date(p.issued_at!)),
+          po: p.code,
+          vendor: vendor.get(p.vendor_id) ?? "—",
+          department: r ? (dept.get(r.department_id) ?? "—") : "—",
+          part: s.label,
+          due: dueText(s, r?.kind === "service"),
+          pay_by: s.payBy,
+          state: partState(s, today).text,
+          amount: s.amount,
+          requested: s.requested,
+          paid: s.paid,
+          tds: (tds.get(s.id) ?? 0) / 100,
+          outstanding: Math.round(s.amount * 100 - s.paid * 100) / 100,
+        }));
+      });
+      const sum = (k: "amount" | "requested" | "paid" | "tds" | "outstanding") => rows.reduce((n, r) => n + Math.round(r[k] * 100), 0) / 100;
+      return {
+        columns: [
+          { key: "sent_on", label: "Sent", kind: "date" },
+          { key: "po", label: "PO", kind: "id" },
+          { key: "vendor", label: "Vendor", kind: "text" },
+          { key: "department", label: "Department", kind: "text" },
+          { key: "part", label: "Part", kind: "text" },
+          { key: "due", label: "Due", kind: "text" },
+          { key: "pay_by", label: "Pay by", kind: "date" },
+          { key: "state", label: "State", kind: "text" },
+          { key: "amount", label: "Amount", kind: "money" },
+          { key: "requested", label: "Asked for", kind: "money" },
+          { key: "paid", label: "Paid", kind: "money" },
+          { key: "tds", label: "of it TDS", kind: "money" },
+          { key: "outstanding", label: "Outstanding", kind: "money" },
+        ],
+        rows,
+        totals: { po: "Total", amount: sum("amount"), requested: sum("requested"), paid: sum("paid"), tds: sum("tds"), outstanding: sum("outstanding") },
+        note: "Paid is before TDS is taken off. Orders made before payment schedules have no parts and are left out.",
+      };
+    }
+
+    case "vendor-performance": {
+      const list = (await loadEvaluations(supabase, orgId)).filter((e) => {
+        const on = todayIso(timeZone, new Date(e.evaluatedAt));
+        return on >= f.from && on <= f.to;
+      });
+      const ids = [...new Set(list.map((e) => e.vendorId))];
+      const vendors = ids.length ? ((await supabase.from("vendors").select("id, code, name").in("id", ids)).data ?? []) : [];
+      const rows = vendors
+        .map((v) => {
+          const mine = list.filter((e) => e.vendorId === v.id);
+          const score = vendorScore(mine.map((e) => e.ratings))!;
+          return { code: v.code, vendor: v.name, orders: score.count, average: score.average, ...score.by, ones: mine.reduce((n, e) => n + lowCriteria(e.ratings).length, 0) };
+        })
+        .sort((a, b) => b.average - a.average || a.vendor.localeCompare(b.vendor));
+      return {
+        columns: [
+          { key: "code", label: "Number", kind: "id" },
+          { key: "vendor", label: "Vendor", kind: "text" },
+          { key: "orders", label: "Orders evaluated", kind: "number" },
+          { key: "average", label: "Average (of 5)", kind: "number" },
+          ...CRITERIA.map((c): ReportColumn => ({ key: c, label: CRITERION_LABEL[c], kind: "number" })),
+          { key: "ones", label: "Ratings of 1", kind: "number" },
+        ],
+        rows,
+        note: "Rated 1 to 5 by the Procurement Executive or Manager once the requisition is completed.",
       };
     }
 

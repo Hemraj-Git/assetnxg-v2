@@ -98,9 +98,9 @@ export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
 };
 
 /** Stages on "Who approves what". */
-export const STEP_STAGE_LABEL = { need: "The need", spend: "The purchase", po: "The purchase order" } as const;
+export const STEP_STAGE_LABEL = { need: "The need", spend: "The purchase", po: "The purchase order", payment: "The payment" } as const;
 /** Stages of a request's steps: the step stages plus the HOD's selection. */
-export const STAGE_LABEL = { need: "The need", selection: "Selection", spend: "The purchase", po: "The purchase order" } as const;
+export const STAGE_LABEL = { need: "The need", selection: "Selection", spend: "The purchase", po: "The purchase order", payment: "The payment" } as const;
 export const ROUTE_LABEL = { standard: "Standard", urgent: "Urgent" } as const;
 export type Stage = keyof typeof STEP_STAGE_LABEL;
 export type ApprovalStage = keyof typeof STAGE_LABEL;
@@ -168,7 +168,8 @@ export function chainFor(steps: readonly StepLike[], route: Route, amount: numbe
  * amounts where it changes. "Under ₹1,00,000: HOD → PM → Accounts".
  */
 export function bandPreview(steps: readonly StepLike[], route: Route, symbol = "₹"): { band: string; chain: string[] }[] {
-  const mine = steps.filter((s) => (s.route === route || s.stage === "po") && s.active);
+  // Payments have their own steps and amounts, shown on their own.
+  const mine = steps.filter((s) => s.stage !== "payment" && (s.route === route || s.stage === "po") && s.active);
   const cuts = [...new Set(mine.flatMap((s) => [s.amountFrom, s.amountTo]).filter((n): n is number => n !== null && n > 0))].sort((a, b) => a - b);
   // Bands (0, c1], (c1, c2], …, (ck, ∞): each is judged at an amount inside it.
   const starts = [0, ...cuts];
@@ -361,9 +362,10 @@ export const PO_STATUS_TONE: Record<PoStatus, Tone> = {
   cancelled: "neutral",
 };
 
-/** Still going ahead (not received in full, closed or cancelled). */
+/** Still going ahead: received ones too, until everything is issued and paid
+ *  (owner, 01-12-2026: an order closes only once it is fully paid). */
 export const isOpenPo = (s: PoStatus) =>
-  s === "draft" || s === "pending_approval" || s === "approved" || s === "issued" || s === "acknowledged" || s === "part_received";
+  s === "draft" || s === "pending_approval" || s === "approved" || s === "issued" || s === "acknowledged" || s === "part_received" || s === "received";
 
 // ── Vendor updates between the PO going out and receiving (owner, 28-11-2026) ─
 export const VENDOR_UPDATE_KINDS = ["confirmed", "dispatched", "partly_dispatched", "delayed", "new_date", "work_started", "work_done", "note"] as const;

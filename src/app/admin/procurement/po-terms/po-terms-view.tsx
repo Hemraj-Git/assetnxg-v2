@@ -11,6 +11,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { saveChecklistItem, savePoDetails, saveTermTemplate, type TermsResult } from "@/lib/po-terms-actions";
 import { CHECK_HEADING_LABEL, TERM_SECTION_LABEL, type CheckHeading, type TermSection } from "@/lib/procurement";
 import { cn } from "cn";
+import { PaymentPlans, type PlanRow } from "./payment-plans";
 
 type Template = { id: string; section: TermSection; name: string; body: string; isDefault: boolean; active: boolean };
 type Check = { id: string; kind: "goods" | "service"; heading: CheckHeading; label: string; position: number; defaultOn: boolean; active: boolean };
@@ -21,12 +22,14 @@ export function PoTermsView({
   isAdmin,
   templates,
   checks,
+  plans,
   details,
 }: {
   canEdit: boolean;
   isAdmin: boolean;
   templates: Template[];
   checks: Check[];
+  plans: PlanRow[];
   details: Details;
 }) {
   const [notice, setNotice] = useState<TermsResult>({ error: null, success: null });
@@ -121,6 +124,8 @@ export function PoTermsView({
           </Panel>
         ))}
       </div>
+
+      <PaymentPlans plans={plans} canEdit={canEdit} onNotice={setNotice} />
 
       <DetailsPanel details={details} canEdit={isAdmin} onNotice={setNotice} />
 

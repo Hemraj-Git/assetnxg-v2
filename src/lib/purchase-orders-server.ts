@@ -159,6 +159,8 @@ export type PoDetail = PoRow & {
   checklist: PoCheck[];
   departmentName: string;
   requesterName: string;
+  requesterId: string | null;
+  vendorId: string;
   requisitionStatus: RequisitionStatus | null;
   quotationCode: string;
   deliveryAddress: string | null;
@@ -236,7 +238,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       .select("id, line_no, description, specs, quantity, unit, unit_price, tax_percent, line_total, received_quantity, requisition_item_id")
       .eq("po_id", id)
       .order("line_no"),
-    supabase.from("vendors").select("name, contact_person, phone, email, address, gstin, alt_phone, bank_details").eq("id", p.vendor_id).maybeSingle(),
+    supabase.from("vendors").select("name, contact_person, phone, email, address, gstin, alt_phone").eq("id", p.vendor_id).maybeSingle(),
     supabase.from("requisitions").select("code, title, status, department_id, requester_id, kind").eq("id", p.requisition_id).maybeSingle(),
     supabase.from("quotations").select("code").eq("id", p.quotation_id).maybeSingle(),
     supabase
@@ -264,6 +266,8 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
   const failed = lines.error ?? receipts.error ?? approvals.error ?? reqItems.error ?? issues.error;
   if (failed) throw new Error(`Could not load the purchase order: ${failed.message}`);
   const receiptRows = receipts.data ?? [];
+  // Bank details are read only by the payment roles and Admins (owner, 01-12-2026).
+  const bank = await supabase.from("vendor_bank_details").select("details").eq("vendor_id", p.vendor_id).maybeSingle();
   const updates = await supabase.from("po_vendor_updates").select("id, at, kind, note, new_date, ref, created_by").eq("po_id", id).order("at");
   const checks = await supabase
     .from("service_checks")
@@ -352,7 +356,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       address: vendor.data?.address ?? null,
       gstin: vendor.data?.gstin ?? null,
       altPhone: vendor.data?.alt_phone ?? null,
-      bankDetails: vendor.data?.bank_details ?? null,
+      bankDetails: bank.data?.details ?? null,
     },
     deliveryTerms: p.delivery_terms,
     paymentTerms: p.payment_terms,
@@ -361,6 +365,8 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
     checklist: readChecklist(p.checklist),
     departmentName: dept.data?.name ?? "—",
     requesterName: (req.data?.requester_id && names.get(req.data.requester_id)) || "Someone who has left",
+    requesterId: req.data?.requester_id ?? null,
+    vendorId: p.vendor_id,
     requisitionStatus: req.data?.status ?? null,
     quotationCode: quote.data?.code ?? "",
     deliveryAddress: p.delivery_address,

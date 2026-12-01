@@ -60,6 +60,8 @@ export type PoPdf = {
   paymentMode?: string | null;
   deliveryTerms?: string | null;
   paymentTerms?: string | null;
+  /** How it is paid (owner, 01-12-2026), each amount already written. */
+  schedule?: { label: string; percent: string; amount: string; due: string }[];
   terms: string | null;
   notes: string | null;
   issuedBy: string | null;
@@ -333,6 +335,38 @@ export async function buildPoPdf(po: PoPdf): Promise<Uint8Array> {
       y -= 3;
     }
     y -= 4;
+  }
+
+  // ── Payment schedule ──
+  const schedule = po.schedule ?? [];
+  if (schedule.length) {
+    band("Payment schedule");
+    const col = { label: MARGIN, due: MARGIN + 150, percent: right - 100, amount: right };
+    text("Part", col.label, 7.5, bold);
+    text("Due", col.due, 7.5, bold);
+    textRight("%", col.percent, 7.5, bold);
+    textRight(`Amount (${cur})`, col.amount, 7.5, bold);
+    y -= 12;
+    for (const s of schedule) {
+      const label = wrapText(s.label, regular, 9, col.due - col.label - 8);
+      const due = wrapText(s.due, regular, 9, col.percent - 40 - col.due);
+      ensure(11.5 * Math.max(label.length, due.length) + 4);
+      textRight(s.percent, col.percent, 9);
+      textRight(s.amount, col.amount, 9);
+      const rowTop = y;
+      for (const l of label) {
+        text(l, col.label, 9);
+        y -= 11.5;
+      }
+      const labelEnd = y;
+      y = rowTop;
+      for (const l of due) {
+        text(l, col.due, 9);
+        y -= 11.5;
+      }
+      y = Math.min(y, labelEnd) - 2;
+    }
+    y -= 6;
   }
 
   // ── Payment and terms ──

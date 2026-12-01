@@ -47,6 +47,10 @@ describe("buildPoPdf", () => {
       subtotal: "80,000.00",
       tax: "14,400.00",
       total: "94,400.00",
+      schedule: [
+        { label: "Advance", percent: "30", amount: "28,320.00", due: "In advance, before delivery" },
+        { label: "After everything is received", percent: "70", amount: "66,080.00", due: "After everything is received, within 15 days" },
+      ],
       terms: "Delivery within the date.\nPayment 30 days after receipt.",
       notes: null,
       issuedBy: "Asha Rao",

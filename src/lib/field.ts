@@ -72,6 +72,8 @@ export function fieldNotificationHref(
   if (n.refId && n.refTable === "service_requests") return `/mobile/requests/${n.refId}`;
   // Requisitions are raised and approved on the phone (owner, 19-11-2026).
   if (n.refId && n.refTable === "requisitions") return `/mobile/purchases/${n.refId}`;
+  // A payment is approved on the phone too (owner, 01-12-2026).
+  if (n.refId && n.refTable === "payment_requests") return `/mobile/purchases/payments/${n.refId}`;
   // A purchase order's notice opens the request it is for.
   if (n.refId && n.refTable === "purchase_orders") return `/mobile/purchases/po/${n.refId}`;
   const tab: FieldTab =

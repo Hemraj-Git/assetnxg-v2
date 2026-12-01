@@ -6,6 +6,7 @@ import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol, formatAmount } from "@/lib/money";
 import { ITEM_TYPE_LABEL, VENDOR_UPDATE_LABEL, type VendorUpdateKind, PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, cheapestMatching, isEditable, isWithdrawable, urgentClock } from "@/lib/procurement";
+import { DOCUMENT_STATUS_LABEL, documentsText } from "@/lib/payments";
 import { loadRequisition } from "@/lib/requisitions-server";
 import { requireField } from "../../field-context";
 import { FieldSkeleton } from "../../field-skeleton";
@@ -248,6 +249,24 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                   }}
                 />
               </div>
+            ) : null}
+
+            {r.documents.length ? (
+              <Card className="max-lg:order-2">
+                <CardTitle>Documents from the vendor</CardTitle>
+                <p className="m-0 text-[15px] text-text-2">
+                  {documentsText(r.documents)}
+                  {r.status === "ordered" && r.documents.some((d) => d.status === "pending") ? ". The request completes once they are all in." : "."}
+                </p>
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                  {r.documents.map((d) => (
+                    <li key={d.id} className="text-base">
+                      {d.label} <span className="text-text-3">· {DOCUMENT_STATUS_LABEL[d.status]}</span>
+                      {d.status === "waived" && d.note ? <span className="block text-sm text-text-2">“{d.note}”</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              </Card>
             ) : null}
 
             {r.issues.length || (mine && r.status === "ordered" && r.items.some((i) => i.accepted > i.issued)) ? (

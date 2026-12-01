@@ -2,6 +2,7 @@ import "server-only";
 
 import { contractState } from "@/lib/contracts";
 import { todayIso } from "@/lib/dates";
+import { loadEvaluations } from "@/lib/payments-server";
 import type { createClient } from "@/lib/supabase/server";
 import type { VendorContract, VendorRow } from "./vendors-table";
 
@@ -15,10 +16,12 @@ export async function loadVendors(
   orgId: string,
   timeZone: string,
 ): Promise<{ vendors: VendorRow[]; categories: CategoryOption[] }> {
-  const [v, c, k] = await Promise.all([
+  const [bank, evaluations, v, c, k] = await Promise.all([
+    supabase.from("vendor_bank_details").select("vendor_id, details").eq("organization_id", orgId),
+    loadEvaluations(supabase, orgId),
     supabase
       .from("vendors")
-      .select("id, code, name, category_ids, contact_person, phone, email, address, gstin, alt_phone, bank_details")
+      .select("id, code, name, category_ids, contact_person, phone, email, address, gstin, alt_phone")
       .eq("organization_id", orgId),
     supabase.from("categories").select("id, code, name").eq("organization_id", orgId),
     supabase
@@ -47,6 +50,7 @@ export async function loadVendors(
   if (c.error || !c.data) throw new Error(`Could not load categories: ${c.error?.message ?? "no data"}`);
 
   const categories = [...c.data].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+  const bankOf = new Map((bank.data ?? []).map((b) => [b.vendor_id, b.details]));
   const nameOf = new Map(categories.map((x) => [x.id, x.name]));
 
   const vendors: VendorRow[] = v.data.map((x) => ({
@@ -64,7 +68,8 @@ export async function loadVendors(
     address: x.address,
     gstin: x.gstin,
     altPhone: x.alt_phone,
-    bankDetails: x.bank_details,
+    bankDetails: bankOf.get(x.id) ?? null,
+    evaluations: evaluations.filter((e) => e.vendorId === x.id),
     contracts: (contractsOf.get(x.id) ?? []).sort((a, b) => b.endsOn.localeCompare(a.endsOn)),
   }));
 

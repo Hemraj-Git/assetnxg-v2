@@ -6,9 +6,11 @@ import { storedAssetFields } from "@/lib/categories";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol } from "@/lib/money";
 import { PO_STATUS_LABEL, REQUEST_KIND_LABEL, isOpenPo, type CheckHeading, type TermSection } from "@/lib/procurement";
+import { readPlanParts, vendorScore } from "@/lib/payments";
+import { loadDocumentChecks, loadEvaluations, loadPayments, loadSchedule } from "@/lib/payments-server";
 import { loadPurchaseOrder, loadPurchaseOrders, type PoRow } from "@/lib/purchase-orders-server";
 import { applyTableParams, formatCount, pageContaining, parseTableParams, type TableDefaults } from "@/lib/table-params";
-import { PoView } from "./po-view";
+import { PoView, type PoExtras } from "./po-view";
 
 export const metadata: Metadata = { title: "Purchase orders" };
 
@@ -61,6 +63,23 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
       ])
     : [null, { data: [] }, { data: [] }, { data: [] }];
   const openCount = all.filter((p) => isOpenPo(p.status)).length;
+  const noExtras: PoExtras = { schedule: [], payments: [], documents: [], evaluation: null, previous: null };
+  const [extras, plans] = open
+    ? await Promise.all([
+        Promise.all([
+          loadSchedule(supabase, ctx.brand.id, open.id),
+          loadPayments(supabase, ctx.brand.id, open.id),
+          loadDocumentChecks(supabase, open.id),
+          loadEvaluations(supabase, ctx.brand.id, { vendorIds: [open.vendorId] }),
+        ]).then(([schedule, payments, documents, evaluations]): PoExtras => {
+          const score = vendorScore(evaluations.filter((e) => e.poId !== open.id).map((e) => e.ratings));
+          return { schedule, payments, documents, evaluation: evaluations.find((e) => e.poId === open.id) ?? null, previous: score ? { average: score.average, count: score.count } : null };
+        }),
+        isPm
+          ? supabase.from("payment_plan_templates").select("id, name, parts, is_default").eq("organization_id", ctx.brand.id).eq("active", true).order("name")
+          : Promise.resolve({ data: [] }),
+      ])
+    : [noExtras, { data: [] }];
 
   return (
     <PageBody>
@@ -98,6 +117,10 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
           })),
         }}
         sparesOn={sparesOn}
+        extras={extras}
+        plans={(plans.data ?? []).map((p) => ({ id: p.id, name: p.name, parts: readPlanParts(p.parts), isDefault: p.is_default }))}
+        me={ctx.user.id}
+        todayIsoDate={todayIso(ctx.timeZone)}
         termChoices={{
           templates: (templates.data ?? []).map((t) => ({ id: t.id, section: t.section as TermSection, name: t.name, body: t.body, isDefault: t.is_default })),
           checks: (checks.data ?? []).map((c) => ({ kind: c.kind as "goods" | "service", heading: c.heading as CheckHeading, label: c.label })),

@@ -2002,6 +2002,8 @@ export type Database = {
       }
       purchase_orders: {
         Row: {
+          evaluation_asked_at: string | null
+          evaluation_reminded_on: string | null
           checklist: Json
           delivery_method: string | null
           delivery_terms: string | null
@@ -2431,6 +2433,274 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_events: {
+        Row: {
+          actor_id: string | null
+          amount: number | null
+          at: string
+          id: string
+          kind: string
+          organization_id: string
+          payment_request_id: string
+          summary: string
+        }
+        Insert: {
+          actor_id?: string | null
+          amount?: number | null
+          at?: string
+          id?: string
+          kind: string
+          organization_id: string
+          payment_request_id: string
+          summary: string
+        }
+        Update: {
+          actor_id?: string | null
+          amount?: number | null
+          at?: string
+          id?: string
+          kind?: string
+          organization_id?: string
+          payment_request_id?: string
+          summary?: string
+        }
+        Relationships: []
+      }
+      payment_plan_templates: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          is_default: boolean
+          name: string
+          organization_id: string
+          parts: Json
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name: string
+          organization_id: string
+          parts: Json
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name?: string
+          organization_id?: string
+          parts?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payment_requests: {
+        Row: {
+          amount: number
+          approved_at: string | null
+          closed_at: string | null
+          closed_reason: string | null
+          code: string
+          created_at: string
+          id: string
+          invoice_date: string | null
+          invoice_no: string | null
+          organization_id: string
+          part_id: string
+          po_id: string
+          remarks: string | null
+          reminded_on: string | null
+          requested_at: string
+          requested_by: string | null
+          round: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          approved_at?: string | null
+          closed_at?: string | null
+          closed_reason?: string | null
+          code?: string
+          created_at?: string
+          id?: string
+          invoice_date?: string | null
+          invoice_no?: string | null
+          organization_id: string
+          part_id: string
+          po_id: string
+          remarks?: string | null
+          reminded_on?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          round?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          approved_at?: string | null
+          closed_at?: string | null
+          closed_reason?: string | null
+          code?: string
+          created_at?: string
+          id?: string
+          invoice_date?: string | null
+          invoice_no?: string | null
+          organization_id?: string
+          part_id?: string
+          po_id?: string
+          remarks?: string | null
+          reminded_on?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          round?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      po_document_checks: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          heading: string
+          id: string
+          label: string
+          note: string | null
+          organization_id: string
+          po_id: string
+          position: number
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          heading: string
+          id?: string
+          label: string
+          note?: string | null
+          organization_id: string
+          po_id: string
+          position: number
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          heading?: string
+          id?: string
+          label?: string
+          note?: string | null
+          organization_id?: string
+          po_id?: string
+          position?: number
+          status?: string
+        }
+        Relationships: []
+      }
+      po_payment_parts: {
+        Row: {
+          amount: number
+          created_at: string
+          days_after: number
+          due: string
+          due_date: string | null
+          id: string
+          label: string
+          organization_id: string
+          percent: number
+          po_id: string
+          position: number
+          reminded_on: string | null
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          days_after?: number
+          due: string
+          due_date?: string | null
+          id?: string
+          label: string
+          organization_id: string
+          percent: number
+          po_id: string
+          position: number
+          reminded_on?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          days_after?: number
+          due?: string
+          due_date?: string | null
+          id?: string
+          label?: string
+          organization_id?: string
+          percent?: number
+          po_id?: string
+          position?: number
+          reminded_on?: string | null
+        }
+        Relationships: []
+      }
+      po_payments: {
+        Row: {
+          created_at: string
+          gross: number
+          id: string
+          kind: string
+          mode: string | null
+          net: number
+          organization_id: string
+          paid_on: string
+          payment_request_id: string
+          recorded_by: string | null
+          reference: string | null
+          remarks: string | null
+          reverses_id: string | null
+          tds: number
+        }
+        Insert: {
+          created_at?: string
+          gross: number
+          id?: string
+          kind?: string
+          mode?: string | null
+          organization_id: string
+          paid_on: string
+          payment_request_id: string
+          recorded_by?: string | null
+          reference?: string | null
+          remarks?: string | null
+          reverses_id?: string | null
+          tds?: number
+        }
+        Update: {
+          created_at?: string
+          gross?: number
+          id?: string
+          kind?: string
+          mode?: string | null
+          organization_id?: string
+          paid_on?: string
+          payment_request_id?: string
+          recorded_by?: string | null
+          reference?: string | null
+          remarks?: string | null
+          reverses_id?: string | null
+          tds?: number
+        }
+        Relationships: []
+      }
       po_vendor_updates: {
         Row: {
           at: string
@@ -2464,6 +2734,85 @@ export type Database = {
           organization_id?: string
           po_id?: string
           ref?: string | null
+        }
+        Relationships: []
+      }
+      vendor_bank_details: {
+        Row: {
+          details: string
+          id: string
+          organization_id: string
+          updated_at: string
+          vendor_id: string
+        }
+        Insert: {
+          details: string
+          id?: string
+          organization_id: string
+          updated_at?: string
+          vendor_id: string
+        }
+        Update: {
+          details?: string
+          id?: string
+          organization_id?: string
+          updated_at?: string
+          vendor_id?: string
+        }
+        Relationships: []
+      }
+      vendor_evaluations: {
+        Row: {
+          average: number
+          compliance: number
+          corrected_at: string | null
+          corrected_by: string | null
+          delivery: number
+          evaluated_at: string
+          evaluated_by: string | null
+          id: string
+          organization_id: string
+          past_performance: number
+          po_id: string
+          price: number
+          quality: number
+          remarks: string
+          support: number
+          vendor_id: string
+        }
+        Insert: {
+          compliance: number
+          corrected_at?: string | null
+          corrected_by?: string | null
+          delivery: number
+          evaluated_at?: string
+          evaluated_by?: string | null
+          id?: string
+          organization_id: string
+          past_performance: number
+          po_id: string
+          price: number
+          quality: number
+          remarks: string
+          support: number
+          vendor_id: string
+        }
+        Update: {
+          compliance?: number
+          corrected_at?: string | null
+          corrected_by?: string | null
+          delivery?: number
+          evaluated_at?: string
+          evaluated_by?: string | null
+          id?: string
+          organization_id?: string
+          past_performance?: number
+          po_id?: string
+          price?: number
+          quality?: number
+          remarks?: string
+          support?: number
+          vendor_id?: string
         }
         Relationships: []
       }
@@ -3976,6 +4325,80 @@ export type Database = {
           kind: string
           name: string
         }[]
+      }
+      cancel_payment_request: {
+        Args: { p_org: string; p_reason: string; p_request: string }
+        Returns: undefined
+      }
+      confirm_po_document: {
+        Args: { p_check: string; p_note: string | null; p_org: string; p_received: boolean }
+        Returns: Database["public"]["Enums"]["requisition_status"]
+      }
+      po_payment_schedule: {
+        Args: { p_org: string; p_po: string }
+        Returns: {
+          event_on: string | null
+          paid: number
+          part_id: string
+          pay_by: string | null
+          requested: number
+        }[]
+      }
+      record_payment: {
+        Args: {
+          p_gross: number
+          p_mode: string
+          p_org: string
+          p_paid_on: string
+          p_reference: string | null
+          p_remarks: string | null
+          p_request: string
+          p_tds: number
+        }
+        Returns: string
+      }
+      request_payment: {
+        Args: {
+          p_amount: number
+          p_invoice_date: string | null
+          p_invoice_no: string | null
+          p_org: string
+          p_part: string
+          p_po: string
+          p_remarks: string | null
+        }
+        Returns: string
+      }
+      resubmit_payment: {
+        Args: {
+          p_amount: number
+          p_invoice_date: string | null
+          p_invoice_no: string | null
+          p_org: string
+          p_remarks: string | null
+          p_request: string
+        }
+        Returns: undefined
+      }
+      reverse_payment: {
+        Args: { p_org: string; p_payment: string; p_reason: string }
+        Returns: string
+      }
+      save_vendor_evaluation: {
+        Args: { p_org: string; p_po: string; p_ratings: Json; p_remarks: string }
+        Returns: string
+      }
+      set_po_payment_parts: {
+        Args: { p_org: string; p_parts: Json; p_po: string }
+        Returns: undefined
+      }
+      set_vendor_bank_details: {
+        Args: { p_details: string | null; p_org: string; p_vendor: string }
+        Returns: undefined
+      }
+      waive_po_document: {
+        Args: { p_check: string; p_org: string; p_reason: string }
+        Returns: Database["public"]["Enums"]["requisition_status"]
       }
       add_vendor_update: {
         Args: { p_kind: string; p_new_date: string | null; p_note: string | null; p_org: string; p_po: string; p_ref: string | null }

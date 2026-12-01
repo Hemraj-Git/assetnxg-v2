@@ -22,12 +22,12 @@ export const metadata: Metadata = { title: "Procurement" };
 // what RLS lets them see.
 export default async function ProcurementDashboardPage() {
   const { ctx, supabase, access } = await requireRequisitionsDesk();
+  const today = todayIso(ctx.timeZone);
   const [{ input, events }, org] = await Promise.all([
-    loadProcurementDashboard(supabase, ctx.brand.id, ctx.user.id, ctx.roles),
+    loadProcurementDashboard(supabase, ctx.brand.id, ctx.user.id, ctx.roles, today),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
   ]);
   const currency = currencySymbol(org.data?.currency ?? "INR");
-  const today = todayIso(ctx.timeZone);
   // The financial year so far (from 1 April), by department (owner, 28-11-2026).
   const fyStart = Number(today.slice(5, 7)) >= 4 ? `${today.slice(0, 4)}-04-01` : `${Number(today.slice(0, 4)) - 1}-04-01`;
   const analytics = await loadProcurementAnalytics(supabase, ctx.brand.id, ctx.timeZone, fyStart, today);

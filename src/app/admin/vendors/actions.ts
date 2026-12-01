@@ -65,7 +65,12 @@ export async function saveVendor(
     address: parsed.data.address || null,
     gstin: parsed.data.gstin || null,
     alt_phone: parsed.data.alt_phone || null,
-    bank_details: parsed.data.bank_details || null,
+  };
+  // Kept apart from the vendor: only the payment roles and Admins read it
+  // (owner, 01-12-2026).
+  const saveBank = async (vendorId: string) => {
+    const { error } = await supabase.rpc("set_vendor_bank_details", { p_org: ctx.brand.id, p_vendor: vendorId, p_details: parsed.data.bank_details || null });
+    return error ? fail(`The vendor is saved, but not the bank details: ${plainDbError(error, TRY_AGAIN)}`) : null;
   };
   const duplicate = `There is already a vendor called “${parsed.data.name}”.`;
 
@@ -76,7 +81,9 @@ export async function saveVendor(
       .select("id, code")
       .single();
     if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
+    const bank = parsed.data.bank_details ? await saveBank(data.id) : null;
     refresh();
+    if (bank) return { ...bank, vendor: { id: data.id, code: data.code, name: parsed.data.name } };
     // The new vendor, so a form that added it (the asset wizard) can select it.
     return { ...ok(`${parsed.data.name} added as ${data.code}.`), vendor: { id: data.id, code: data.code, name: parsed.data.name } };
   }
@@ -88,8 +95,10 @@ export async function saveVendor(
     .select("id");
   if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
   if (!data?.length) return fail(GONE);
+  // The asset wizard's short form has no bank details: it leaves them alone.
+  const bank = formData.has("bank_details") ? await saveBank(id) : null;
   refresh();
-  return ok("Saved.");
+  return bank ?? ok("Saved.");
 }
 
 export async function deleteVendor(id: string): Promise<ActionState> {

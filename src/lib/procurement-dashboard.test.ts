@@ -16,8 +16,26 @@ const req = (over: Partial<DashRequisition>): DashRequisition => ({
   ...over,
 });
 
-const base: DashInput = { me: "me", roles: [], minQuotes: 2, requisitions: [], pos: [], receiptsToMark: 0, linesToStock: 0, toIssue: 0, services: { toAsk: 0, notSatisfactory: 0, toMark: 0, mineToCheck: 0 }, toRegister: { mine: 0, all: 0 }, now: "2026-11-05T05:00:00Z" };
+const base: DashInput = { me: "me", roles: [], minQuotes: 2, requisitions: [], pos: [], receiptsToMark: 0, linesToStock: 0, toIssue: 0, services: { toAsk: 0, notSatisfactory: 0, toMark: 0, mineToCheck: 0 }, toRegister: { mine: 0, all: 0 }, payments: { toRequest: { count: 0, amount: 0 }, sentBack: 0, mine: { count: 0, amount: 0 }, toPay: { count: 0, amount: 0 } }, documentsToCheck: 0, toEvaluate: 0, now: "2026-11-05T05:00:00Z" };
 const count = (tiles: ReturnType<typeof waitingTiles>, key: string) => tiles.find((t) => t.key === key)?.count;
+
+describe("payments, documents and evaluation", () => {
+  const payments = { toRequest: { count: 2, amount: 700 }, sentBack: 1, mine: { count: 3, amount: 900 }, toPay: { count: 4, amount: 1200 } };
+  it("the Manager asks; the Dean and Director approve; Accounts pays", () => {
+    const pm = waitingTiles({ ...base, roles: ["procurement_manager"], payments: { ...payments, mine: { count: 0, amount: 0 } } });
+    expect([count(pm, "pay-ask"), count(pm, "pay-back"), count(pm, "pay-approve"), count(pm, "pay")]).toEqual([2, 1, undefined, undefined]);
+    const dean = waitingTiles({ ...base, roles: ["dean"], payments });
+    expect([count(dean, "pay-approve"), count(dean, "pay-ask"), count(dean, "pay")]).toEqual([3, undefined, undefined]);
+    const accounts = waitingTiles({ ...base, roles: ["accounts"], payments: { ...payments, mine: { count: 0, amount: 0 } } });
+    expect([count(accounts, "pay"), count(accounts, "pay-approve")]).toEqual([4, undefined]);
+    expect(accounts.find((t) => t.key === "pay")?.amount).toBe(1200);
+  });
+  it("the Executive and the Manager check documents and evaluate vendors", () => {
+    const ex = waitingTiles({ ...base, roles: ["procurement_executive"], documentsToCheck: 5, toEvaluate: 2, payments });
+    expect([count(ex, "documents"), count(ex, "evaluate"), count(ex, "pay-ask")]).toEqual([5, 2, undefined]);
+    expect(count(waitingTiles({ ...base, roles: ["accounts"], documentsToCheck: 5, toEvaluate: 2 }), "documents")).toBeUndefined();
+  });
+});
 
 describe("services, registering and the 48 hours", () => {
   it("the Executive's service tiles show only when there is something", () => {
@@ -97,8 +115,8 @@ describe("waiting for you", () => {
       roles: ["accounts"],
       pos: [{ id: "a", status: "pending_approval", total: 1200, issuedAt: null, myApprovalId: "x", round: 1 }],
     });
-    expect(tiles.map((t) => t.key)).toEqual(["po-approve"]);
-    expect(tiles[0]).toMatchObject({ count: 1, amount: 1200 });
+    expect(tiles.map((t) => t.key)).toEqual(["pay", "po-approve"]);
+    expect(tiles.find((t) => t.key === "po-approve")).toMatchObject({ count: 1, amount: 1200 });
   });
 
   it("an HOD sees the quotations to select apart from approvals; nothing else without a role", () => {

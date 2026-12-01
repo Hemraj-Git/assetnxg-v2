@@ -33,6 +33,7 @@ const STAGE_HELP: Record<Stage, string> = {
   spend:
     "After a quotation is selected (by the HOD; on urgent requests the Procurement Manager selects the vendor): is this purchase approved? The amount is the selected quotation.",
   po: "Once the Procurement Manager generates the purchase order, before it goes to the vendor. The amount is the PO total.",
+  payment: "When the Procurement Manager asks for a part of a purchase order to be paid, before Accounts pays it. The amount is what is asked for.",
 };
 
 export function StepsView({ steps, currency, rules, copyChoices }: { steps: StepRow[]; currency: string; rules: Rules; copyChoices: CopyChoice[] }) {
@@ -73,6 +74,16 @@ export function StepsView({ steps, currency, rules, copyChoices }: { steps: Step
       <section aria-label="Purchase orders" className="flex flex-col gap-3">
         <h2 className="text-card-title">Purchase orders (standard and urgent)</h2>
         <StagePanel route="standard" stage="po" steps={steps} currency={currency} busy={busy} run={run} onEdit={setEditing} onRemove={setRemoving} />
+      </section>
+
+      <section aria-label="Payments" className="flex flex-col gap-3">
+        <h2 className="text-card-title">Payments (standard and urgent)</h2>
+        {!steps.some((s) => s.stage === "payment" && s.active) && (
+          <p role="status" className="rounded-md border border-warning bg-warning-tint px-4 py-3 text-small font-medium text-warning-ink">
+            No payment step is on: payments go straight to Accounts, and nobody approves them.
+          </p>
+        )}
+        <StagePanel route="standard" stage="payment" steps={steps} currency={currency} busy={busy} run={run} onEdit={setEditing} onRemove={setRemoving} />
       </section>
 
       <RulesPanel rules={rules} copyChoices={copyChoices} />
@@ -207,7 +218,7 @@ function StepDialog({
         <DialogHeader>
           <DialogTitle className="text-card-title">{s ? `Change "${s.label}"` : "Add a step"}</DialogTitle>
           <DialogDescription>
-            {editing.stage === "po" ? "Purchase orders" : `${ROUTE_LABEL[editing.route]} requests`} · {STEP_STAGE_LABEL[editing.stage].toLowerCase()}. New steps go last; move them with the arrows.
+            {editing.stage === "po" ? "Purchase orders" : editing.stage === "payment" ? "Payments" : `${ROUTE_LABEL[editing.route]} requests`} · {STEP_STAGE_LABEL[editing.stage].toLowerCase()}. New steps go last; move them with the arrows.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
