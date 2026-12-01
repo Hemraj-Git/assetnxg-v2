@@ -209,7 +209,7 @@ export type ItemDraft = {
   estUnitCost: string;
   /** Goods: asset or consumable (default consumable). Service requests: service. */
   itemType?: ItemType;
-  /** Services: where the work is done (a room), optional. */
+  /** Services: a room on an older request. Not asked for since 01-12-2026; kept when it is edited. */
   roomId?: string;
 };
 

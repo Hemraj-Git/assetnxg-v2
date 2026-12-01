@@ -15,11 +15,8 @@ import { cn } from "cn";
 
 const blank = (kind: RequestKind = "goods"): ItemDraft =>
   kind === "service"
-    ? { description: "", specs: "", quantity: "1", unit: "job", estUnitCost: "", itemType: "service", roomId: "" }
+    ? { description: "", specs: "", quantity: "1", unit: "job", estUnitCost: "", itemType: "service" }
     : { description: "", specs: "", quantity: "1", unit: "nos", estUnitCost: "", itemType: "consumable" };
-
-/** Rooms, for where a service is done. */
-export type RoomChoice = { id: string; label: string };
 
 /** Raise a requisition (FL1), or change a draft / sent-back one: what is
  *  needed, why, by when, and the items with an estimate. */
@@ -28,14 +25,11 @@ export function RequisitionDialog({
   currency,
   onClose,
   onDone,
-  rooms = [],
 }: {
   editing: RequisitionDetail | null;
   currency: string;
   onClose: () => void;
   onDone: (message: string, id: string | undefined) => void;
-  /** Rooms, for where a service is done. */
-  rooms?: RoomChoice[];
 }) {
   const [title, setTitle] = useState(editing?.title ?? "");
   const [justification, setJustification] = useState(editing?.justification ?? "");
@@ -49,7 +43,8 @@ export function RequisitionDialog({
           unit: i.unit,
           estUnitCost: i.estUnitCost ? String(i.estUnitCost) : "",
           itemType: i.itemType,
-          roomId: i.roomId ?? "",
+          // Not asked for (owner, 01-12-2026); an older request keeps its room.
+          roomId: i.roomId ?? undefined,
         }))
       : [blank()],
   );
@@ -179,7 +174,7 @@ export function RequisitionDialog({
               return (
                 <div key={i} className="grid grid-cols-2 gap-2 rounded-sm border border-border p-2 md:grid-cols-[1fr_1fr_72px_72px_120px_32px] md:border-0 md:p-0">
                   <input aria-label={`Item ${i + 1}: what is needed`} aria-invalid={problem ? true : undefined} className={cn(inputClass, "col-span-2 md:col-span-1")} value={it.description} maxLength={300} onChange={(e) => set(i, { description: e.target.value })} />
-                  <input aria-label={`Item ${i + 1}: specification`} className={cn(inputClass, "col-span-2 md:col-span-1")} value={it.specs} maxLength={1000} onChange={(e) => set(i, { specs: e.target.value })} placeholder="Make, model, size" />
+                  <input aria-label={`Item ${i + 1}: specification`} className={cn(inputClass, "col-span-2 md:col-span-1")} value={it.specs} maxLength={1000} onChange={(e) => set(i, { specs: e.target.value })} placeholder={kind === "service" ? "e.g. Seminar hall, both walls" : "Make, model, size"} />
                   <input aria-label={`Item ${i + 1}: quantity`} inputMode="decimal" className={inputClass} value={it.quantity} onChange={(e) => set(i, { quantity: e.target.value })} />
                   <input aria-label={`Item ${i + 1}: unit`} className={inputClass} value={it.unit} maxLength={20} onChange={(e) => set(i, { unit: e.target.value })} />
                   <input aria-label={`Item ${i + 1}: estimated cost each`} inputMode="decimal" className={cn(inputClass, "tabular-nums")} value={it.estUnitCost} onChange={(e) => set(i, { estUnitCost: e.target.value })} placeholder="0" />
@@ -195,19 +190,7 @@ export function RequisitionDialog({
                         </label>
                       ))}
                     </div>
-                  ) : (
-                    <label className="col-span-full flex items-center gap-2 text-[13px]">
-                      <span className="text-text-2">Where</span>
-                      <select value={it.roomId ?? ""} onChange={(e) => set(i, { roomId: e.target.value })} className={cn(inputClass, "h-8 flex-1")}>
-                        <option value="">Not a particular room</option>
-                        {rooms.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
+                  ) : null}
                   {problem && <p className="col-span-full text-xs font-medium text-danger">Item {i + 1}: {problem}</p>}
                 </div>
               );

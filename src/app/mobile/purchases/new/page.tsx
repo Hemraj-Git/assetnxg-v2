@@ -27,11 +27,10 @@ async function NewPurchase({ searchParams }: Pick<PageProps<"/mobile/purchases/n
   const query = await searchParams;
   const { ctx, supabase, role } = await requireField({ next: "/mobile/purchases/new" });
   const editId = typeof query.edit === "string" && isId(query.edit) ? query.edit : null;
-  const [editing, org, me, rooms] = await Promise.all([
+  const [editing, org, me] = await Promise.all([
     editId ? loadRequisition(supabase, ctx.brand.id, editId) : Promise.resolve(null),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
     supabase.from("memberships").select("department_id").eq("organization_id", ctx.brand.id).eq("user_id", ctx.user.id).maybeSingle(),
-    supabase.from("rooms").select("id, name, code").eq("organization_id", ctx.brand.id).order("name").limit(2000),
   ]);
   const usable = editing && editing.requesterId === ctx.user.id && isEditable(editing.status) ? editing : null;
   const blocked =
@@ -57,7 +56,6 @@ async function NewPurchase({ searchParams }: Pick<PageProps<"/mobile/purchases/n
   return (
     <PurchaseForm
       currency={currencySymbol(org.data?.currency ?? "INR")}
-      rooms={(rooms.data ?? []).map((r) => ({ id: r.id, label: `${r.name} (${r.code})` }))}
       editing={
         usable
           ? {
@@ -75,7 +73,8 @@ async function NewPurchase({ searchParams }: Pick<PageProps<"/mobile/purchases/n
                 unit: i.unit,
                 estUnitCost: i.estUnitCost ? String(i.estUnitCost) : "",
                 itemType: i.itemType,
-                roomId: i.roomId ?? "",
+                // Not asked for (owner, 01-12-2026); an older request keeps its room.
+                roomId: i.roomId ?? undefined,
               })),
               urgent: usable.urgent,
               urgentBasis: usable.urgentBasis ?? "",

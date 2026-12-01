@@ -52,7 +52,6 @@ export function RequisitionsView({
   isPm,
   poDesk,
   now,
-  rooms,
 }: {
   rows: RequisitionRow[];
   total: number;
@@ -65,7 +64,6 @@ export function RequisitionsView({
   timeZone: string;
   vendors: { id: string; name: string }[];
   /** Rooms, for where a service is done. */
-  rooms: { id: string; label: string }[];
   /** The Procurement Executive or Manager: records quotations and sends them to the HOD. */
   handlesQuotations: boolean;
   /** The Procurement Manager: selects the vendor on urgent requests, generates the PO. */
@@ -408,7 +406,6 @@ export function RequisitionsView({
         <RequisitionDialog
           editing={form.editing}
           currency={currency}
-          rooms={rooms}
           onClose={() => setForm(null)}
           onDone={(message, id) => {
             setForm(null);

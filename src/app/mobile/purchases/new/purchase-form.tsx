@@ -24,7 +24,7 @@ type Editing = {
 
 const blank = (kind: RequestKind = "goods"): ItemDraft =>
   kind === "service"
-    ? { description: "", specs: "", quantity: "1", unit: "job", estUnitCost: "", itemType: "service", roomId: "" }
+    ? { description: "", specs: "", quantity: "1", unit: "job", estUnitCost: "", itemType: "service" }
     : { description: "", specs: "", quantity: "1", unit: "nos", estUnitCost: "", itemType: "consumable" };
 
 /** Which box an item's problem belongs under. */
@@ -38,12 +38,9 @@ function problemField(problem: string | null): "description" | "quantity" | "cos
 export function PurchaseForm({
   currency,
   editing,
-  rooms = [],
 }: {
   currency: string;
   editing: Editing | null;
-  /** Rooms, for where a service is done. */
-  rooms?: { id: string; label: string }[];
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(editing?.title ?? "");
@@ -154,16 +151,7 @@ export function PurchaseForm({
                 ) : null}
                 {kind === "goods" ? <p className="m-0 -mt-1 text-sm text-text-2">{ITEM_TYPE_HINT[it.itemType ?? "consumable"]}</p> : null}
                 <TextField label={kind === "service" ? "What needs doing" : "What is needed"} required maxLength={300} value={it.description} onChange={(e) => set(i, { description: e.target.value })} error={on === "description" ? (problem ?? undefined) : undefined} />
-                <TextField label={kind === "service" ? "Details" : "Make, model or size"} maxLength={1000} value={it.specs} onChange={(e) => set(i, { specs: e.target.value })} hint="Optional." />
-                {kind === "service" ? (
-                  <SelectField
-                    label="Where"
-                    placeholder="Not a particular room"
-                    value={it.roomId ?? ""}
-                    onChange={(e) => set(i, { roomId: e.target.value })}
-                    options={rooms.map((r) => ({ value: r.id, label: r.label }))}
-                  />
-                ) : null}
+                <TextField label={kind === "service" ? "Details" : "Make, model or size"} maxLength={1000} value={it.specs} onChange={(e) => set(i, { specs: e.target.value })} hint={kind === "service" ? "Optional. For example: Seminar hall, both walls." : "Optional."} />
                 <div className="grid grid-cols-2 gap-3">
                   <TextField label="How many" inputMode={it.itemType === "asset" ? "numeric" : "decimal"} value={it.quantity} onChange={(e) => set(i, { quantity: e.target.value })} error={on === "quantity" ? (problem ?? undefined) : undefined} />
                   <TextField label="Unit" maxLength={20} value={it.unit} onChange={(e) => set(i, { unit: e.target.value })} />
