@@ -59,9 +59,9 @@ begin
 
   insert into public.requisitions (organization_id, department_id, requester_id, title, estimated_total)
   values (org_a, d_ws, u_req, 'Two drills', 100000) returning id into r1;
-  label := 'quantities are whole numbers (the store counts whole units)';
+  label := 'an asset is counted in whole units (a consumable may be 1.5)';
   begin
-    insert into public.requisition_items (organization_id, requisition_id, line_no, description, quantity) values (org_a, r1, 1, 'Drill', 1.5);
+    insert into public.requisition_items (organization_id, requisition_id, line_no, description, quantity, item_type) values (org_a, r1, 1, 'Drill', 1.5, 'asset');
     ok := false;
   exception when invalid_parameter_value then ok := true; end;
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;

@@ -1,8 +1,8 @@
 -- AssetNXG v2 · procurement, second round (owner, 27-11-2026):
 -- a requisition with several items into the inventory, one at a time, with
 -- the sub-category's extra fields; replacements for rejected goods;
--- equipment becomes an asset when issued; the HOD reads the vendors'
--- quotation files; the new notifications, reminders and history steps.
+-- an asset waits for the requester to register it once issued (owner,
+-- 28-11-2026); the HOD reads the vendors' quotation files; the new notifications, reminders and history steps.
 --
 -- Leaves NOTHING behind. "RESULT: n passed, 0 failed" = good.
 
@@ -49,8 +49,8 @@ begin
 
   insert into public.requisitions (organization_id, department_id, requester_id, title, estimated_total)
   values (org_a, d_ws, u_req, 'Seminar hall kit', 150000) returning id into r1;
-  insert into public.requisition_items (organization_id, requisition_id, line_no, description, quantity, est_unit_cost) values
-    (org_a, r1, 1, 'Projector', 2, 60000), (org_a, r1, 2, 'Toner', 5, 2000), (org_a, r1, 3, 'HDMI cable', 2, 500);
+  insert into public.requisition_items (organization_id, requisition_id, line_no, description, quantity, est_unit_cost, item_type) values
+    (org_a, r1, 1, 'Projector', 2, 60000, 'asset'), (org_a, r1, 2, 'Toner', 5, 2000, 'consumable'), (org_a, r1, 3, 'HDMI cable', 2, 500, 'consumable');
   select id into i_proj from public.requisition_items where requisition_id = r1 and line_no = 1;
   select id into i_toner from public.requisition_items where requisition_id = r1 and line_no = 2;
   select id into i_cable from public.requisition_items where requisition_id = r1 and line_no = 3;
@@ -214,29 +214,30 @@ begin
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
   execute 'set local role authenticated';
 
-  -- ── Issuing: equipment becomes assets ─────────────────────────────────────
-  label := 'equipment needs the room it goes to';
-  begin
-    perform public.issue_to_requester(org_a, r1, jsonb_build_array(jsonb_build_object('requisition_item_id', i_proj, 'quantity', '2')), null);
-    ok := false;
-  exception when invalid_parameter_value then ok := sqlerrm like '%choose the room%'; end;
-  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
-
+  -- ── Issuing: each asset waits for the requester to register it ───────────
   v_status := public.issue_to_requester(org_a, r1, jsonb_build_array(
-    jsonb_build_object('requisition_item_id', i_proj, 'quantity', '2', 'room_id', room, 'serials', jsonb_build_array('SN-1', 'SN-2')),
+    jsonb_build_object('requisition_item_id', i_proj, 'quantity', '2'),
     jsonb_build_object('requisition_item_id', i_toner, 'quantity', '5'),
     jsonb_build_object('requisition_item_id', i_cable, 'quantity', '2')), 'Collected by Ravi');
   execute 'reset role';
   ok := v_status = 'completed'
-    and (select count(*) from public.assets where organization_id = org_a and room_id = room and sub_category_id = sub
-         and spec_values ->> 'lumens' = '4000' and serial_no in ('SN-1', 'SN-2')) = 2
+    and (select count(*) from public.issued_units where requisition_id = r1 and registered_at is null) = 2
+    and not exists (select 1 from public.assets where organization_id = org_a)
     and (select quantity from public.spares where id = sp_proj) = 0
-    and (select count(*) from public.stock_movements where spare_id = sp_proj and reason = 'deployed' and asset_id is not null) = 2
-    and (select count(*) from public.contracts where organization_id = org_a and kind = 'warranty') = 2
-    and (select cardinality(asset_ids) from public.requisition_issue_items where requisition_item_id = i_proj) = 2
     and (select quantity from public.spares where id = sp_old) = 12
-    and exists (select 1 from public.requisition_events where requisition_id = r1 and kind = 'issued' and summary like '%2 × Projector as %in Seminar hall%');
-  label := 'issued: each projector is an asset in the room (extra fields, serial, warranty); the rest from stock; completed';
+    and exists (select 1 from public.requisition_events where requisition_id = r1 and kind = 'issued' and summary like '%2 × Projector (to register as 2 assets)%');
+  label := 'issued: both projectors wait to be registered; the rest from stock; completed';
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', json_build_object('sub', u_req, 'role', 'authenticated')::text, true);
+  perform public.register_issued_asset(org_a, u.id, room, null, 'SN-' || u.n, null, '{}'::jsonb)
+  from (select iu.id, row_number() over (order by iu.id) n from public.issued_units iu where iu.requisition_id = r1) u;
+  execute 'reset role';
+  ok := (select count(*) from public.assets where organization_id = org_a and room_id = room and sub_category_id = sub
+         and spec_values ->> 'lumens' = '4000' and serial_no in ('SN-1', 'SN-2')) = 2
+    and (select count(*) from public.contracts where organization_id = org_a and kind = 'warranty') = 2;
+  label := 'registered by the requester: two assets in the room, with the extra fields, serials and warranty';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   -- ── Withdrawn: the approver is told ───────────────────────────────────────
