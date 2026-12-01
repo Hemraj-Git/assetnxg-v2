@@ -170,7 +170,7 @@ From the owner's "Procurement Management Workflow" (infographic and approval tab
 - Goods receipt: quantities checked against the PO; discrepancies recorded; only verified, accepted items go into inventory; issuing is recorded against the original requisition.
 
 **Owner answers (24-11-2026):**
-- **Invoices and payments are out** of AssetNXG: receiving is the Executive matching the goods to the PO and adding them to stock. (Their tables and pages were removed; they were empty.)
+- **Invoices and payments are out** of AssetNXG (payments: changed by the owner on 01-12-2026, see above): receiving is the Executive matching the goods to the PO and adding them to stock. (Their tables and pages were removed; they were empty.)
 - **Receipt:** the Executive only. The requester's and the Building Security Supervisor's checks are removed.
 - **Stock:** "the inventory and stock need to be the same": every accepted item goes into the store list (Spares) and its stock, then out to the requester. A line without a store item is mapped at the receipt to an existing one or a new one (name, sub-category).
 - **Send-back** by the PM, Dean or Director goes to the HOD to select again (urgent: to the PM). An HOD's send-back of the need goes to the requester, as before. At the selection the HOD can ask the Executive for more quotations.
