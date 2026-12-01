@@ -215,6 +215,7 @@ begin
   execute 'set local role authenticated';
 
   -- ── Issuing: each asset waits for the requester to register it ───────────
+  perform public.confirm_po_document(org_a, d.id, true, null) from (select x.id from public.po_document_checks x where x.po_id = po) d;
   v_status := public.issue_to_requester(org_a, r1, jsonb_build_array(
     jsonb_build_object('requisition_item_id', i_proj, 'quantity', '2'),
     jsonb_build_object('requisition_item_id', i_toner, 'quantity', '5'),

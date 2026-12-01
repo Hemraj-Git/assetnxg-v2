@@ -47,14 +47,14 @@ begin
   insert into public.sub_categories (organization_id, category_id, name) values (org_a, cat, 'Power tools') returning id into sub;
 
   -- ── The template ──────────────────────────────────────────────────────────
-  ok := (select count(*) from public.approval_steps where organization_id = org_a) = 8
+  ok := (select count(*) from public.approval_steps where organization_id = org_a) = 10
     and exists (select 1 from public.approval_steps where organization_id = org_a and route = 'standard' and stage = 'need' and position = 1 and approver_kind = 'department_head')
     and exists (select 1 from public.approval_steps where organization_id = org_a and route = 'standard' and stage = 'spend' and position = 1 and roles = '{procurement_manager}')
     and exists (select 1 from public.approval_steps where organization_id = org_a and route = 'standard' and stage = 'spend' and position = 2 and roles = '{dean}')
     and exists (select 1 from public.approval_steps where organization_id = org_a and route = 'standard' and stage = 'spend' and position = 3 and roles = '{director}' and amount_from = 100000)
     and exists (select 1 from public.approval_steps where organization_id = org_a and route = 'urgent' and stage = 'need' and approver_kind = 'department_head')
     and exists (select 1 from public.approval_steps where organization_id = org_a and stage = 'po' and roles = '{accounts}');
-  label := 'the template: HOD; PM → Dean → Director above ₹1,00,000; urgent HOD; Dean → Director; Accounts on the PO';
+  label := 'the template: HOD; PM → Dean → Director above ₹1,00,000; urgent HOD; Dean → Director; Accounts on the PO; payments';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   insert into public.requisitions (organization_id, department_id, requester_id, title, estimated_total)
@@ -302,14 +302,15 @@ begin
   exception when invalid_parameter_value then ok := true; end;
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
+  perform public.confirm_po_document(org_a, d.id, true, null) from (select x.id from public.po_document_checks x where x.po_id = po) d;
   v_status := public.issue_to_requester(org_a, r1, jsonb_build_array(jsonb_build_object('requisition_item_id', i1, 'quantity', '2')), 'Collected by Ravi');
   execute 'reset role';
   ok := v_status = 'completed'
-    and (select status from public.purchase_orders where id = po) = 'closed'
+    and (select status from public.purchase_orders where id = po) = 'received'
     and (select quantity from public.spares where id = sp) = 0
     and (select code from public.requisition_issues where requisition_id = r1) = 'ISS-' || extract(year from private.org_today(org_a)) || '-0001'
     and exists (select 1 from public.notifications where user_id = u_req and title like 'Ready to collect:%');
-  label := 'issued against the requisition (ISS-…): out of the inventory, the requester told, request completed, PO closed';
+  label := 'issued against the requisition (ISS-…): out of the inventory, the requester told, request completed; the PO waits to be paid';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   -- ── The history ───────────────────────────────────────────────────────────

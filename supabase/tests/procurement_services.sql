@@ -1,7 +1,7 @@
 -- AssetNXG v2 · procurement by type (owner, 28-11-2026), part 3: services.
 -- PO to the vendor → the Executive asks the requester to check the work →
 -- "not satisfactory" (needs a reason) → asked again → "done" with a rating →
--- marked received: completed, PO closed, nothing stocked.
+-- marked received: completed, the PO waits to be paid, nothing stocked.
 --
 -- Leaves NOTHING behind. "RESULT: n passed, 0 failed" = good.
 
@@ -90,16 +90,17 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', u_req, 'role', 'authenticated')::text, true);
   v := public.answer_service_check(org_a, c2, 'done', 'Looks good now', 4);
   perform set_config('request.jwt.claims', json_build_object('sub', u_ex, 'role', 'authenticated')::text, true);
+  perform public.confirm_po_document(org_a, d.id, true, null) from (select x.id from public.po_document_checks x where x.po_id = po) d;
   v_status := public.mark_service_received(org_a, po);
   execute 'reset role';
   ok := v_status = 'completed'
-    and (select status from public.purchase_orders where id = po) = 'closed'
+    and (select status from public.purchase_orders where id = po) = 'received'
     and (select rating from public.service_checks where id = c2) = 4
     and not exists (select 1 from public.stock_movements where organization_id = org_a)
     and not exists (select 1 from public.goods_receipts where po_id = po)
     and exists (select 1 from public.notifications where user_id = u_req and title like 'Completed:%')
     and (select count(*) from public.requisition_events where requisition_id = r1 and kind in ('service_check_asked','service_not_satisfactory','service_done','service_received')) = 5;
-  label := 'asked again, done (4 of 5), marked received: completed, PO closed, no stock';
+  label := 'asked again, done (4 of 5), marked received: completed, the PO waits to be paid, no stock';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   raise exception E'\n%RESULT: % passed, % failed', report, passed, failed;

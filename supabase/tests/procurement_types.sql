@@ -135,6 +135,7 @@ begin
   exception when invalid_parameter_value then ok := true; end;
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
+  perform public.confirm_po_document(org_a, d.id, true, null) from (select x.id from public.po_document_checks x where x.po_id = po) d;
   v_status := public.issue_to_requester(org_a, r1, jsonb_build_array(
     jsonb_build_object('requisition_item_id', i_proj, 'quantity', '2'),
     jsonb_build_object('requisition_item_id', i_diesel, 'quantity', '150.5')), 'Collected by Ravi');
