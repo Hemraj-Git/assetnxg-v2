@@ -144,6 +144,7 @@ begin
 
   -- ── 3. Approval and the separation of duties ──────────────────────────────
   select id into a from public.approvals where entity_id = pay1 and status = 'pending';
+  perform set_config('request.jwt.claims', '{}', true); -- nobody signed in: no one may change their own role
   update public.memberships set roles = '{procurement_manager,dean}' where organization_id = org_a and user_id = u_pm;
   update public.memberships set roles = '{faculty,dean}' where organization_id = org_a and user_id = u_req;
   execute 'set local role authenticated';
@@ -156,6 +157,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', u_dir, 'role', 'authenticated')::text, true);
   begin perform public.decide_approval(org_a, a, 'approve', null); ok := false; exception when insufficient_privilege then null; end;
   execute 'reset role';
+  perform set_config('request.jwt.claims', '{}', true); -- nobody signed in: no one may change their own role
   update public.memberships set roles = '{procurement_manager}' where organization_id = org_a and user_id = u_pm;
   update public.memberships set roles = '{faculty}' where organization_id = org_a and user_id = u_req;
   label := 'not by whoever asked for it, nor the requester, even as Dean; nor the Director out of turn';
@@ -198,14 +200,17 @@ begin
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   -- ── 4. Paying ─────────────────────────────────────────────────────────────
+  perform set_config('request.jwt.claims', '{}', true); -- nobody signed in: no one may change their own role
   update public.memberships set roles = '{accounts,director}' where organization_id = org_a and user_id = u_dir;
   update public.memberships set roles = '{procurement_manager,accounts}' where organization_id = org_a and user_id = u_pm;
   execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', json_build_object('sub', u_dir, 'role', 'authenticated')::text, true);
   ok := true;
   begin perform public.record_payment(org_a, pay1, private.org_today(org_a), 'neft_rtgs', 'UTR1', 100, 0, null); ok := false; exception when insufficient_privilege then ok := ok and sqlerrm like 'You approved%'; end;
   perform set_config('request.jwt.claims', json_build_object('sub', u_pm, 'role', 'authenticated')::text, true);
   begin perform public.record_payment(org_a, pay1, private.org_today(org_a), 'neft_rtgs', 'UTR1', 100, 0, null); ok := false; exception when insufficient_privilege then ok := ok and sqlerrm like 'You asked%'; end;
   execute 'reset role';
+  perform set_config('request.jwt.claims', '{}', true); -- nobody signed in: no one may change their own role
   update public.memberships set roles = '{director}' where organization_id = org_a and user_id = u_dir;
   update public.memberships set roles = '{procurement_manager}' where organization_id = org_a and user_id = u_pm;
   execute 'set local role authenticated';
