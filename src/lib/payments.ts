@@ -196,17 +196,47 @@ export const CRITERION_LABEL: Record<Criterion, string> = {
   compliance: "Compliance with Terms / Documentation",
   past_performance: "Past Performance",
 };
-export type Ratings = Record<Criterion, number>;
+/** Past Performance is empty on a vendor's first evaluation: there is no past to rate (owner, 01-12-2026). */
+export type Ratings = Record<Exclude<Criterion, "past_performance">, number> & { past_performance: number | null };
+/** The criteria to rate: without Past Performance when the vendor has no earlier evaluation. */
+export const criteriaFor = (hasEarlier: boolean): Criterion[] => CRITERIA.filter((c) => hasEarlier || c !== "past_performance");
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-/** The average of the six, to 2 decimals. */
-export const ratingAverage = (r: Ratings) => r2(CRITERIA.reduce((n, c) => n + r[c], 0) / CRITERIA.length);
+const mean = (list: readonly (number | null)[]): number | null => {
+  const got = list.filter((n): n is number => n !== null);
+  return got.length ? got.reduce((n, x) => n + x, 0) / got.length : null;
+};
+const orderMean = (r: Ratings) => mean(CRITERIA.map((c) => r[c]))!;
+/** The average of the criteria rated, to 2 decimals. */
+export const ratingAverage = (r: Ratings) => r2(orderMean(r));
 /** A 1 anywhere is worth a look (the vendor isn't blocked). */
 export const lowCriteria = (r: Ratings): Criterion[] => CRITERIA.filter((c) => r[c] === 1);
 
-/** A vendor's figures over its evaluations, or null with none. */
+/** A vendor's figures over its evaluations, or null with none. Each order
+ *  counts the same; a criterion never rated has no figure. */
 export function vendorScore(list: readonly Ratings[]): { average: number; count: number; by: Ratings } | null {
   if (!list.length) return null;
-  const by = Object.fromEntries(CRITERIA.map((c) => [c, r2(list.reduce((n, r) => n + r[c], 0) / list.length)])) as Ratings;
-  return { average: r2(list.reduce((n, r) => n + CRITERIA.reduce((m, c) => m + r[c], 0), 0) / (list.length * CRITERIA.length)), count: list.length, by };
+  const by = Object.fromEntries(
+    CRITERIA.map((c) => {
+      const m = mean(list.map((r) => r[c]));
+      return [c, m === null ? null : r2(m)];
+    }),
+  ) as Ratings;
+  return { average: r2(mean(list.map(orderMean))!), count: list.length, by };
+}
+
+/** What a vendor's other orders say, beside its quotation. */
+export type VendorRating = { average: number | null; rated: number; orders: number };
+const ordersText = (n: number) => `${n} ${n === 1 ? "order" : "orders"}`;
+/** Never a figure for a vendor nobody has rated: not 0, not an average. */
+export function vendorRatingText(v: VendorRating): string {
+  if (v.average !== null && v.rated > 0) return `${v.average.toFixed(2)} of 5 (${ordersText(v.rated)})`;
+  return v.orders > 0 ? `Not rated yet (${ordersText(v.orders)})` : "New vendor, no orders yet";
+}
+
+/** The evaluations of a vendor made before this one (all of them while it
+ *  hasn't been made). `list` is newest first. */
+export function earlierThan<T extends { poId: string }>(list: readonly T[], poId: string): T[] {
+  const at = list.findIndex((e) => e.poId === poId);
+  return list.slice(at + 1);
 }

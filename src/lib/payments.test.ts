@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  criteriaFor,
   documentsText,
   dueText,
   duesFor,
+  earlierThan,
   inPaymentView,
   leftToRequest,
   lowCriteria,
@@ -14,6 +16,7 @@ import {
   readPlanParts,
   scheduleProblem,
   totalPercent,
+  vendorRatingText,
   vendorScore,
   type PartDraft,
   type Ratings,
@@ -117,5 +120,28 @@ describe("documents and evaluation", () => {
   it("a vendor's score over its evaluations", () => {
     expect(vendorScore([])).toBeNull();
     expect(vendorScore([r(5), r(2, { quality: 1 })])).toEqual({ average: 3.42, count: 2, by: r(3.5, { quality: 3 }) });
+  });
+  it("leaves Past Performance out of a vendor's first evaluation", () => {
+    const first = r(4, { quality: 5, past_performance: null });
+    expect(criteriaFor(false)).not.toContain("past_performance");
+    expect(criteriaFor(false)).toHaveLength(5);
+    expect(criteriaFor(true)).toHaveLength(6);
+    expect(ratingAverage(first)).toBe(4.2);
+    expect(lowCriteria(first)).toEqual([]);
+    expect(vendorScore([first])!.by.past_performance).toBeNull();
+    // Each order counts the same: (4.2 + 2) / 2, and Past Performance over the one that has it.
+    expect(vendorScore([first, r(2)])).toMatchObject({ average: 3.1, count: 2, by: { past_performance: 2 } });
+  });
+  it("never gives a vendor nobody rated a figure", () => {
+    expect(vendorRatingText({ average: 3.8, rated: 4, orders: 5 })).toBe("3.80 of 5 (4 orders)");
+    expect(vendorRatingText({ average: 5, rated: 1, orders: 1 })).toBe("5.00 of 5 (1 order)");
+    expect(vendorRatingText({ average: null, rated: 0, orders: 1 })).toBe("Not rated yet (1 order)");
+    expect(vendorRatingText({ average: null, rated: 0, orders: 0 })).toBe("New vendor, no orders yet");
+  });
+  it("knows which evaluations came before one", () => {
+    const list = [{ poId: "c" }, { poId: "b" }, { poId: "a" }];
+    expect(earlierThan(list, "b")).toEqual([{ poId: "a" }]);
+    expect(earlierThan(list, "a")).toEqual([]);
+    expect(earlierThan(list, "not made yet")).toEqual(list);
   });
 });

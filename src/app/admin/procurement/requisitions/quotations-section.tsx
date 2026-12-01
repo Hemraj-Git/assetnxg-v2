@@ -8,6 +8,7 @@ import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { formatDate, todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
+import { vendorRatingText } from "@/lib/payments";
 import { cheapestMatching, describeSpendChain, parseAmount, quoteExpired, quoteLineProblem, quoteTotals, type QuoteLineDraft } from "@/lib/procurement";
 import { addVendorForQuotation, chooseQuotation, saveQuotation, sendQuotationsToHod, withdrawQuotation } from "@/lib/quotation-actions";
 import type { Quotation, RequisitionDetail } from "@/lib/requisitions-server";
@@ -159,12 +160,12 @@ export function QuotationsSection({
                   )
                 }
               />
-              {live.some((q) => q.vendorAverage) && (
+              {live.some((q) => q.vendorRating) && (
                 <Row
                   label="Vendor's rating"
                   quotes={live}
                   chosen={req.chosenQuotationId}
-                  value={(q) => (q.vendorAverage ? `${q.vendorAverage.average.toFixed(2)} of 5 (${q.vendorAverage.count})` : "—")}
+                  value={(q) => (q.vendorRating ? vendorRatingText(q.vendorRating) : "—")}
                 />
               )}
               <Row

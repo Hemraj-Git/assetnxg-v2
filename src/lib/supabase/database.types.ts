@@ -2772,7 +2772,7 @@ export type Database = {
           evaluated_by: string | null
           id: string
           organization_id: string
-          past_performance: number
+          past_performance: number | null
           po_id: string
           price: number
           quality: number
@@ -2789,7 +2789,7 @@ export type Database = {
           evaluated_by?: string | null
           id?: string
           organization_id: string
-          past_performance: number
+          past_performance: number | null
           po_id: string
           price: number
           quality: number
@@ -2806,7 +2806,7 @@ export type Database = {
           evaluated_by?: string | null
           id?: string
           organization_id?: string
-          past_performance?: number
+          past_performance?: number | null
           po_id?: string
           price?: number
           quality?: number
@@ -4395,6 +4395,10 @@ export type Database = {
       set_vendor_bank_details: {
         Args: { p_details: string | null; p_org: string; p_vendor: string }
         Returns: undefined
+      }
+      vendor_ratings_for_requisition: {
+        Args: { p_org: string; p_requisition: string }
+        Returns: { average: number | null; orders: number; rated: number; vendor_id: string }[]
       }
       waive_po_document: {
         Args: { p_check: string; p_org: string; p_reason: string }

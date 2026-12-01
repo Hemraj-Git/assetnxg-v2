@@ -1,7 +1,8 @@
 import "server-only";
 
 import { loadPeopleNames } from "@/lib/people-names";
-import { loadDocumentChecks, loadVendorAverages, type DocumentCheck } from "@/lib/payments-server";
+import { loadDocumentChecks, loadVendorRatings, type DocumentCheck } from "@/lib/payments-server";
+import type { VendorRating } from "@/lib/payments";
 import { loadProcurementFiles, type ProcurementFile } from "@/lib/purchase-orders-server";
 import { storedAssetFields, type AssetField } from "@/lib/categories";
 import type { ApprovalStage, ApprovalStatus, ItemType, PoStatus, RequestKind, RequisitionStatus, SpendStep, UrgentBasis } from "@/lib/procurement";
@@ -106,8 +107,9 @@ export type Quotation = {
   total: number;
   status: "received" | "withdrawn";
   withdrawnReason: string | null;
-  /** The vendor's average over its evaluations (procurement roles and Admins see it). */
-  vendorAverage: { average: number; count: number } | null;
+  /** From the vendor's other orders; null for someone who may not see it
+   *  (the procurement roles, Admins and whoever selects the quotation do). */
+  vendorRating: VendorRating | null;
   files: ProcurementFile[];
   lines: QuotationLine[];
 };
@@ -336,8 +338,8 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
   ]);
   const roomName = new Map((rooms.data ?? []).map((x) => [x.id, `${x.name} (${x.code})`]));
   const vendorIds = [...new Set((quotes.data ?? []).map((q) => q.vendor_id))];
-  const [averages, documents, vendors, quoteFiles, receipts, poLines] = await Promise.all([
-    loadVendorAverages(supabase, orgId, vendorIds),
+  const [ratings, documents, vendors, quoteFiles, receipts, poLines] = await Promise.all([
+    vendorIds.length ? loadVendorRatings(supabase, orgId, id) : Promise.resolve<Record<string, VendorRating>>({}),
     po.data ? loadDocumentChecks(supabase, po.data.id) : Promise.resolve([]),
     vendorIds.length ? supabase.from("vendors").select("id, name").in("id", vendorIds) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     loadProcurementFiles(supabase, (quotes.data ?? []).map((q) => q.id)),
@@ -471,7 +473,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
         total: Number(q.total),
         status: q.status as Quotation["status"],
         withdrawnReason: q.withdrawn_reason,
-        vendorAverage: averages[q.vendor_id] ?? null,
+        vendorRating: ratings[q.vendor_id] ?? null,
         files: quoteFiles.get(q.id) ?? [],
         lines: (q.quotation_items ?? []).map((l) => ({
           requisitionItemId: l.requisition_item_id,

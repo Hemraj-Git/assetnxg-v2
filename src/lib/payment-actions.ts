@@ -5,7 +5,7 @@ import { requireModule, requireProcurementDesk, requireRequisitionsDesk } from "
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
-import { CRITERIA, MAX_PARTS, isPaymentDue, readAmount, scheduleProblem, type PartDraft, type Ratings } from "@/lib/payments";
+import { CRITERIA, MAX_PARTS, isPaymentDue, readAmount, scheduleProblem, type Criterion, type PartDraft, type Ratings } from "@/lib/payments";
 import { PAYMENT_MODES, parseAmount } from "@/lib/procurement";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -211,11 +211,17 @@ export async function waiveDocument(checkId: string, reason: string): Promise<Pa
   return done(data === "completed" ? "Waived. Everything else is in, so the requisition is completed." : "Waived.");
 }
 
-/** The vendor rated on the six criteria, with remarks. */
+/** The vendor rated on the criteria, with remarks. The database decides if
+ *  Past Performance is needed (not on the vendor's first evaluation). */
 export async function saveEvaluation(poId: string, ratings: Ratings, remarks: string): Promise<PaymentResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if (!isId(poId)) return fail(TRY_AGAIN);
-  if (!CRITERIA.every((c) => Number.isInteger(ratings?.[c]) && ratings[c] >= 1 && ratings[c] <= 5)) return fail("Rate every criterion from 1 to 5.");
+  const rated = (c: Criterion) => {
+    const n = ratings?.[c];
+    return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 5;
+  };
+  const noPast = (ratings?.past_performance ?? null) === null;
+  if (!CRITERIA.every((c) => (c === "past_performance" && noPast) || rated(c))) return fail("Rate every criterion from 1 to 5.");
   if (!str(remarks)) return fail("Write your remarks.");
   if (str(remarks).length > 1000) return fail("Keep the remarks under 1,000 characters.");
   const { error } = await supabase.rpc("save_vendor_evaluation", {

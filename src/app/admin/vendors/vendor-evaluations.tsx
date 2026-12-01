@@ -19,7 +19,7 @@ export function VendorEvaluations({ list }: { list: Evaluation[] }) {
         {CRITERIA.map((c) => (
           <div key={c} className="contents">
             <dt className="text-text-2">{CRITERION_LABEL[c]}</dt>
-            <dd className="tabular-nums">{score.by[c].toFixed(2)}</dd>
+            <dd className="tabular-nums">{score.by[c]?.toFixed(2) ?? "Not rated"}</dd>
           </div>
         ))}
       </dl>

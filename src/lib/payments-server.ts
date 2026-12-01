@@ -5,12 +5,12 @@ import {
   isDue,
   isPaymentDue,
   leftToRequest,
-  vendorScore,
   type DocumentStatus,
   type PaymentDue,
   type PaymentStatus,
   type Ratings,
   type SchedulePart,
+  type VendorRating,
 } from "@/lib/payments";
 import { FORMER_MEMBER, loadPeopleNames } from "@/lib/people-names";
 import type { ApprovalStatus, PaymentMode, PoStatus } from "@/lib/procurement";
@@ -340,13 +340,12 @@ export async function loadEvaluations(supabase: Supabase, orgId: string, only: {
   }));
 }
 
-/** Each vendor's average over its evaluations, for the quotation comparison. */
-export async function loadVendorAverages(supabase: Supabase, orgId: string, vendorIds: readonly string[]): Promise<Record<string, { average: number; count: number }>> {
-  const list = await loadEvaluations(supabase, orgId, { vendorIds });
-  const out: Record<string, { average: number; count: number }> = {};
-  for (const id of new Set(vendorIds)) {
-    const s = vendorScore(list.filter((e) => e.vendorId === id).map((e) => e.ratings));
-    if (s) out[id] = { average: s.average, count: s.count };
-  }
-  return out;
+/** Each quoting vendor's rating, for the quotation comparison. The database
+ *  gives it to the procurement roles, Admins and whoever selects (the HOD);
+ *  empty for everyone else. */
+export async function loadVendorRatings(supabase: Supabase, orgId: string, requisitionId: string): Promise<Record<string, VendorRating>> {
+  const { data, error } = await supabase.rpc("vendor_ratings_for_requisition", { p_org: orgId, p_requisition: requisitionId });
+  // The comparison works without it, so a failure is logged, not shown.
+  if (error) console.error("vendor_ratings_for_requisition:", error.message);
+  return Object.fromEntries((data ?? []).map((v) => [v.vendor_id, { average: v.average === null ? null : Number(v.average), rated: v.rated, orders: v.orders }]));
 }

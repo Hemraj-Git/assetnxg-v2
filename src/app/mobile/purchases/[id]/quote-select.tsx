@@ -5,6 +5,7 @@ import { BadgeCheck, Trophy } from "lucide-react";
 import { BottomSheet, Button, TextAreaField, Toast } from "@/components/field";
 import { formatDate, todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
+import { vendorRatingText, type VendorRating } from "@/lib/payments";
 import { describeSpendChain, quoteExpired, type SpendStep } from "@/lib/procurement";
 import { procurementFileHref } from "@/lib/procurement-files";
 import { chooseQuotation } from "@/lib/quotation-actions";
@@ -18,6 +19,7 @@ type Quote = {
   deliveryDays: number | null;
   validUntil: string | null;
   matchesSpec: boolean;
+  vendorRating: VendorRating | null;
   terms: string | null;
   lines: { description: string; quantity: number; unit: string; unitPrice: number; taxPercent: number }[];
   files: { name: string; path: string }[];
@@ -80,6 +82,7 @@ export function QuoteSelect({
                   .filter(Boolean)
                   .join(" · ")}
               </span>
+              {q.vendorRating ? <span className="text-sm text-text-2">Vendor&apos;s rating: {vendorRatingText(q.vendorRating)}</span> : null}
               {q.terms ? <span className="text-sm text-text-3">{q.terms}</span> : null}
               {quoteExpired(q.validUntil, today) ? <span className="text-sm font-medium text-warning-ink">This quotation has expired</span> : null}
               {q.id === cheapest ? (

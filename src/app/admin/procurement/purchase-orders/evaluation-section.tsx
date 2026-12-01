@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FormMessage, inputClass } from "@/components/ui/field";
 import { daysBetween, formatDate, todayIso } from "@/lib/dates";
 import { saveEvaluation } from "@/lib/payment-actions";
-import { CRITERIA, CRITERION_LABEL, lowCriteria, ratingAverage, type Criterion, type Ratings } from "@/lib/payments";
+import { CRITERIA, CRITERION_LABEL, criteriaFor, lowCriteria, ratingAverage, type Criterion, type Ratings } from "@/lib/payments";
 import type { DocumentCheck, Evaluation } from "@/lib/payments-server";
 import type { PoDetail } from "@/lib/purchase-orders-server";
 import { cn } from "cn";
@@ -37,7 +37,7 @@ function facts(po: PoDetail, documents: DocumentCheck[], previous: { average: nu
   else out.quality = [done?.rating ? `The requester rated it ${done.rating} of 5` : null, notSatisfactory ? `${notSatisfactory} × not satisfactory` : null].filter(Boolean).join(" · ") || undefined;
   const waived = documents.filter((d) => d.status === "waived");
   if (documents.length) out.compliance = waived.length ? `Never provided: ${waived.map((d) => d.label).join(", ")}` : "Everything asked for was provided";
-  out.past_performance = previous ? `Average ${previous.average} of 5 over ${previous.count} earlier ${previous.count === 1 ? "order" : "orders"}` : "No earlier evaluation";
+  if (previous) out.past_performance = `Average ${previous.average} of 5 over ${previous.count} earlier ${previous.count === 1 ? "order" : "orders"}`;
   return out;
 }
 
@@ -67,7 +67,8 @@ export function EvaluationSection({
   po: PoDetail;
   evaluation: Evaluation | null;
   documents: DocumentCheck[];
-  /** The vendor's average over its other orders. */
+  /** The vendor's average over its earlier evaluations; null on its first,
+   *  when Past Performance isn't rated. */
   previous: { average: number; count: number } | null;
   canEvaluate: boolean;
   isPm: boolean;
@@ -88,7 +89,7 @@ export function EvaluationSection({
               <div key={c} className="contents">
                 <dt className="text-text-2">{CRITERION_LABEL[c]}</dt>
                 <dd>
-                  <Stars value={evaluation.ratings[c]} />
+                  {evaluation.ratings[c] === null ? <span className="text-text-3">Not rated</span> : <Stars value={evaluation.ratings[c]} />}
                 </dd>
               </div>
             ))}
@@ -118,6 +119,7 @@ export function EvaluationSection({
         <EvaluationDialog
           po={po}
           evaluation={evaluation}
+          hasEarlier={previous !== null}
           facts={facts(po, documents, previous, timeZone)}
           onClose={() => setEditing(false)}
           onDone={(n) => {
@@ -133,12 +135,15 @@ export function EvaluationSection({
 function EvaluationDialog({
   po,
   evaluation,
+  hasEarlier,
   facts: known,
   onClose,
   onDone,
 }: {
   po: PoDetail;
   evaluation: Evaluation | null;
+  /** The vendor was evaluated before: Past Performance is rated too. */
+  hasEarlier: boolean;
   facts: Partial<Record<Criterion, string>>;
   onClose: () => void;
   onDone: (n: Notice) => void;
@@ -148,7 +153,10 @@ function EvaluationDialog({
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const all = CRITERIA.every((c) => ratings[c]);
+  const criteria = criteriaFor(hasEarlier);
+  const all = criteria.every((c) => ratings[c]);
+  // Past Performance is empty when there is no earlier evaluation.
+  const complete = { ...ratings, past_performance: hasEarlier ? (ratings.past_performance ?? null) : null } as Ratings;
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
@@ -160,7 +168,7 @@ function EvaluationDialog({
         </DialogHeader>
         <div className="flex flex-col gap-4">
           {error && <FormMessage tone="error">{error}</FormMessage>}
-          {CRITERIA.map((c) => (
+          {criteria.map((c) => (
             <fieldset key={c} className="flex flex-col gap-1.5">
               <legend className="text-[13px] font-medium">{CRITERION_LABEL[c]}</legend>
               {known[c] && <p className="text-xs text-text-3">{known[c]}</p>}
@@ -181,6 +189,7 @@ function EvaluationDialog({
               {tried && !ratings[c] && <p className="text-xs font-medium text-danger">Rate it from 1 to 5.</p>}
             </fieldset>
           ))}
+          {!hasEarlier && <p className="text-xs text-text-3">Past Performance isn&apos;t asked: this is the vendor&apos;s first evaluation here.</p>}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="ev-remarks" className="text-[13px] font-medium">
               Remarks
@@ -196,7 +205,7 @@ function EvaluationDialog({
             />
             {tried && !remarks.trim() && <p className="text-xs font-medium text-danger">Write your remarks.</p>}
           </div>
-          {all && <p className="text-small text-text-2 tabular-nums">Average: {ratingAverage(ratings as Ratings).toFixed(2)} of 5</p>}
+          {all && <p className="text-small text-text-2 tabular-nums">Average: {ratingAverage(complete).toFixed(2)} of 5</p>}
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
@@ -209,7 +218,7 @@ function EvaluationDialog({
               setTried(true);
               if (!all || !remarks.trim()) return;
               start(async () => {
-                const r = await saveEvaluation(po.id, ratings as Ratings, remarks);
+                const r = await saveEvaluation(po.id, complete, remarks);
                 if (r.error) setError(r.error);
                 else onDone(r);
               });

@@ -6,7 +6,7 @@ import { storedAssetFields } from "@/lib/categories";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol } from "@/lib/money";
 import { PO_STATUS_LABEL, REQUEST_KIND_LABEL, isOpenPo, type CheckHeading, type TermSection } from "@/lib/procurement";
-import { readPlanParts, vendorScore } from "@/lib/payments";
+import { earlierThan, readPlanParts, vendorScore } from "@/lib/payments";
 import { loadDocumentChecks, loadEvaluations, loadPayments, loadSchedule } from "@/lib/payments-server";
 import { loadPurchaseOrder, loadPurchaseOrders, type PoRow } from "@/lib/purchase-orders-server";
 import { applyTableParams, formatCount, pageContaining, parseTableParams, type TableDefaults } from "@/lib/table-params";
@@ -72,7 +72,7 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
           loadDocumentChecks(supabase, open.id),
           loadEvaluations(supabase, ctx.brand.id, { vendorIds: [open.vendorId] }),
         ]).then(([schedule, payments, documents, evaluations]): PoExtras => {
-          const score = vendorScore(evaluations.filter((e) => e.poId !== open.id).map((e) => e.ratings));
+          const score = vendorScore(earlierThan(evaluations, open.id).map((e) => e.ratings));
           return { schedule, payments, documents, evaluation: evaluations.find((e) => e.poId === open.id) ?? null, previous: score ? { average: score.average, count: score.count } : null };
         }),
         isPm

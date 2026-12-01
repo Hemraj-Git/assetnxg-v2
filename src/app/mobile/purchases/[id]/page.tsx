@@ -148,6 +148,7 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                       deliveryDays: q.deliveryDays,
                       validUntil: q.validUntil,
                       matchesSpec: q.matchesSpec,
+                      vendorRating: q.vendorRating,
                       terms: q.terms,
                       lines: q.lines.map((l) => {
                         const item = r.items.find((i) => i.id === l.requisitionItemId);
