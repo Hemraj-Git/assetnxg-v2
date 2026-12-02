@@ -21,6 +21,7 @@ export type RequisitionRow = {
   /** Goods or a service (owner, 28-11-2026). */
   kind: RequestKind;
   urgent: boolean;
+  departmentId: string;
   departmentName: string;
   requesterId: string | null;
   requesterName: string;
@@ -260,6 +261,7 @@ export async function loadRequisitions(supabase: Supabase, orgId: string, opts: 
       status: r.status,
       kind: r.kind === "service" ? "service" : "goods",
       urgent: r.urgent,
+      departmentId: r.department_id,
       departmentName: dept.get(r.department_id) ?? "—",
       requesterId: r.requester_id,
       requesterName: (r.requester_id && names.get(r.requester_id)) || "Someone who has left",
@@ -382,6 +384,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     status: r.status,
     kind: r.kind === "service" ? "service" : "goods",
       urgent: r.urgent,
+    departmentId: r.department_id,
     departmentName: dept.data?.name ?? "—",
     requesterId: r.requester_id,
     requesterName: (r.requester_id && names.get(r.requester_id)) || "Someone who has left",

@@ -5,7 +5,7 @@ import { CircleCheck, Star, TriangleAlert } from "lucide-react";
 import { Button, Card, CardTitle, TextAreaField, Toast } from "@/components/field";
 import type { ProcurementFile } from "@/lib/purchase-orders-server";
 import { answerServiceCheck } from "@/lib/requisition-actions";
-import { ProcurementFilesPanel } from "../../../admin/procurement/procurement-files-panel";
+import { ProcurementFilesPanel } from "@/app/admin/procurement/procurement-files-panel";
 
 /** The requester checks a vendor's finished service (owner, 28-11-2026):
  *  "Work done" (remarks, photos, a 1-5 rating) or "Not satisfactory"

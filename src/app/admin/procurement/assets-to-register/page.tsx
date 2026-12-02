@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
-import { requireRequisitionsDesk } from "@/lib/auth";
+import { requireProcurementStaff } from "@/lib/auth";
 import { formatDate, todayIso } from "@/lib/dates";
 import { FORMER_MEMBER, loadPeopleNames } from "@/lib/people-names";
 import { loadUnitsToRegister } from "@/lib/requisitions-server";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Assets to register" };
 // The requester registers their own, here or on the phone; an Admin can
 // register any of them. The procurement roles see the list.
 export default async function AssetsToRegisterPage() {
-  const { ctx, supabase } = await requireRequisitionsDesk();
+  const { ctx, supabase } = await requireProcurementStaff();
   const units = await loadUnitsToRegister(supabase, ctx.brand.id);
   const reqIds = [...new Set(units.map((u) => u.requisitionId))];
   const [reqs, buildings, rooms, names] = await Promise.all([

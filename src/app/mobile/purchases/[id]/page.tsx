@@ -13,7 +13,7 @@ import { FieldSkeleton } from "../../field-skeleton";
 import { LiveRefresh } from "../../live-refresh";
 import { PurchaseActions } from "./purchase-actions";
 import { QuoteSelect } from "./quote-select";
-import { CheckWork } from "./check-work";
+import { CheckWork } from "@/components/procurement/check-work";
 import { RegisterAssets } from "./register-assets";
 
 export const metadata: Metadata = { title: "Purchase request" };

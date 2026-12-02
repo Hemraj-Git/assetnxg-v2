@@ -200,6 +200,16 @@ export async function requireRequisitionsDesk() {
   return { ...member, access };
 }
 
+/** The desk pages every staff member has (owner, 02-12-2026): overview,
+ *  requisitions, waiting for me, assets to register. RLS decides which rows.
+ *  Payments, purchase orders and PO terms keep their own, narrower checks. */
+export async function requireProcurementStaff() {
+  const member = await requireModule("procurement");
+  const access = deskAccess(member.ctx.roles, member.ctx.modules);
+  if (!access.staff && !access.procurement && !access.admin) notFound();
+  return { ...member, access };
+}
+
 /** Reports: Admins see them all; the Procurement Manager, Accounts, Dean and
  *  Director see the procurement ones (owner, 01-12-2026). */
 export async function requireReports() {

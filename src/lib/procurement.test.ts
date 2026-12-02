@@ -3,7 +3,7 @@ import {
   approverText,
   bandPreview,
   bandText,
-  canUseDesk,
+  canUseAssistant, canUseDesk,
   chainFor,
   cheapestMatching,
   deskAccess,
@@ -42,12 +42,19 @@ const SOMS = [
 
 describe("desk access", () => {
   it("gives Admins the desk, and procurement roles the procurement pages when the module is on", () => {
-    expect(deskAccess(["admin"], [])).toEqual({ admin: true, procurement: false, reports: true });
-    expect(deskAccess(["accounts"], ["procurement"])).toEqual({ admin: false, procurement: true, reports: true });
-    expect(deskAccess(["accounts"], [])).toEqual({ admin: false, procurement: false, reports: false });
-    expect(deskAccess(["procurement_executive"], ["procurement"])).toEqual({ admin: false, procurement: true, reports: false });
-    expect(canUseDesk(deskAccess(["faculty"], ["procurement"]))).toBe(false);
-    expect(canUseDesk(deskAccess(["faculty", "dean"], ["procurement"]))).toBe(true);
+    expect(deskAccess(["admin"], [])).toEqual({ admin: true, procurement: false, reports: true, staff: false });
+    expect(deskAccess(["accounts"], ["procurement"])).toEqual({ admin: false, procurement: true, reports: true, staff: true });
+    expect(deskAccess(["accounts"], [])).toEqual({ admin: false, procurement: false, reports: false, staff: false });
+    expect(deskAccess(["procurement_executive"], ["procurement"])).toEqual({ admin: false, procurement: true, reports: false, staff: true });
+    // Every staff member has the desk for procurement (owner, 02-12-2026), never a guest.
+    for (const r of ["faculty", "technician", "housekeeping"] as const) {
+      const a = deskAccess([r], ["procurement"]);
+      expect(a).toEqual({ admin: false, procurement: false, reports: false, staff: true });
+      expect([canUseDesk(a), canUseAssistant(a)]).toEqual([true, false]);
+    }
+    expect(canUseDesk(deskAccess(["guest"], ["procurement"]))).toBe(false);
+    expect(canUseDesk(deskAccess(["faculty"], ["maintenance"]))).toBe(false);
+    expect(canUseAssistant(deskAccess(["faculty", "dean"], ["procurement"]))).toBe(true);
   });
 });
 

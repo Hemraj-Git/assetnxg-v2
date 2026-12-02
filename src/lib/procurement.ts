@@ -30,7 +30,16 @@ export const SEES_ALL_REQUISITIONS: readonly AppRole[] = [
 /** Roles that open the procurement reports (owner, 01-12-2026). Every other report stays Admin-only. */
 export const PROCUREMENT_REPORT_ROLES: readonly AppRole[] = ["procurement_manager", "accounts", "director", "dean"];
 
-export type DeskAccess = { admin: boolean; procurement: boolean; reports: boolean };
+export type DeskAccess = {
+  admin: boolean;
+  /** The procurement roles: the whole flow. */
+  procurement: boolean;
+  reports: boolean;
+  /** Any staff member (owner, 02-12-2026): their own requisitions, what waits for them, their assets to register. */
+  staff: boolean;
+  /** Heads a department (filled in for the menu; not a role). */
+  hod?: boolean;
+};
 
 /** What a member may open on the desk. Procurement pages need the module. */
 export function deskAccess(roles: readonly AppRole[], modules: readonly AppModule[]): DeskAccess {
@@ -39,10 +48,14 @@ export function deskAccess(roles: readonly AppRole[], modules: readonly AppModul
     admin,
     procurement: modules.includes("procurement") && roles.some((r) => PROCUREMENT_DESK_ROLES.includes(r)),
     reports: admin || (modules.includes("procurement") && roles.some((r) => PROCUREMENT_REPORT_ROLES.includes(r))),
+    staff: modules.includes("procurement") && roles.some((r) => r !== "guest" && r !== "admin"),
   };
 }
 
-export const canUseDesk = (a: DeskAccess) => a.admin || a.procurement;
+export const canUseDesk = (a: DeskAccess) => a.admin || a.procurement || a.staff;
+
+/** The AI assistant on the desk: Admins and the procurement roles. */
+export const canUseAssistant = (a: DeskAccess) => a.admin || a.procurement;
 
 export const PROCUREMENT_HOME = "/admin/procurement";
 

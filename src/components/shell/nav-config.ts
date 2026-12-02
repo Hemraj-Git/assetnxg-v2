@@ -5,6 +5,7 @@ import {
   ChartColumn,
   ClipboardCheck,
   FileText,
+  Hourglass,
   Inbox,
   LayoutDashboard,
   ListChecks,
@@ -43,10 +44,11 @@ export type NavLeaf = {
   /** The page has its own route, so the "arrives in phase N" placeholder
    *  doesn't generate it. */
   built?: true;
-  /** Who sees it: Admins (default), the procurement roles that use the
-   *  desk for procurement only (owner, 19-11-2026), or both (requisitions,
-   *  owner 21-11-2026). */
-  audience?: "procurement" | "procurement_and_admin" | "reports";
+  /** Who sees it: Admins (default), the procurement roles (owner,
+   *  19-11-2026), both (owner, 21-11-2026), every staff member (owner,
+   *  02-12-2026; "staff_not_admin" leaves Admins out), or the head of a
+   *  department. */
+  audience?: "procurement" | "procurement_and_admin" | "reports" | "staff" | "staff_not_admin" | "hod";
 };
 
 export type NavItem = NavLeaf & {
@@ -93,12 +95,22 @@ export const NAV: NavGroup[] = [
     label: "Procurement",
     items: [
       // Everyone in the procurement flow on the desk starts here (owner, 27-11-2026).
-      { label: "Overview", href: "/admin/procurement", icon: LayoutDashboard, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
-      { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
+      { label: "Overview", href: "/admin/procurement", icon: LayoutDashboard, phase: 5, module: "procurement", audience: "staff", built: true },
+      { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "staff", built: true },
+      // What every staff member works from (owner, 02-12-2026).
+      { label: "Waiting for me", href: "/admin/procurement/waiting", icon: Hourglass, phase: 5, module: "procurement", audience: "staff_not_admin", built: true },
+      { label: "My department", href: "/admin/procurement/my-department", icon: Users, phase: 5, module: "procurement", audience: "hod", built: true },
       { label: "Purchase orders", href: "/admin/procurement/purchase-orders", icon: FileText, phase: 5, module: "procurement", audience: "procurement", built: true },
       { label: "Payments", href: "/admin/procurement/payments", icon: Wallet, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
-      { label: "Assets to register", href: "/admin/procurement/assets-to-register", icon: Box, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
+      { label: "Assets to register", href: "/admin/procurement/assets-to-register", icon: Box, phase: 5, module: "procurement", audience: "staff", built: true },
       { label: "PO terms", href: "/admin/procurement/po-terms", icon: ScrollText, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
+    ],
+  },
+  {
+    label: "Help",
+    items: [
+      // Report a problem and follow it (owner, 02-12-2026). Admins have the full list under Operations.
+      { label: "Service requests", href: "/admin/my-requests", icon: Inbox, phase: 5, module: ["maintenance", "housekeeping"], alsoNeeds: "procurement", audience: "staff_not_admin", built: true },
     ],
   },
   {
@@ -128,10 +140,26 @@ export const NAV: NavGroup[] = [
 ];
 
 /** Everything on the desk (an Admin who also has a procurement role). */
-export const FULL_DESK: DeskAccess = { admin: true, procurement: true, reports: true };
+export const FULL_DESK: DeskAccess = { admin: true, procurement: true, reports: true, staff: true, hod: true };
 
-const seen = (leaf: NavLeaf, access: DeskAccess) =>
-  leaf.audience === "reports" ? access.reports : leaf.audience === "procurement" ? access.procurement : leaf.audience === "procurement_and_admin" ? access.procurement || access.admin : access.admin;
+function seen(leaf: NavLeaf, access: DeskAccess): boolean {
+  switch (leaf.audience) {
+    case "reports":
+      return access.reports;
+    case "procurement":
+      return access.procurement;
+    case "procurement_and_admin":
+      return access.procurement || access.admin;
+    case "staff":
+      return access.staff || access.procurement || access.admin;
+    case "staff_not_admin":
+      return access.staff || access.procurement;
+    case "hod":
+      return Boolean(access.hod);
+    default:
+      return access.admin;
+  }
+}
 
 /** The navigation for a client and a person: entries whose module is off,
  *  or that aren't for this person, are left out; a parent keeps only the

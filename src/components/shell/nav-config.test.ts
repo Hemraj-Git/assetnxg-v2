@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_MODULES } from "@/lib/modules";
+import type { DeskAccess } from "@/lib/procurement";
 import { NAV, breadcrumbsFor, destinationsFor, findNavLeaf, isActive, navForModules, navSectionParams } from "./nav-config";
 
 function labels(groups: ReturnType<typeof navForModules>): string[] {
@@ -140,25 +141,40 @@ describe("destinationsFor", () => {
 });
 
 describe("who sees the procurement pages", () => {
-  const procurementPages = (access: { admin: boolean; procurement: boolean; reports: boolean }) =>
+  const procurementPages = (access: DeskAccess) =>
     navForModules(["procurement"], NAV, access)
       .find((g) => g.label === "Procurement")
       ?.items.map((i) => i.label) ?? [];
 
   it("Admins see the overview and requisitions (owner, 21-11 and 27-11-2026)", () => {
-    expect(procurementPages({ admin: true, procurement: false, reports: true })).toEqual(["Overview", "Requisitions", "Payments", "Assets to register", "PO terms"]);
+    expect(procurementPages({ admin: true, procurement: false, reports: true, staff: false })).toEqual(["Overview", "Requisitions", "Payments", "Assets to register", "PO terms"]);
   });
 
   it("procurement roles see the whole flow, and no Admin pages", () => {
-    const manager = { admin: false, procurement: true, reports: true };
-    expect(procurementPages(manager)).toEqual(["Overview", "Requisitions", "Purchase orders", "Payments", "Assets to register", "PO terms"]);
+    const manager = { admin: false, procurement: true, reports: true, staff: true };
+    expect(procurementPages(manager)).toEqual(["Overview", "Requisitions", "Waiting for me", "Purchase orders", "Payments", "Assets to register", "PO terms"]);
     expect(labels(navForModules(["procurement"], NAV, manager))).not.toContain("Assets");
   });
 
   it("Reports: Admins and the roles that open the procurement reports; not the Executive", () => {
-    const seen = (access: { admin: boolean; procurement: boolean; reports: boolean }) => labels(navForModules(["procurement"], NAV, access)).includes("Reports");
-    expect(seen({ admin: false, procurement: true, reports: true })).toBe(true);
-    expect(seen({ admin: false, procurement: true, reports: false })).toBe(false);
-    expect(seen({ admin: true, procurement: false, reports: true })).toBe(true);
+    const seen = (access: DeskAccess) => labels(navForModules(["procurement"], NAV, access)).includes("Reports");
+    expect(seen({ admin: false, procurement: true, reports: true, staff: true })).toBe(true);
+    expect(seen({ admin: false, procurement: true, reports: false, staff: true })).toBe(false);
+    expect(seen({ admin: true, procurement: false, reports: true, staff: false })).toBe(true);
+  });
+
+  it("other staff see only their own procurement pages and service requests (owner, 02-12-2026)", () => {
+    const faculty: DeskAccess = { admin: false, procurement: false, reports: false, staff: true };
+    expect(labels(navForModules(ALL_MODULES, NAV, faculty))).toEqual(["Overview", "Requisitions", "Waiting for me", "Assets to register", "Service requests"]);
+    expect(labels(navForModules(ALL_MODULES, NAV, { ...faculty, hod: true }))).toContain("My department");
+    // Without procurement there is no desk for them, so no service requests page either.
+    expect(labels(navForModules(["maintenance"], NAV, { ...faculty, staff: false }))).toEqual([]);
+  });
+
+  it("an Admin keeps the full service requests page, not the staff one", () => {
+    const admin: DeskAccess = { admin: true, procurement: false, reports: true, staff: false };
+    const hrefs = navForModules(ALL_MODULES, NAV, admin).flatMap((g) => g.items.map((i) => i.href));
+    expect(hrefs).toContain("/admin/service-requests");
+    expect(hrefs).not.toContain("/admin/my-requests");
   });
 });

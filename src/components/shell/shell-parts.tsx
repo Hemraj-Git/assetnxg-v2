@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { getBrand, getOrgContext, isConsoleRequest, type Brand } from "@/lib/auth";
 import { initials } from "@/lib/initials";
 import { loadBell } from "@/lib/notifications-server";
-import { canUseDesk, deskAccess } from "@/lib/procurement";
+import { canUseAssistant, canUseDesk, deskAccess } from "@/lib/procurement";
 import { roleSummary } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { formatTime } from "@/lib/dates";
@@ -85,7 +85,21 @@ export async function BrandMark() {
 export async function ModuleNav() {
   const ctx = await getOrgContext();
   if (ctx.status !== "ok") return <div className="flex-1" />;
-  return <SideNav modules={ctx.modules} access={deskAccess(ctx.roles, ctx.modules)} />;
+  const access = deskAccess(ctx.roles, ctx.modules);
+  if (!ctx.modules.includes("procurement")) return <SideNav modules={ctx.modules} access={access} />;
+  // Heads a department? ("My department"), and how many wait for a decision.
+  const supabase = await createClient({ orgId: ctx.brand.id });
+  const [headed, waiting] = await Promise.all([
+    supabase.from("departments").select("id").eq("organization_id", ctx.brand.id).eq("head_user_id", ctx.user.id).limit(1),
+    supabase.rpc("my_pending_approvals", { p_org: ctx.brand.id }),
+  ]);
+  return (
+    <SideNav
+      modules={ctx.modules}
+      access={{ ...access, hod: (headed.data ?? []).length > 0 }}
+      badges={{ "/admin/procurement/waiting": (waiting.data ?? []).length }}
+    />
+  );
 }
 
 // ───────────── Signed-in person ─────────────
@@ -126,7 +140,7 @@ export async function HeaderActions() {
     <>
       <CommandPalette modules={ctx.modules} access={access} />
       {access.admin && <CreateMenu modules={ctx.modules} />}
-      {ctx.modules.includes("ai_assistant") && <AssistantPanel timeZone={ctx.timeZone} />}
+      {ctx.modules.includes("ai_assistant") && canUseAssistant(access) && <AssistantPanel timeZone={ctx.timeZone} />}
       <NotificationBell
         userId={ctx.user.id}
         orgId={ctx.brand.id}
@@ -199,9 +213,10 @@ export async function AdminGate({ children }: { children: ReactNode }) {
         </GateNotice>
       );
     case "ok":
-      // Non-Admins never use desk pages (01): their work is in the field app.
-      // Procurement roles are the exception (owner, 19-11-2026): they get
-      // the procurement pages, and each page checks its own audience.
+      // Admins have the whole desk; every other staff member has the desk for
+      // procurement (owner, 02-12-2026), and each page checks its own
+      // audience. Guests, and staff of a client without procurement, use the
+      // field app.
       if (!canUseDesk(deskAccess(ctx.roles, ctx.modules))) redirect("/mobile");
       return (
         <>

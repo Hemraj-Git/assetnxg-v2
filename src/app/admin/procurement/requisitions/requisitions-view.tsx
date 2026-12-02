@@ -22,6 +22,7 @@ import { decideApproval, submitRequisition, withdrawRequisition, type Decision }
 import type { ApprovalStep, RequisitionDetail, RequisitionRow } from "@/lib/requisitions-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
+import { CheckWork } from "@/components/procurement/check-work";
 import { KindChip, RequisitionChip, UrgentChip } from "../requisition-chip";
 import { QuotationsSection } from "./quotations-section";
 import { RequisitionDialog } from "./requisition-dialog";
@@ -43,8 +44,11 @@ export function RequisitionsView({
   total,
   params,
   view,
+  fixed,
+  defaultView = "waiting",
   counts,
   open,
+  create = false,
   me,
   currency,
   timeZone,
@@ -58,8 +62,14 @@ export function RequisitionsView({
   total: number;
   params: TableParams;
   view: RequisitionView;
+  /** A page with one list of its own (Waiting for me, My department): no tabs, its own empty text. */
+  fixed?: { empty: string };
+  /** The view an address without ?view= shows. */
+  defaultView?: RequisitionView;
   counts: Record<RequisitionView, number>;
   open: RequisitionDetail | null;
+  /** Opened to raise a new one (?create=1). */
+  create?: boolean;
   me: string;
   currency: string;
   timeZone: string;
@@ -76,6 +86,14 @@ export function RequisitionsView({
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
   const [form, setForm] = useState<{ editing: RequisitionDetail | null } | null>(null);
+  // ?create=1 opens the empty form; closing it takes that out of the address.
+  const [createClosed, setCreateClosed] = useState(false);
+  if (!create && createClosed) setCreateClosed(false);
+  const raising = form ?? (create && !createClosed ? { editing: null } : null);
+  const closeForm = () => {
+    setForm(null);
+    if (create) setCreateClosed(true);
+  };
   const [deciding, setDeciding] = useState<Decision | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [busy, start] = useTransition();
@@ -148,13 +166,14 @@ export function RequisitionsView({
     <>
       <NoticeToast notice={notice} />
 
+      {!fixed && (
       <nav aria-label="Requisition views" className="flex gap-1 overflow-x-auto border-b border-border">
         {REQUISITION_VIEWS.map((v) => (
           <button
             key={v.key}
             type="button"
             aria-current={view === v.key ? "page" : undefined}
-            onClick={() => go({ view: v.key === "waiting" ? null : v.key, page: null, open: null })}
+            onClick={() => go({ view: v.key === defaultView ? null : v.key, page: null, open: null })}
             className={cn(
               "-mb-px flex flex-none items-center gap-1.5 border-b-2 px-3 py-2 text-[13.5px] font-medium",
               view === v.key ? "border-primary text-text" : "border-transparent text-text-2 hover:border-border-strong hover:text-text",
@@ -169,6 +188,7 @@ export function RequisitionsView({
           </button>
         ))}
       </nav>
+      )}
 
       <DataTable
         id="requisitions"
@@ -184,7 +204,7 @@ export function RequisitionsView({
         onOpenRow={(r) => go({ open: open?.id === r.id ? null : r.id })}
         empty={
           <TableMessage icon={ShoppingCart}>
-            {view === "waiting" ? "Nothing is waiting for your decision." : view === "mine" ? "You haven't raised a requisition yet." : view === "sent_back" ? "No request is with its requester to change." : "No requisitions here."}
+            {fixed ? fixed.empty : view === "waiting" ? "Nothing is waiting for your decision." : view === "mine" ? "You haven't raised a requisition yet." : view === "sent_back" ? "No request is with its requester to change." : "No requisitions here."}
           </TableMessage>
         }
         toolbar={
@@ -209,7 +229,7 @@ export function RequisitionsView({
         )}
       />
 
-      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} width={640}>
+      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} width={open?.myStage === "selection" ? 960 : 640}>
         {open && (
           <>
             <DrawerHeader
@@ -360,6 +380,11 @@ export function RequisitionsView({
                   )}
                 </DrawerSection>
               )}
+              {mine && open.purchaseOrder && open.serviceChecks[0]?.status === "waiting" && (
+                <DrawerSection title="For you to check">
+                  <CheckWork key={open.serviceChecks[0].id} checkId={open.serviceChecks[0].id} poId={open.purchaseOrder.id} photos={open.servicePhotos} where={[...new Set(open.items.flatMap((i) => (i.roomName ? [i.roomName] : [])))].join(", ") || null} />
+                </DrawerSection>
+              )}
               {open.issues.length > 0 && (
                 <DrawerSection title="Issued to the requester">
                   <ul className="flex flex-col gap-1.5 text-cell">
@@ -437,15 +462,18 @@ export function RequisitionsView({
         )}
       </DetailDrawer>
 
-      {form && (
+      {raising && (
         <RequisitionDialog
-          editing={form.editing}
+          editing={raising.editing}
           currency={currency}
-          onClose={() => setForm(null)}
+          onClose={() => {
+            closeForm();
+            if (create) go({ create: null });
+          }}
           onDone={(message, id) => {
-            setForm(null);
+            closeForm();
             setNotice({ error: null, success: message });
-            if (id) go({ open: id });
+            if (id || create) go({ create: null, ...(id ? { open: id } : {}) });
           }}
         />
       )}

@@ -96,7 +96,7 @@ export function waitingTiles(input: DashInput): Tile[] {
     tiles.push({ key: "pay-approve", label: "Payments for you to approve", count: input.payments.mine.count, amount: input.payments.mine.amount, href: q(PAY, { view: "waiting" }) });
   }
   if (input.services.mineToCheck) {
-    tiles.push({ key: "check-work", label: "Work for you to check", count: input.services.mineToCheck, href: q(REQ, { view: "mine" }), hint: "Answer it in the phone app" });
+    tiles.push({ key: "check-work", label: "Work for you to check", count: input.services.mineToCheck, href: q(REQ, { view: "mine" }) });
   }
   if (input.toRegister.mine) {
     tiles.push({ key: "register", label: "Assets for you to register", count: input.toRegister.mine, href: "/admin/procurement/assets-to-register" });
@@ -193,6 +193,18 @@ export function waitingTiles(input: DashInput): Tile[] {
 }
 
 const OPEN: readonly RequisitionStatus[] = ["submitted", "need_approved", "selection_pending", "spend_pending", "approved", "ordered"];
+
+/** A staff member's own requests, on their overview (owner, 02-12-2026). */
+export function staffTiles(input: DashInput): Tile[] {
+  const mine = input.requisitions.filter((r) => r.requesterId === input.me);
+  const tile = (key: string, label: string, count: number, extra: Record<string, string> = {}): Tile => ({ key, label, count, href: q(REQ, { view: "mine", ...extra }) });
+  return [
+    tile("mine-open", "In progress", mine.filter((r) => OPEN.includes(r.status)).length),
+    tile("mine-ordered", "Ordered, on the way to you", mine.filter((r) => r.status === "ordered").length, { q: REQUISITION_STATUS_LABEL.ordered }),
+    tile("mine-back", "Sent back to you", mine.filter((r) => r.status === "returned").length, { q: REQUISITION_STATUS_LABEL.returned }),
+    tile("mine-draft", "Drafts, not sent", mine.filter((r) => r.status === "draft").length, { q: REQUISITION_STATUS_LABEL.draft }),
+  ];
+}
 
 /** The open requisitions by stage: four groups, in the order they happen. */
 export const PIPELINE: readonly { key: string; label: string; statuses: readonly RequisitionStatus[] }[] = [

@@ -7,7 +7,7 @@ import { getOrgContext, isAdmin } from "@/lib/auth";
 import { formatDate, todayIso } from "@/lib/dates";
 import { MODULE_INFO } from "@/lib/modules";
 import { currencySymbol } from "@/lib/money";
-import { canUseDesk, deskAccess } from "@/lib/procurement";
+import { canUseAssistant, deskAccess } from "@/lib/procurement";
 import { roleSummary } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
@@ -39,7 +39,7 @@ const json = (status: number, message: string) => Response.json({ error: message
 export async function POST(request: Request) {
   const ctx = await getOrgContext();
   if (ctx.status !== "ok") return json(401, "Sign in to use the assistant.");
-  if (!ctx.modules.includes("ai_assistant") || !canUseDesk(deskAccess(ctx.roles, ctx.modules))) {
+  if (!ctx.modules.includes("ai_assistant") || !canUseAssistant(deskAccess(ctx.roles, ctx.modules))) {
     return json(403, "The assistant isn't switched on for you here.");
   }
   if (!process.env.ANTHROPIC_API_KEY) return json(503, "The assistant isn't set up yet. Ask your AssetNXG contact.");

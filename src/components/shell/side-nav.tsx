@@ -22,18 +22,21 @@ import { useShellNav } from "./shell-context";
 // `modules`: the client's switched-on modules; entries for the others are
 // left out (the pages and the database refuse them too). `access`: what this
 // person may open (procurement roles see only the procurement pages).
-export function SideNav({ modules, access }: { modules: readonly AppModule[]; access: DeskAccess }) {
+// `badges`: how many wait, by address.
+type Badges = Readonly<Record<string, number>>;
+
+export function SideNav({ modules, access, badges = {} }: { modules: readonly AppModule[]; access: DeskAccess; badges?: Badges }) {
   const { closeNav } = useShellNav();
   const groups = navForModules(modules, NAV, access);
   return (
-    <Suspense fallback={<NavLinks groups={groups} pathname="" onNavigate={closeNav} />}>
-      <ActiveNav groups={groups} onNavigate={closeNav} />
+    <Suspense fallback={<NavLinks groups={groups} pathname="" badges={badges} onNavigate={closeNav} />}>
+      <ActiveNav groups={groups} badges={badges} onNavigate={closeNav} />
     </Suspense>
   );
 }
 
-function ActiveNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigate: () => void }) {
-  return <NavLinks groups={groups} pathname={usePathname()} onNavigate={onNavigate} />;
+function ActiveNav({ groups, badges, onNavigate }: { groups: NavGroup[]; badges: Badges; onNavigate: () => void }) {
+  return <NavLinks groups={groups} pathname={usePathname()} badges={badges} onNavigate={onNavigate} />;
 }
 
 /** Placeholder rows while the client's modules load. */
@@ -50,10 +53,12 @@ export function SideNavSkeleton() {
 function NavLinks({
   groups,
   pathname,
+  badges,
   onNavigate,
 }: {
   groups: NavGroup[];
   pathname: string;
+  badges: Badges;
   onNavigate: () => void;
 }) {
   return (
@@ -62,7 +67,7 @@ function NavLinks({
       className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pt-2 pb-4 rail:px-2.5"
     >
       {groups.map((group) => (
-        <Group key={group.label} group={group} pathname={pathname} onNavigate={onNavigate} />
+        <Group key={group.label} group={group} pathname={pathname} badges={badges} onNavigate={onNavigate} />
       ))}
     </nav>
   );
@@ -71,10 +76,12 @@ function NavLinks({
 function Group({
   group,
   pathname,
+  badges,
   onNavigate,
 }: {
   group: NavGroup;
   pathname: string;
+  badges: Badges;
   onNavigate: () => void;
 }) {
   // Setup starts folded unless you are in it (canvas); the rest start open.
@@ -123,6 +130,12 @@ function Group({
               >
                 <Icon aria-hidden className={cn("size-5 text-text-3", lit && "text-primary-ink")} />
                 <span className="flex-1 truncate rail:sr-only">{item.label}</span>
+                {badges[item.href] ? (
+                  <span className="rounded-xs bg-primary px-1.5 text-xs leading-[18px] font-semibold text-on-primary tabular-nums rail:absolute rail:top-0.5 rail:right-0.5">
+                    {badges[item.href] > 99 ? "99+" : badges[item.href]}
+                    <span className="sr-only"> waiting</span>
+                  </span>
+                ) : null}
               </Link>
 
               {/* Work order views always show under their parent (canvas). */}

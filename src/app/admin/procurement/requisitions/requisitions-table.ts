@@ -7,6 +7,7 @@ import type { TableDefaults } from "@/lib/table-params";
 type Row = {
   code: string;
   title: string;
+  departmentId: string;
   departmentName: string;
   requesterName: string;
   requesterId: string | null;
@@ -32,8 +33,23 @@ export const REQUISITION_VIEWS: readonly { key: RequisitionView; label: string }
 // Done with: everything issued, rejected or withdrawn.
 const CLOSED: readonly RequisitionStatus[] = ["completed", "rejected", "cancelled"];
 
-export function parseRequisitionView(value: unknown): RequisitionView {
-  return value === "open" || value === "mine" || value === "sent_back" || value === "all" ? value : "waiting";
+export function parseRequisitionView(value: unknown, fallback: RequisitionView = "waiting"): RequisitionView {
+  return REQUISITION_VIEWS.some((v) => v.key === value) ? (value as RequisitionView) : fallback;
+}
+
+/** The departments a person heads, and everything under them. */
+export function departmentsUnder(all: readonly { id: string; parent_id: string | null; head_user_id: string | null }[], me: string): Set<string> {
+  const out = new Set(all.filter((d) => d.head_user_id === me).map((d) => d.id));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const d of all) {
+      if (d.parent_id && out.has(d.parent_id) && !out.has(d.id)) {
+        out.add(d.id);
+        grew = true;
+      }
+    }
+  }
+  return out;
 }
 
 export function inRequisitionView(r: Row, view: RequisitionView, me: string): boolean {
