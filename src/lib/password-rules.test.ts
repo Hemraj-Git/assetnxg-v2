@@ -10,9 +10,9 @@ describe("passwordChecks", () => {
   });
 
   it("needs the minimum length", () => {
-    expect(PASSWORD_MIN_LENGTH).toBe(12);
-    expect(status("Ab1-defghij").length).toBe(false); // 11
-    expect(status("Ab1-defghijk").length).toBe(true); // 12
+    expect(PASSWORD_MIN_LENGTH).toBe(8);
+    expect(status("Ab1-def").length).toBe(false); // 7
+    expect(status("Ab1-defg").length).toBe(true); // 8
   });
 
   it("needs both cases, a number and a symbol", () => {

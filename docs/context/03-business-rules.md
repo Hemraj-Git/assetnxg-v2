@@ -160,7 +160,7 @@ A work order is overdue when its due date is past and it is not Completed or Can
   - someone who already has an AssetNXG account (another client) joins straight away and gets a short notice;
   - "Hasn't signed in yet" = never signed in, or still on a temporary password;
   - guests are unchanged (anonymous sign-in). Reset links last as set in Supabase (`EMAIL_LINK_VALID_HOURS`).
-- **Password rules:** as set in Supabase Auth (minimum length plus lower, upper, digit and symbol). The screens show a live checklist (`authPolicy.ts`). Changing a password needs the current one, and an old session must re-authenticate.
+- **Password rules:** as set in Supabase Auth (minimum length plus lower, upper, digit and symbol). v2: at least **8 characters** (owner, 02-12-2026), and Supabase Auth's minimum is set to the same. The screens show a live checklist (`authPolicy.ts`). Changing a password needs the current one, and an old session must re-authenticate.
 - **Roles are never self-chosen** (0028, 0045, 0048, 0049):
   - a trigger blocks changing your own role;
   - sign-up metadata can't set a role; self-registration becomes Guest;
