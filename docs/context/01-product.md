@@ -25,7 +25,15 @@ v2 adds **warranty/AMC reminders**, **procurement** and an **AI assistant** (see
 |---|---|---|
 | Who | Admin (facility manager, maintenance office) | Technician, Housekeeping, Faculty, Guest |
 | What | Set up, plan, assign, watch SLAs, report | Do the work: jobs, cleaning, inspections, requests, QR scan, room check-in/out |
-| Rule | Admins do not use the field app; non-Admins never reach desktop pages | |
+| Rule | Admins do not use the field app; other staff reach the desktop pages for procurement only (below) | |
+
+**Desktop and Mobile (owner, 02-12-2026):** with the Procurement module on, every staff member has both, split by the kind of work, and the same desktop layout with only their own menu.
+- **Desktop:** procurement. Faculty, Technician and Housekeeping see their own requisitions; an HOD also their department's, and approves and selects the quotation there; the procurement roles as before. Also service requests ("report a problem"). Admin: the whole desk, as before.
+- **Mobile:** QR scan, room check-in and check-out, service requests, jobs, cleaning and inspections, for everyone but Admins. Scan, check-in/out, jobs and inspections are **phone only**: on a computer they show a code to open on the phone. Procurement on the phone is raising, tracking, approving or rejecting, approving a payment, and registering an asset; comparing quotations, POs, and asking for or recording payments are desktop only.
+- **Which opens:** a computer opens Desktop; a phone or tablet (any width) opens Mobile, or Desktop if the person switched to it there (kept per person, per device). These are screen rules, not access rules.
+- **Unchanged:** guests, and staff of a client without Procurement.
+
+The next paragraph's wide layout is now for tablets, guests and those clients.
 
 **Screen size (owner, 26-11-2026):** the role decides which app and what a person can do; the screen size decides how it looks. The field app on a phone is unchanged. From 1024 px wide (laptop, desktop, tablet in landscape) it has a desktop layout: a side menu (the role's tabs, Scan, Purchase requests, Notifications, Profile) instead of the top bar and bottom tabs, screens at a reading width, bottom sheets as centred dialogs, and wide versions of the busiest screens (Purchase requests as tables; one request in two columns, with the HOD's quotation comparison side by side). The desk already adapts to phones. So an HOD such as the Principal can approve on a desktop without desk access.
 
@@ -35,7 +43,7 @@ Field app tabs per role: Scan is always in the centre.
 |---|---|---|
 | Technician | Tasks, Inspections, Requests, Profile | Tasks |
 | Housekeeping | Cleaning, Inspections, Requests, Profile | Cleaning |
-| Faculty | Inspections, Requests, Profile | Inspections |
+| Faculty, and the procurement roles | Home, Inspections, Requests, Profile | Home |
 | Guest | Requests, Profile | Scan |
 
 Inspections can be assigned to any staff member (Technician, Housekeeping, Faculty). There is **no separate "Inspector" role**. The redesign shows one; the owner has not asked for it.

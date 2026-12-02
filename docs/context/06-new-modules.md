@@ -63,7 +63,7 @@
 ### Decision (owner, 19-11-2026): where procurement people work
 
 - **Procurement roles use the desk**, which shows them only the procurement pages: Procurement Manager, Procurement Executive, Accounts, Director and Dean (since 25-11-2026; Quality Manager, Store In-charge and Building Security Supervisor are retired). Everything else on the desk stays Admin-only. This is an exception to 01 "non-Admins never reach desktop pages".
-- **HODs and other staff raise and track requisitions, and approve them, on the phone app** (`/mobile`).
+- **HODs and other staff raise and track requisitions, and approve them, on the phone app** (`/mobile`). (Changed 02-12-2026: on the desktop too, and the HOD selects the quotation only there.)
 
 ### Decision (owner, 19-11-2026): scope, the flow only
 
@@ -94,6 +94,13 @@
 - **Monthly stock count** (FL8) on the desk: Procurement → Stock counts. One per month, every item, a reason for each difference; finishing corrects the stock and tells the Procurement Manager and Admins. Reminders on the 1st and the 25th.
 - **Admins** see store requests and counts (they keep the spares list); the other procurement roles see the pages.
 - **Not built** (not in the owner's list of 19-11): a draft requisition when stock falls below its minimum, and a consumption report.
+
+### Decision (owner, 02-12-2026): Desktop and Mobile
+
+- **Every staff member has the desktop for procurement** (01 "Desktop and Mobile"): Overview, Requisitions, Waiting for me, Assets to register, and My department for a head of department. Purchase orders, Payments, PO terms, Reports, setup, Create and the AI assistant stay with the people who had them.
+- **On the phone:** raise, track, approve, send back, reject, approve a payment (Dean, Director), check a service, register an asset. Comparing and selecting a quotation, POs, and asking for or recording payments are on the desktop.
+- **Confirmed:** Accounts stays (approves the PO, records payments); the Executive approves nothing; Dean then Director approve every payment.
+- **Alerts** open the record on the workspace in use. A pop-up carries `/go?type&table&id`, decided when it is tapped.
 
 ### Decision (owner, 01-12-2026): payments, documents before closing, vendor evaluation
 

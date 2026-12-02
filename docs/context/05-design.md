@@ -13,6 +13,8 @@
 - **The prompts that produced it:** "AssetNXG Admin Revamp Prompts", https://claude.ai/artifact/4GLryqfiSS1qnLFQrzAKP8 (shared brief and the three phase prompts).
 - **Field app:** v1's current `/mobile` is already the redesigned light-theme field app (built from its own Claude Design canvas). Port its screens and behaviour, and re-skin it with v2 tokens if they differ.
 
+- **Desktop and Mobile (02-12-2026):** https://claude.ai/artifact/1S83HW3skcztTTRnhFaJCo: staff, HOD and Manager desktops, Mobile Home, the switch, "open on your phone".
+
 **Visual direction (from the brief):**
 - Calm, precise European B2B look: strict grid, small radii, 1px borders, colour used for meaning.
 - Primary blue `#1D4ED8` (strong `#1E3A8A`, weak `#EAF0FE`).
