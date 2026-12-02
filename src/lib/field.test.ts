@@ -21,6 +21,10 @@ describe("tabs", () => {
     }
     expect(homeTab("Guest")).toBe("Scan");
     expect(homeTab("Housekeeping")).toBe("Cleaning");
+    // Faculty and the procurement roles start on Home (owner, 02-12-2026).
+    expect(homeTab("Faculty")).toBe("Home");
+    expect(hasTab("Faculty", "Inspections")).toBe(true);
+    expect(hasTab("Technician", "Home")).toBe(false);
     expect(hasTab("Guest", "Tasks")).toBe(false);
   });
   it("finds the tab of an address, sub-screens included", () => {
@@ -43,7 +47,7 @@ describe("fieldNotificationHref", () => {
     expect(fieldNotificationHref({ type: "procurement_update", refTable: "purchase_orders", refId: id }, "Faculty")).toBe(`/mobile/purchases/po/${id}`);
     expect(fieldNotificationHref({ type: "approval_requested", refTable: "requisitions", refId: id }, "Faculty")).toBe(`/mobile/purchases/${id}`);
     // A tab the role doesn't have falls back to its home tab.
-    expect(fieldNotificationHref({ type: "wo_assigned", refTable: null, refId: null }, "Faculty")).toBe("/mobile/inspections");
+    expect(fieldNotificationHref({ type: "wo_assigned", refTable: null, refId: null }, "Faculty")).toBe("/mobile/home");
   });
 });
 

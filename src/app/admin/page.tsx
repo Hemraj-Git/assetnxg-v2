@@ -9,7 +9,7 @@ import { ASSET_STATUS_LABEL } from "@/lib/assets";
 import { redirect } from "next/navigation";
 import { isAdmin, requireAdmin, requireMember } from "@/lib/auth";
 import { KIND_LABEL, coverDaysText } from "@/lib/contracts";
-import { PROCUREMENT_HOME, deskAccess } from "@/lib/procurement";
+import { PROCUREMENT_HOME } from "@/lib/procurement";
 import {
   PERIOD_LABEL,
   assetMix,
@@ -25,6 +25,7 @@ import { addDays, daysBetween, formatDate, todayIso } from "@/lib/dates";
 import { isActive, slaBreached, slaText } from "@/lib/service-requests";
 import { formatCount } from "@/lib/table-params";
 import { PENDING_ASSIGNMENT } from "@/lib/work-orders";
+import { startWorkspace } from "@/lib/workspace-server";
 import { cn } from "cn";
 import { loadDashboard } from "./dashboard-data";
 import { DashboardFilters, JobsRaisedChart, NewRequestsBanner } from "./dashboard-parts";
@@ -35,9 +36,10 @@ export const metadata: Metadata = { title: "Dashboard" };
 // period and campus filters, pass rate, "PM done on time"). Each figure
 // shows only when its module is on.
 export default async function DashboardPage({ searchParams }: PageProps<"/admin">) {
-  // Procurement roles use the desk for procurement only (owner, 19-11-2026).
+  // The dashboard is for Admins. Other staff start on their procurement
+  // overview, or in Mobile on a phone or tablet (owner, 02-12-2026).
   const member = await requireMember();
-  if (!isAdmin(member.ctx.roles) && deskAccess(member.ctx.roles, member.ctx.modules).procurement) redirect(PROCUREMENT_HOME);
+  if (!isAdmin(member.ctx.roles)) redirect((await startWorkspace(member.ctx)) === "mobile" ? "/mobile" : PROCUREMENT_HOME);
   const { ctx, supabase } = await requireAdmin();
   const query = await searchParams;
   const today = todayIso(ctx.timeZone);

@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { checkOutMe } from "@/lib/check-in-actions";
 
 /** "Checked in: <room>" with Check out, while the signed-in person has an
- *  open check-in (05 gap 3). */
-export function CheckedInBar({ room, since }: { room: string; since: string }) {
+ *  open check-in (05 gap 3). `onPhone`: they check out on their phone. */
+export function CheckedInBar({ room, since, onPhone = false }: { room: string; since: string; onPhone?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -15,8 +15,10 @@ export function CheckedInBar({ room, since }: { room: string; since: string }) {
       <DoorOpen aria-hidden className="size-4 flex-none" />
       <span className="min-w-0 flex-1">
         Checked in: <span className="font-semibold">{room}</span> <span className="opacity-80">since {since}</span>
+        {onPhone && <span className="ml-2 opacity-80">· check out on your phone</span>}
         {error && <span className="ml-2 font-medium text-danger-ink">{error}</span>}
       </span>
+      {!onPhone && (
       <Button
         size="sm"
         variant="secondary"
@@ -30,6 +32,7 @@ export function CheckedInBar({ room, since }: { room: string; since: string }) {
       >
         <LogOut aria-hidden /> Check out
       </Button>
+      )}
     </div>
   );
 }

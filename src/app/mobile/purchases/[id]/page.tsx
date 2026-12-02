@@ -5,24 +5,23 @@ import { ButtonLink, Card, CardTitle, EmptyState, IdText, ScreenHeader, Timeline
 import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { currencySymbol, formatAmount } from "@/lib/money";
-import { ITEM_TYPE_LABEL, VENDOR_UPDATE_LABEL, type VendorUpdateKind, PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, cheapestMatching, isEditable, isWithdrawable, urgentClock } from "@/lib/procurement";
+import { ITEM_TYPE_LABEL, VENDOR_UPDATE_LABEL, type VendorUpdateKind, PO_STATUS_LABEL, REQUISITION_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, isEditable, isWithdrawable, urgentClock } from "@/lib/procurement";
 import { DOCUMENT_STATUS_LABEL, documentsText } from "@/lib/payments";
 import { loadRequisition } from "@/lib/requisitions-server";
 import { requireField } from "../../field-context";
 import { FieldSkeleton } from "../../field-skeleton";
 import { LiveRefresh } from "../../live-refresh";
 import { PurchaseActions } from "./purchase-actions";
-import { QuoteSelect } from "./quote-select";
 import { CheckWork } from "@/components/procurement/check-work";
 import { RegisterAssets } from "./register-assets";
 
 export const metadata: Metadata = { title: "Purchase request" };
 
 // One purchase request: what, why, the items, and each step; the approver
-// decides here, the HOD selects a quotation here, the requester sends,
-// changes or withdraws, and sees what has been issued to them. On a desktop
-// (owner, 26-11-2026): the request on the left, the approvals and the
-// buttons on the right; on a phone, one column in the same order as before.
+// decides here, the requester sends, changes or withdraws, and sees what has
+// been issued to them. The HOD selects a quotation on the desktop (owner,
+// 02-12-2026). On a wide tablet (owner, 26-11-2026): the request on the left,
+// the approvals and the buttons on the right; on a phone, one column.
 export default function PurchasePage({ params, searchParams }: PageProps<"/mobile/purchases/[id]">) {
   return (
     <Suspense fallback={<FieldSkeleton />}>
@@ -139,27 +138,13 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
               <Card>
                 <CardTitle>{r.urgent ? "Vendor" : "Quotations"}</CardTitle>
                 {selecting ? (
-                  <QuoteSelect
-                    quotes={live.map((q) => ({
-                      id: q.id,
-                      code: q.code,
-                      vendorName: q.vendorName,
-                      total: q.total,
-                      deliveryDays: q.deliveryDays,
-                      validUntil: q.validUntil,
-                      matchesSpec: q.matchesSpec,
-                      vendorRating: q.vendorRating,
-                      terms: q.terms,
-                      lines: q.lines.map((l) => {
-                        const item = r.items.find((i) => i.id === l.requisitionItemId);
-                        return { description: item?.description ?? "—", quantity: item?.quantity ?? 0, unit: item?.unit ?? "", unitPrice: l.unitPrice, taxPercent: l.taxPercent };
-                      }),
-                      files: q.files.map((f) => ({ name: f.name, path: f.path })),
-                    }))}
-                    cheapest={cheapestMatching(live)}
-                    currency={currency}
-                    spendSteps={r.spendSteps}
-                  />
+                  // Compared side by side, so on the desktop (owner, 02-12-2026).
+                  <>
+                    <p className="m-0 text-base text-text-2">
+                      {live.length === 1 ? "1 quotation is" : `${live.length} quotations are`} ready for you to select one. Compare them side by side on a computer.
+                    </p>
+                    <ButtonLink href={`/admin/procurement/requisitions?view=all&open=${r.id}`}>Open in Desktop</ButtonLink>
+                  </>
                 ) : chosen ? (
                   <>
                     <p className="m-0 text-base">

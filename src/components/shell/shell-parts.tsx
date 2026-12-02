@@ -7,6 +7,7 @@ import { loadBell } from "@/lib/notifications-server";
 import { canUseAssistant, canUseDesk, deskAccess } from "@/lib/procurement";
 import { roleSummary } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
+import { getDevice, hasBothWorkspaces } from "@/lib/workspace-server";
 import { formatTime } from "@/lib/dates";
 import { AccountMenu } from "./account-menu";
 import { Avatar } from "./avatar";
@@ -147,6 +148,7 @@ export async function HeaderActions() {
         timeZone={ctx.timeZone}
         items={bell.items}
         unread={bell.unread}
+        who={{ admin: access.admin, procurement: access.procurement }}
       />
     </>
   );
@@ -165,6 +167,7 @@ export async function HeaderAccount() {
         roleLabel: roleSummary(ctx.roles),
         orgName: ctx.brand.name,
       }}
+      canSwitch={hasBothWorkspaces(ctx)}
     />
   );
 }
@@ -220,7 +223,13 @@ export async function AdminGate({ children }: { children: ReactNode }) {
       if (!canUseDesk(deskAccess(ctx.roles, ctx.modules))) redirect("/mobile");
       return (
         <>
-          <MyCheckIn orgId={ctx.brand.id} userId={ctx.user.id} timeZone={ctx.timeZone} />
+          <MyCheckIn
+            orgId={ctx.brand.id}
+            userId={ctx.user.id}
+            timeZone={ctx.timeZone}
+            // Checking out is done on the phone by people who have Mobile (owner, 02-12-2026).
+            onPhone={hasBothWorkspaces(ctx) && (await getDevice()) === "pointer"}
+          />
           {children}
         </>
       );
@@ -228,7 +237,7 @@ export async function AdminGate({ children }: { children: ReactNode }) {
 }
 
 /** The bar shown while I am checked in to a room. */
-async function MyCheckIn({ orgId, userId, timeZone }: { orgId: string; userId: string; timeZone: string }) {
+async function MyCheckIn({ orgId, userId, timeZone, onPhone }: { orgId: string; userId: string; timeZone: string; onPhone: boolean }) {
   const supabase = await createClient({ orgId });
   const { data } = await supabase
     .from("room_access_logs")
@@ -239,7 +248,7 @@ async function MyCheckIn({ orgId, userId, timeZone }: { orgId: string; userId: s
     .maybeSingle();
   if (!data) return null;
   const room = await supabase.from("rooms").select("name").eq("id", data.room_id).maybeSingle();
-  return <CheckedInBar room={room.data?.name ?? "a room"} since={formatTime(data.checked_in_at, timeZone)} />;
+  return <CheckedInBar room={room.data?.name ?? "a room"} since={formatTime(data.checked_in_at, timeZone)} onPhone={onPhone} />;
 }
 
 function GateNotice({ title, children }: { title: string; children: ReactNode }) {

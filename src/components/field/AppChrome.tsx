@@ -4,7 +4,7 @@ import React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  Bell, CircleAlert, ClipboardCheck, Info, X, DoorOpen, Inbox, RefreshCw, ScanLine, Sparkles, UserRound, WifiOff, Wrench, CircleCheck, type LucideIcon,
+  Bell, CircleAlert, ClipboardCheck, House, Info, X, DoorOpen, Inbox, RefreshCw, ScanLine, Sparkles, UserRound, WifiOff, Wrench, CircleCheck, type LucideIcon,
 } from 'lucide-react'
 import { cn } from 'cn'
 import { TAB_HREF, homeTab, tabForPath, tabsForRole, type FieldRole, type FieldTab } from '@/lib/field'
@@ -158,6 +158,7 @@ interface TabDef {
 }
 
 const TAB: Record<Exclude<FieldTab, 'Scan'>, TabDef> = {
+  Home: { tab: 'Home', label: 'Home', icon: House },
   Tasks: { tab: 'Tasks', label: 'Tasks', icon: Wrench },
   Cleaning: { tab: 'Cleaning', label: 'Cleaning', icon: Sparkles },
   Inspections: { tab: 'Inspections', label: 'Inspections', icon: ClipboardCheck },

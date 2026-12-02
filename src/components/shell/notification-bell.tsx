@@ -47,6 +47,7 @@ import {
   type NotificationType,
 } from "@/lib/notifications";
 import { createRealtimeClient } from "@/lib/supabase/client";
+import { staffAlertHref } from "@/lib/workspace";
 import { playChime, unlockAudio, useSoundPreference } from "./use-sound";
 
 // Canvas · Header menus › Notifications (Radix Popover, 380 wide).
@@ -60,6 +61,8 @@ export type BellProps = {
   timeZone: string;
   items: NotificationItem[];
   unread: number;
+  /** Where alerts lead: Admins have every page, other staff their own. */
+  who: { admin: boolean; procurement: boolean };
 };
 
 const LOOK: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
@@ -125,7 +128,7 @@ function applyChange(state: Bell, change: Change): Bell {
   };
 }
 
-export function NotificationBell({ userId, orgId, timeZone, items, unread }: BellProps) {
+export function NotificationBell({ userId, orgId, timeZone, items, unread, who }: BellProps) {
   const router = useRouter();
   const [bell, change] = useOptimistic<Bell, Change>({ items, unread }, applyChange);
   const [open, setOpen] = useState(false);
@@ -277,6 +280,7 @@ export function NotificationBell({ userId, orgId, timeZone, items, unread }: Bel
                     <Row
                       key={n.id}
                       item={n}
+                      who={who}
                       timeZone={timeZone}
                       onOpen={() => {
                         setOpen(false);
@@ -298,19 +302,21 @@ export function NotificationBell({ userId, orgId, timeZone, items, unread }: Bel
 
 function Row({
   item,
+  who,
   timeZone,
   onOpen,
   onMarkRead,
   onDismiss,
 }: {
   item: NotificationItem;
+  who: BellProps["who"];
   timeZone: string;
   onOpen: () => void;
   onMarkRead: () => void;
   onDismiss: () => void;
 }) {
   const { icon: Icon, tone } = LOOK[item.type];
-  const href = notificationHref(item.refTable, item.refId);
+  const href = who.admin ? notificationHref(item.refTable, item.refId) : staffAlertHref(item.refTable, item.refId, who);
   const titleClass = cn(
     "text-left text-[13.5px] leading-[19px] text-text no-underline after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus",
     item.read ? "font-normal" : "font-semibold",

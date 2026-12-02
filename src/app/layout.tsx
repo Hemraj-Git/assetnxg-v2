@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/sonner";
 import { themeBootScript } from "@/lib/theme";
+import { deviceBootScript } from "@/lib/workspace";
 import "./globals.css";
 
 // IBM Plex Sans for everything, Plex Mono for record IDs only (canvas · Type).
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: deviceBootScript }} />
       </head>
       <body className="flex min-h-full flex-col">
         {children}

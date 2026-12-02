@@ -7,12 +7,12 @@ import type { Database } from "@/lib/supabase/database.types";
 type AppRole = Database["public"]["Enums"]["app_role"];
 
 export type FieldRole = "Technician" | "Housekeeping" | "Faculty" | "Guest";
-export type FieldTab = "Tasks" | "Cleaning" | "Inspections" | "Scan" | "Requests" | "Profile";
+export type FieldTab = "Home" | "Tasks" | "Cleaning" | "Inspections" | "Scan" | "Requests" | "Profile";
 
 /**
  * A membership's field role. Admins use the desk (null). Technician comes
  * first, then Housekeeping; any other staff role (faculty, procurement roles,
- * dean…) works like Faculty: inspections and requests. Guest only as guest.
+ * dean…) works like Faculty: a home, inspections and requests. Guest only as guest.
  */
 export function fieldRole(roles: readonly AppRole[]): FieldRole | null {
   if (roles.includes("admin")) return null;
@@ -31,17 +31,18 @@ export function tabsForRole(role: FieldRole): { left: FieldTab[]; right: FieldTa
     case "Housekeeping":
       return { left: ["Cleaning", "Inspections"], right: ["Requests", "Profile"] };
     case "Faculty":
-      return { left: ["Inspections"], right: ["Requests", "Profile"] };
+      return { left: ["Home", "Inspections"], right: ["Requests", "Profile"] };
     case "Guest":
       return { left: ["Requests"], right: ["Profile"] };
   }
 }
 
 export const homeTab = (role: FieldRole): FieldTab =>
-  role === "Technician" ? "Tasks" : role === "Housekeeping" ? "Cleaning" : role === "Faculty" ? "Inspections" : "Scan";
+  role === "Technician" ? "Tasks" : role === "Housekeeping" ? "Cleaning" : role === "Faculty" ? "Home" : "Scan";
 
 /** Every tab has its own address, so a reload or a link lands on it. */
 export const TAB_HREF: Record<FieldTab, string> = {
+  Home: "/mobile/home",
   Tasks: "/mobile/tasks",
   Cleaning: "/mobile/cleaning",
   Inspections: "/mobile/inspections",

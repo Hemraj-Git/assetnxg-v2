@@ -3,6 +3,7 @@ import { getOrgContext } from "@/lib/auth";
 import { fieldRole } from "@/lib/field";
 import { loadBell } from "@/lib/notifications-server";
 import { createClient } from "@/lib/supabase/server";
+import { onComputerWithDesktop } from "./device-gate";
 import { openWorkCounts } from "./work-counts";
 
 /** The side menu for the field app on a desktop (hidden below 1024 px).
@@ -11,7 +12,7 @@ export async function DesktopRail() {
   const ctx = await getOrgContext();
   if (ctx.status !== "ok") return null;
   const role = fieldRole(ctx.roles);
-  if (!role) return null;
+  if (!role || (await onComputerWithDesktop())) return null;
   const supabase = await createClient({ orgId: ctx.brand.id });
   const purchasesOn = role !== "Guest" && ctx.modules.includes("procurement");
   const [bell, counts, waiting] = await Promise.all([

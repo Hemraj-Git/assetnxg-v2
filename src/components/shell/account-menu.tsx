@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { BellRing, Check, Copy, KeyRound, LifeBuoy, LogOut, Monitor, Moon, Sun, Volume2 } from "lucide-react";
+import { BellRing, Check, Copy, KeyRound, LifeBuoy, LogOut, Monitor, Moon, Smartphone, Sun, Volume2 } from "lucide-react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { ThemePreference } from "@/lib/theme";
+import { switchWorkspace } from "@/lib/workspace-actions";
 import { Avatar } from "./avatar";
 import { usePushAlerts } from "./use-push";
 import { useSoundPreference } from "./use-sound";
@@ -44,13 +45,14 @@ export type AccountSummary = {
 
 // Canvas · Header menus › Avatar menu. Help and About moved here from v1's
 // sidebar card ("A product of HMS Digital Solutions / Contact for Support").
-export function AccountMenu({ account }: { account: AccountSummary }) {
+export function AccountMenu({ account, canSwitch = false }: { account: AccountSummary; /** Has Mobile too. */ canSwitch?: boolean }) {
   const { preference, setTheme } = useTheme();
   const [soundOn, setSoundOn] = useSoundPreference();
   const push = usePushAlerts();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [signingOut, startSignOut] = useTransition();
+  const [switching, startSwitch] = useTransition();
 
   return (
     <>
@@ -80,6 +82,14 @@ export function AccountMenu({ account }: { account: AccountSummary }) {
             </div>
           </div>
           <DropdownMenuSeparator />
+          {canSwitch && (
+            <>
+              <DropdownMenuItem disabled={switching} onSelect={() => startSwitch(() => switchWorkspace("mobile"))}>
+                <Smartphone aria-hidden /> Switch to Mobile
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
 
           <DropdownMenuLabel>Theme</DropdownMenuLabel>
           <DropdownMenuRadioGroup

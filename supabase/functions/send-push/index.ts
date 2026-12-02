@@ -20,30 +20,6 @@ const FRESH_MS = 10 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PUSH_HOST = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)\//;
 
-// Where each kind of record opens on the desk (as src/lib/notifications.ts).
-const ROUTES: Record<string, string> = {
-  work_orders: "/admin/work-orders",
-  service_requests: "/admin/service-requests",
-  inspections: "/admin/inspections",
-  outside_repairs: "/admin/outside-repairs",
-  reservations: "/admin/reservations",
-  assets: "/admin/assets",
-  rooms: "/admin/locations",
-  contracts: "/admin/contracts",
-  requisitions: "/admin/procurement/requisitions",
-  approval_steps: "/admin/procurement/approval-steps",
-  purchase_orders: "/admin/procurement/purchase-orders",
-  invoices: "/admin/procurement/invoices",
-  material_requests: "/admin/procurement/store-requests",
-  stock_counts: "/admin/procurement/stock-counts",
-};
-
-// Roles that use the desk for procurement (as src/lib/procurement.ts).
-const PROCUREMENT_DESK_ROLES = [
-  "procurement_manager", "procurement_executive", "accounts", "director",
-  "dean", "quality_manager", "store_incharge", "security_supervisor",
-];
-
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -52,18 +28,6 @@ const cors = {
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 type Config = { keys: VapidKeys; subject: string };
-
-// Where an alert opens in the field app (as src/lib/field.ts fieldNotificationHref).
-function fieldHref(n: { type: string; ref_table: string | null; ref_id: string | null }, roles: string[]): string {
-  if (n.ref_id && n.ref_table === "work_orders") return `/mobile/jobs/${n.ref_id}`;
-  if (n.ref_id && n.ref_table === "inspections") return `/mobile/inspections/${n.ref_id}`;
-  if (n.ref_id && n.ref_table === "service_requests") return `/mobile/requests/${n.ref_id}`;
-  const role = roles.includes("technician") ? "tech" : roles.includes("housekeeping") ? "hk" : roles.some((r) => r !== "guest") ? "staff" : "guest";
-  if (n.type === "auto_checkout") return "/mobile/scan";
-  if (role === "guest") return "/mobile/scan";
-  if (n.type === "inspection_assigned" || (n.type === "due_today" && role !== "tech")) return "/mobile/inspections";
-  return role === "tech" ? "/mobile/tasks" : role === "hk" ? "/mobile/cleaning" : "/mobile/inspections";
-}
 
 async function loadConfig(): Promise<Config> {
   const functionsUrl = `${SUPABASE_URL}/functions/v1`;
@@ -100,33 +64,13 @@ async function sendNotification(config: Config, id: string) {
   if (error) throw error;
   if (!n) return { sent: 0, skipped: "unknown, already sent or too old" };
 
-  const [{ data: membership }, { data: subs }] = await Promise.all([
-    db.from("memberships").select("roles").eq("organization_id", n.organization_id).eq("user_id", n.user_id).maybeSingle(),
-    db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", n.user_id),
-  ]);
-  const roles: string[] = membership?.roles ?? [];
-  const admin = roles.includes("admin");
-  const base = n.ref_table ? ROUTES[n.ref_table] : undefined;
-  // Desk links for Admins; the field app's screens for everyone else.
-  // Procurement roles use the desk for procurement (owner, 19-11-2026).
-  const procurementDesk = roles.some((r) => PROCUREMENT_DESK_ROLES.includes(r));
-  // Requisitions and store requests are on the desk for the procurement
-  // roles and Admins (owner, 21-11-2026), on the phone for everyone else.
-  const desk = (table: string) => (n.ref_id ? `${ROUTES[table]}?open=${n.ref_id}` : ROUTES[table]);
-  let url: string;
-  if (n.ref_table === "requisitions" && n.ref_id) {
-    url = procurementDesk || admin ? desk("requisitions") : `/mobile/purchases/${n.ref_id}`;
-  } else if (n.ref_table === "material_requests" && n.ref_id) {
-    url = procurementDesk || admin ? desk("material_requests") : `/mobile/store/${n.ref_id}`;
-  } else if ((n.ref_table === "purchase_orders" || n.ref_table === "invoices" || n.ref_table === "stock_counts") && procurementDesk) {
-    url = desk(n.ref_table);
-  } else if (n.ref_table === "goods_receipt_items" && n.ref_id && admin) {
-    url = `/admin/assets/new?receipt_line=${n.ref_id}`;
-  } else if (admin) {
-    url = base ? (n.ref_id ? `${base}?open=${n.ref_id}` : base) : "/admin";
-  } else {
-    url = fieldHref(n, roles);
-  }
+  const { data: subs } = await db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", n.user_id);
+  // Where it opens depends on the person and the device it is tapped on
+  // (Desktop or Mobile; owner, 02-12-2026), so the app decides: src/app/go.
+  const about = new URLSearchParams({ type: n.type });
+  if (n.ref_table) about.set("table", n.ref_table);
+  if (n.ref_id) about.set("id", n.ref_id);
+  const url = `/go?${about.toString()}`;
   const message = { title: n.title, body: n.body ?? "", url, tag: n.type };
 
   let sent = 0;

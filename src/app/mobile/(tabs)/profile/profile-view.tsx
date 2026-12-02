@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
-import { ChevronRight, KeyRound, LogOut, ShoppingCart, Smartphone, Volume2 } from "lucide-react";
+import { ChevronRight, KeyRound, LogOut, Monitor, ShoppingCart, Smartphone, Volume2 } from "lucide-react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
 import { BottomSheet, Button, Card, CardTitle, ConfirmSheet, ROLE_ACCENT, SettingRow, Toast, Toggle, type FieldRole } from "@/components/field";
 import { useInstalledApp } from "@/components/field/use-device";
@@ -12,6 +12,7 @@ import { NewPasswordFields } from "@/components/ui/new-password-fields";
 import { PasswordInput } from "@/components/ui/password-input";
 import { changePassword, type PasswordState } from "@/lib/account-actions";
 import { initials } from "@/lib/initials";
+import { switchWorkspace } from "@/lib/workspace-actions";
 import { cn } from "cn";
 
 type Person = { name: string; email: string | null; phone: string | null; department: string | null; org: string };
@@ -26,8 +27,8 @@ function DetailRow({ label, value }: { label: string; value: string | null }) {
 }
 
 /** `purchases`: with procurement on (not for guests), how many purchase
- *  requests wait for my decision. */
-export function ProfileView({ role, person, purchases }: { role: FieldRole; person: Person; purchases: { waiting: number } | null }) {
+ *  requests wait for my decision. `desktop`: they have the desktop pages too. */
+export function ProfileView({ role, person, purchases, desktop }: { role: FieldRole; person: Person; purchases: { waiting: number } | null; desktop: boolean }) {
   const guest = role === "Guest";
   const push = usePushAlerts();
   const [soundOn, setSoundOn] = useSoundPreference();
@@ -36,6 +37,7 @@ export function ProfileView({ role, person, purchases }: { role: FieldRole; pers
   const [askSignOut, setAskSignOut] = useState(false);
   const [signingOut, startSignOut] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
+  const [switching, startSwitch] = useTransition();
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -52,6 +54,22 @@ export function ProfileView({ role, person, purchases }: { role: FieldRole; pers
           </span>
         </div>
       </Card>
+
+      {desktop ? (
+        <button
+          type="button"
+          disabled={switching}
+          onClick={() => startSwitch(() => switchWorkspace("desktop"))}
+          className="flex items-center gap-3 rounded-[14px] border border-primary/40 bg-primary-weak px-4 py-3.5 text-left text-text disabled:opacity-60"
+        >
+          <Monitor className="h-6 w-6 shrink-0 text-primary" strokeWidth={2} aria-hidden />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[17px] font-semibold text-primary-ink">{switching ? "Opening Desktop…" : "Switch to Desktop"}</span>
+            <span className="text-sm text-text-2">All procurement work, best on a computer</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-text-2" strokeWidth={2} aria-hidden />
+        </button>
+      ) : null}
 
       {purchases ? (
         <Link href="/mobile/purchases" className="no-underline">

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { hasBothWorkspaces } from "@/lib/workspace-server";
 import { requireField } from "../../field-context";
 import { ProfileView } from "./profile-view";
 
@@ -28,6 +29,7 @@ export default async function ProfilePage() {
         department: dept?.data?.name ?? null,
         org: ctx.brand.name,
       }}
+      desktop={hasBothWorkspaces(ctx)}
       purchases={purchasesOn ? { waiting: (waiting.data ?? []).length } : null}
     />
   );
