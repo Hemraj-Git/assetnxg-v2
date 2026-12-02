@@ -10,6 +10,7 @@ const req = (over: Partial<DashRequisition>): DashRequisition => ({
   myApprovalId: null,
   myStage: null,
   liveQuotes: 0,
+  askedMore: false,
   hasPo: false,
   submittedAt: "2026-11-02T05:00:00Z",
   closedAt: null,

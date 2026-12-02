@@ -5,6 +5,7 @@ import { getBrand, getOrgContext, isConsoleRequest, type Brand } from "@/lib/aut
 import { initials } from "@/lib/initials";
 import { loadBell } from "@/lib/notifications-server";
 import { canUseAssistant, canUseDesk, deskAccess } from "@/lib/procurement";
+import { countRoleWork } from "@/lib/requisitions-server";
 import { roleSummary } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { getDevice, hasBothWorkspaces } from "@/lib/workspace-server";
@@ -88,17 +89,18 @@ export async function ModuleNav() {
   if (ctx.status !== "ok") return <div className="flex-1" />;
   const access = deskAccess(ctx.roles, ctx.modules);
   if (!ctx.modules.includes("procurement")) return <SideNav modules={ctx.modules} access={access} />;
-  // Heads a department? ("My department"), and how many wait for a decision.
+  // Heads a department? ("My department"), and how much waits for them.
   const supabase = await createClient({ orgId: ctx.brand.id });
-  const [headed, waiting] = await Promise.all([
+  const [headed, waiting, work] = await Promise.all([
     supabase.from("departments").select("id").eq("organization_id", ctx.brand.id).eq("head_user_id", ctx.user.id).limit(1),
     supabase.rpc("my_pending_approvals", { p_org: ctx.brand.id }),
+    countRoleWork(supabase, ctx.brand.id, { me: ctx.user.id, roles: ctx.roles }),
   ]);
   return (
     <SideNav
       modules={ctx.modules}
       access={{ ...access, hod: (headed.data ?? []).length > 0 }}
-      badges={{ "/admin/procurement/waiting": (waiting.data ?? []).length }}
+      badges={{ "/admin/procurement/waiting": (waiting.data ?? []).length + work }}
     />
   );
 }

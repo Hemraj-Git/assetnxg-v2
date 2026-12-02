@@ -20,6 +20,8 @@ export type DashRequisition = {
   myStage: string | null;
   /** Quotations received (not withdrawn). */
   liveQuotes: number;
+  /** The HOD asked for more, and nothing has come since. */
+  askedMore: boolean;
   /** A purchase order going ahead (not cancelled). */
   hasPo: boolean;
   submittedAt: string | null;
@@ -129,18 +131,21 @@ export function waitingTiles(input: DashInput): Tile[] {
 
   if (has("procurement_executive") || has("procurement_manager")) {
     const standard = reqs.filter((r) => !r.urgent && r.status === "need_approved");
+    const toCollect = standard.filter((r) => r.askedMore || r.liveQuotes < input.minQuotes);
+    // Listed for the Executive, with what to do; the Manager finds them in progress.
+    const where = has("procurement_executive") ? "/admin/procurement/waiting" : q(REQ, { view: "open", q: REQUISITION_STATUS_LABEL.need_approved });
     tiles.push({
       key: "quotes",
       label: "Quotations to collect",
-      count: standard.filter((r) => r.liveQuotes < input.minQuotes).length,
-      href: q(REQ, { view: "open", q: REQUISITION_STATUS_LABEL.need_approved }),
+      count: toCollect.length,
+      href: where,
       hint: `At least ${input.minQuotes} each`,
     });
     tiles.push({
       key: "to-hod",
       label: "Ready to send to the HOD",
-      count: standard.filter((r) => r.liveQuotes >= input.minQuotes).length,
-      href: q(REQ, { view: "open", q: REQUISITION_STATUS_LABEL.need_approved }),
+      count: standard.length - toCollect.length,
+      href: where,
     });
     tiles.push({ key: "to-vendor", label: "Purchase orders to send to the vendor", count: input.pos.filter((p) => p.status === "approved").length, href: q(PO, { q: PO_STATUS_LABEL.approved }) });
     tiles.push({

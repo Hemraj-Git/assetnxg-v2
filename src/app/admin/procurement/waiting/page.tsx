@@ -10,9 +10,10 @@ import { WaitingTiles } from "../waiting-tiles";
 
 export const metadata: Metadata = { title: "Waiting for me" };
 
-// The list below the tiles is the approvals and selections; "in progress"
-// isn't work that waits.
-const LISTED = ["approve", "select", "open-req", "open-po"];
+// Tiles the list below covers; and "in progress", which isn't work that waits.
+const LISTED = ["approve", "select", "urgent-vendor", "po-generate", "open-req", "open-po"];
+// The Executive's quotations are listed; a Manager, who may help, has the tiles.
+const LISTED_FOR_EXECUTIVE = ["quotes", "to-hod"];
 
 // Waiting for me (owner, 02-12-2026): the requisitions whose next step is
 // mine, and above them the other work that waits (payments, orders, assets
@@ -24,16 +25,18 @@ export default async function WaitingPage({ searchParams }: PageProps<"/admin/pr
     loadProcurementDashboard(supabase, ctx.brand.id, ctx.user.id, ctx.roles, todayIso(ctx.timeZone)),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
   ]);
-  const tiles = waitingTiles(input).filter((t) => t.count > 0 && !LISTED.includes(t.key));
+  const listed = ctx.roles.includes("procurement_executive") ? [...LISTED, ...LISTED_FOR_EXECUTIVE] : LISTED;
+  const tiles = waitingTiles(input).filter((t) => t.count > 0 && !listed.includes(t.key));
+  const none = tiles.length > 0 ? "No requisition is waiting for you" : "Nothing is waiting for you";
   return (
     <RequisitionsList
       member={member}
       query={await searchParams}
       title="Waiting for me"
       describe={(counts) =>
-        counts.waiting ? `${formatCount(counts.waiting)} ${counts.waiting === 1 ? "requisition needs" : "requisitions need"} your decision` : "No requisition needs your decision"
+        counts.waiting ? `${formatCount(counts.waiting)} ${counts.waiting === 1 ? "requisition waits" : "requisitions wait"} for you` : none
       }
-      only={{ keep: (r) => r.myApprovalId !== null, empty: "No requisition needs your decision." }}
+      only={{ keep: (r) => r.next !== null, empty: `${none}.`, waiting: true }}
       above={tiles.length > 0 ? <WaitingTiles tiles={tiles} currency={currencySymbol(org.data?.currency ?? "INR")} /> : null}
     />
   );

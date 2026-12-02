@@ -100,6 +100,7 @@
 - **Every staff member has the desktop for procurement** (01 "Desktop and Mobile"): Overview, Requisitions, Waiting for me, Assets to register, and My department for a head of department. Purchase orders, Payments, PO terms, Reports, setup, Create and the AI assistant stay with the people who had them.
 - **On the phone:** raise, track, approve, send back, reject, approve a payment (Dean, Director), check a service, register an asset. Comparing and selecting a quotation, POs, and asking for or recording payments are on the desktop.
 - **Confirmed:** Accounts stays (approves the PO, records payments); the Executive approves nothing; Dean then Director approve every payment.
+- **Waiting for me lists every requisition whose next step is the person's** (owner, 02-12-2026), with "What to do", urgent first and then the longest waiting: the Executive collects quotations, gets more when the HOD asks, or sends them to the HOD; the Manager approves, selects the vendor on an urgent one, or generates the PO; HOD, Dean and Director as before. Quotations are listed for the Executive only, though the Manager may collect them. Orders, deliveries, documents and payments stay tiles above the list. The number in the menu counts these and every approval (POs and payments too).
 - **Alerts** open the record on the workspace in use. A pop-up carries `/go?type&table&id`, decided when it is tapped.
 
 ### Decision (owner, 01-12-2026): payments, documents before closing, vendor evaluation

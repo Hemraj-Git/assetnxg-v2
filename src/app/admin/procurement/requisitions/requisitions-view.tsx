@@ -15,6 +15,7 @@ import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
+import { isQuotationStep, type NextStep } from "@/lib/next-step";
 import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, ITEM_TYPE_LABEL, isEditable, isWithdrawable, quoteExpired, sendBackText, urgentClock, type ApprovalStage, type ApprovalStatus } from "@/lib/procurement";
 import { DOCUMENT_STATUS_LABEL, documentsText } from "@/lib/payments";
 import { createPurchaseOrder } from "@/lib/po-actions";
@@ -26,7 +27,7 @@ import { CheckWork } from "@/components/procurement/check-work";
 import { KindChip, RequisitionChip, UrgentChip } from "../requisition-chip";
 import { QuotationsSection } from "./quotations-section";
 import { RequisitionDialog } from "./requisition-dialog";
-import { REQUISITIONS_TABLE, REQUISITION_VIEWS, type RequisitionView } from "./requisitions-table";
+import { REQUISITIONS_TABLE, REQUISITION_VIEWS, WAITING_TABLE, type RequisitionView } from "./requisitions-table";
 
 const STEP_LOOK: Record<ApprovalStatus, { tone: ChipTone; icon: LucideIcon }> = {
   waiting: { tone: "neutral", icon: Circle },
@@ -36,6 +37,9 @@ const STEP_LOOK: Record<ApprovalStatus, { tone: ChipTone; icon: LucideIcon }> = 
   rejected: { tone: "danger", icon: CircleX },
   cancelled: { tone: "neutral", icon: CircleSlash },
 };
+
+/** A requisition with what I do next on it. */
+export type ListedRow = RequisitionRow & { next: NextStep | null };
 
 type Notice = { error: string | null; success: string | null };
 
@@ -47,7 +51,9 @@ export function RequisitionsView({
   fixed,
   defaultView = "waiting",
   counts,
+  waiting = false,
   open,
+  openNext,
   create = false,
   me,
   currency,
@@ -58,7 +64,7 @@ export function RequisitionsView({
   poDesk,
   now,
 }: {
-  rows: RequisitionRow[];
+  rows: ListedRow[];
   total: number;
   params: TableParams;
   view: RequisitionView;
@@ -67,7 +73,11 @@ export function RequisitionsView({
   /** The view an address without ?view= shows. */
   defaultView?: RequisitionView;
   counts: Record<RequisitionView, number>;
+  /** The list of what waits for me: what to do, the longest waiting first. */
+  waiting?: boolean;
   open: RequisitionDetail | null;
+  /** What I do next on the open one. */
+  openNext: NextStep | null;
   /** Opened to raise a new one (?create=1). */
   create?: boolean;
   me: string;
@@ -110,7 +120,7 @@ export function RequisitionsView({
   const run = (task: () => Promise<Notice>) => start(async () => setNotice(await task()));
   const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;
 
-  const columns: ColumnDef<RequisitionRow, unknown>[] = [
+  const columns: ColumnDef<ListedRow, unknown>[] = [
     { id: "code", header: "Number", meta: { priority: 0, sticky: true }, cell: ({ row }) => <span className="id">{row.original.code}</span> },
     {
       id: "title",
@@ -142,17 +152,29 @@ export function RequisitionsView({
       meta: { priority: 1, align: "end" },
       cell: ({ row }) => <span className="tabular-nums">{formatAmount(row.original.estimatedTotal)}</span>,
     },
-    {
-      id: "step",
-      header: "Now with",
-      meta: { priority: 2 },
-      cell: ({ row }) =>
-        row.original.myApprovalId ? (
-          <span className="font-medium text-primary-ink">You · {row.original.currentStep}</span>
-        ) : (
-          <span className="text-text-2">{row.original.currentStep ?? "—"}</span>
-        ),
-    },
+    waiting
+      ? {
+          id: "next",
+          header: "What to do",
+          meta: { priority: 0 },
+          cell: ({ row }) => (
+            <span className="flex min-w-0 flex-col">
+              <span className="font-medium text-primary-ink">{row.original.next?.label ?? "—"}</span>
+              <span className="text-small text-text-3 tabular-nums">Since {formatDate(row.original.waitingSince, timeZone)}</span>
+            </span>
+          ),
+        }
+      : {
+          id: "step",
+          header: "Now with",
+          meta: { priority: 2 },
+          cell: ({ row }) =>
+            row.original.next ? (
+              <span className="font-medium text-primary-ink">You · {row.original.next.label}</span>
+            ) : (
+              <span className="text-text-2">{row.original.currentStep ?? "—"}</span>
+            ),
+        },
     { id: "status", header: "Status", meta: { priority: 0 }, cell: ({ row }) => <RequisitionChip status={row.original.status} /> },
     { id: "raised", header: "Raised", meta: { priority: 3 }, cell: ({ row }) => <span className="tabular-nums text-text-2">{formatDate(row.original.createdAt, timeZone)}</span> },
   ];
@@ -161,6 +183,22 @@ export function RequisitionsView({
   const current = open?.steps.filter((s) => s.round === latestRound) ?? [];
   const earlier = open?.steps.filter((s) => s.round !== latestRound) ?? [];
   const mine = open !== null && open.requesterId === me;
+  // When the next step is in the quotations, the drawer starts with them.
+  const quotesFirst = isQuotationStep(openNext);
+  const quotations = open && (
+    <DrawerSection title="Quotations">
+      <QuotationsSection
+        key={open.id}
+        req={open}
+        vendors={vendors}
+        canHandle={handlesQuotations}
+        isPm={isPm}
+        canSelect={open.myStage === "selection"}
+        currency={currency}
+        onNotice={setNotice}
+      />
+    </DrawerSection>
+  );
 
   return (
     <>
@@ -191,20 +229,20 @@ export function RequisitionsView({
       )}
 
       <DataTable
-        id="requisitions"
+        id={waiting ? "requisitions-waiting" : "requisitions"}
         noun={{ one: "requisition", many: "requisitions" }}
         columns={columns}
         rows={rows}
         total={total}
         getRowId={(r) => r.id}
         params={params}
-        defaults={REQUISITIONS_TABLE}
+        defaults={waiting ? WAITING_TABLE : REQUISITIONS_TABLE}
         searchPlaceholder="Search number, title, department or person"
         openRowId={open?.id ?? null}
         onOpenRow={(r) => go({ open: open?.id === r.id ? null : r.id })}
         empty={
           <TableMessage icon={ShoppingCart}>
-            {fixed ? fixed.empty : view === "waiting" ? "Nothing is waiting for your decision." : view === "mine" ? "You haven't raised a requisition yet." : view === "sent_back" ? "No request is with its requester to change." : "No requisitions here."}
+            {fixed ? fixed.empty : view === "waiting" ? "No requisition is waiting for you." : view === "mine" ? "You haven't raised a requisition yet." : view === "sent_back" ? "No request is with its requester to change." : "No requisitions here."}
           </TableMessage>
         }
         toolbar={
@@ -219,7 +257,7 @@ export function RequisitionsView({
             <span className="col-span-2 text-sm font-medium">{r.title}</span>
             <span className="col-span-2 text-small text-text-2 tabular-nums">
               {r.departmentName} · {currency} {formatAmount(r.estimatedTotal)}
-              {r.myApprovalId ? " · waiting for you" : ""}
+              {r.next ? ` · ${r.next.label}` : ""}
             </span>
             <span className="col-span-2 flex flex-wrap gap-1">
               <KindChip kind={r.kind} />
@@ -229,7 +267,7 @@ export function RequisitionsView({
         )}
       />
 
-      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} width={open?.myStage === "selection" ? 960 : 640}>
+      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} width={quotesFirst ? 960 : 640}>
         {open && (
           <>
             <DrawerHeader
@@ -278,6 +316,7 @@ export function RequisitionsView({
               }
             />
             <DrawerBody>
+              {quotesFirst && quotations}
               <DrawerSection title="Requisition">
                 <DrawerFacts
                   items={[
@@ -328,18 +367,7 @@ export function RequisitionsView({
                   </tbody>
                 </table>
               </DrawerSection>
-              <DrawerSection title="Quotations">
-                <QuotationsSection
-                  key={open.id}
-                  req={open}
-                  vendors={vendors}
-                  canHandle={handlesQuotations}
-                  isPm={isPm}
-                  canSelect={open.myStage === "selection"}
-                  currency={currency}
-                  onNotice={setNotice}
-                />
-              </DrawerSection>
+              {!quotesFirst && quotations}
               {(open.purchaseOrder || (isPm && open.status === "approved")) && (
                 <DrawerSection title="Purchase order">
                   {open.purchaseOrder ? (

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { askedForMore, hasRoleWork } from "@/lib/next-step";
 import { loadPeopleNames } from "@/lib/people-names";
 import { loadDocumentChecks, loadVendorRatings, type DocumentCheck } from "@/lib/payments-server";
 import type { VendorRating } from "@/lib/payments";
@@ -7,6 +8,7 @@ import { loadProcurementFiles, type ProcurementFile } from "@/lib/purchase-order
 import { storedAssetFields, type AssetField } from "@/lib/categories";
 import type { ApprovalStage, ApprovalStatus, ItemType, PoStatus, RequestKind, RequisitionStatus, SpendStep, UrgentBasis } from "@/lib/procurement";
 import type { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/lib/supabase/database.types";
 
 // Requisitions as the desk and the phone show them. RLS decides which ones a
 // person sees; my_pending_approvals() says which steps they can decide now.
@@ -38,6 +40,14 @@ export type RequisitionRow = {
   myApprovalId: string | null;
   /** Its stage: "selection" means I select a quotation (the HOD). */
   myStage: ApprovalStage | null;
+  /** Quotations received, not withdrawn (read while they are collected). */
+  liveQuotes: number;
+  /** The HOD asked for more quotations, and nothing has come since. */
+  askedMore: boolean;
+  /** A purchase order going ahead (not cancelled). */
+  hasPo: boolean;
+  /** When the step it is at began. */
+  waitingSince: string;
 };
 
 export type RequisitionItem = {
@@ -240,13 +250,32 @@ export async function loadRequisitions(supabase: Supabase, orgId: string, opts: 
   if (reqs.error ?? depts.error) throw new Error(`Could not load requisitions: ${(reqs.error ?? depts.error)!.message}`);
   const rows = reqs.data ?? [];
   const ids = rows.map((r) => r.id);
-  const [items, pending, names] = await Promise.all([
+  // Between approvals: the quotations being collected, or the PO to generate.
+  const collecting = rows.filter((r) => r.status === "need_approved").map((r) => r.id);
+  const between = [...collecting, ...rows.filter((r) => r.status === "approved").map((r) => r.id)];
+  const [items, pending, names, quotes, decided, orders] = await Promise.all([
     ids.length ? supabase.from("requisition_items").select("requisition_id").in("requisition_id", ids) : Promise.resolve({ data: [], error: null }),
     ids.length
-      ? supabase.from("approvals").select("id, entity_id, label, stage").eq("entity_table", "requisitions").eq("status", "pending").in("entity_id", ids)
+      ? supabase.from("approvals").select("id, entity_id, label, stage, pending_since").eq("entity_table", "requisitions").eq("status", "pending").in("entity_id", ids)
       : Promise.resolve({ data: [], error: null }),
     loadPeopleNames(supabase, rows.map((r) => r.requester_id)),
+    collecting.length
+      ? supabase.from("quotations").select("requisition_id, status, updated_at").eq("status", "received").in("requisition_id", collecting)
+      : Promise.resolve({ data: [], error: null }),
+    between.length
+      ? supabase.from("approvals").select("entity_id, stage, status, round, decided_at").eq("entity_table", "requisitions").not("decided_at", "is", null).in("entity_id", between)
+      : Promise.resolve({ data: [], error: null }),
+    between.length
+      ? supabase.from("purchase_orders").select("requisition_id").neq("status", "cancelled").in("requisition_id", between)
+      : Promise.resolve({ data: [], error: null }),
   ]);
+  // Without these the list would say the wrong next step.
+  const failed = pending.error ?? quotes.error ?? decided.error ?? orders.error;
+  if (failed) throw new Error(`Could not load requisitions: ${failed.message}`);
+  const quotesOf = groupBy(quotes.data ?? [], (q) => q.requisition_id);
+  const decidedOf = groupBy(decided.data ?? [], (d) => d.entity_id);
+  const withPo = new Set((orders.data ?? []).map((p) => p.requisition_id));
+  const since = new Map((pending.data ?? []).map((p) => [p.entity_id, p.pending_since]));
   const count = new Map<string, number>();
   for (const i of items.data ?? []) count.set(i.requisition_id, (count.get(i.requisition_id) ?? 0) + 1);
   const step = new Map((pending.data ?? []).map((p) => [p.entity_id, p.label]));
@@ -274,8 +303,43 @@ export async function loadRequisitions(supabase: Supabase, orgId: string, opts: 
       currentStep: step.get(r.id) ?? null,
       myApprovalId,
       myStage: myApprovalId ? (stageOf.get(myApprovalId) ?? null) : null,
+      liveQuotes: (quotesOf.get(r.id) ?? []).length,
+      askedMore: r.status === "need_approved" && askedForMore(r.round, decidedOf.get(r.id) ?? [], quotesOf.get(r.id) ?? []),
+      hasPo: withPo.has(r.id),
+      waitingSince: since.get(r.id) ?? latest((decidedOf.get(r.id) ?? []).map((d) => d.decided_at)) ?? r.submitted_at ?? r.created_at,
     };
   });
+}
+
+function groupBy<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const row of rows) {
+    const list = out.get(key(row));
+    if (list) list.push(row);
+    else out.set(key(row), [row]);
+  }
+  return out;
+}
+
+const latest = (times: readonly (string | null)[]): string | null =>
+  times.reduce<string | null>((a, b) => (b !== null && (a === null || Date.parse(b) > Date.parse(a)) ? b : a), null);
+
+/** How many requisitions a role's work waits on (not approvals): for the
+ *  number in the menu. Reads nothing for people without such a role. */
+export async function countRoleWork(supabase: Supabase, orgId: string, who: { me: string; roles: readonly Database["public"]["Enums"]["app_role"][] }): Promise<number> {
+  if (!who.roles.includes("procurement_executive") && !who.roles.includes("procurement_manager")) return 0;
+  const { data } = await supabase
+    .from("requisitions")
+    .select("id, status, urgent, requester_id")
+    .eq("organization_id", orgId)
+    .in("status", ["need_approved", "approved"])
+    .limit(2000);
+  const approved = (data ?? []).filter((r) => r.status === "approved").map((r) => r.id);
+  const orders = approved.length
+    ? await supabase.from("purchase_orders").select("requisition_id").neq("status", "cancelled").in("requisition_id", approved)
+    : { data: [] as { requisition_id: string }[] };
+  const withPo = new Set((orders.data ?? []).map((p) => p.requisition_id));
+  return (data ?? []).filter((r) => hasRoleWork({ status: r.status, urgent: r.urgent, requesterId: r.requester_id, hasPo: withPo.has(r.id) }, who)).length;
 }
 
 /** One requisition with its items, approval history, quotations, receipts and issues, or null. */
@@ -291,7 +355,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
       .order("line_no"),
     supabase
       .from("approvals")
-      .select("id, round, stage, position, label, status, route_note, decided_by, decided_at, remarks")
+      .select("id, round, stage, position, label, status, route_note, decided_by, decided_at, remarks, pending_since")
       .eq("entity_table", "requisitions")
       .eq("entity_id", id)
       .order("round", { ascending: false })
@@ -301,7 +365,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     mine(supabase, orgId),
     supabase
       .from("quotations")
-      .select("id, code, vendor_id, vendor_ref, quoted_on, valid_until, delivery_days, terms, matches_spec, notes, subtotal, tax, total, status, withdrawn_reason, quotation_items(requisition_item_id, unit_price, tax_percent, line_total)")
+      .select("id, code, vendor_id, vendor_ref, quoted_on, valid_until, delivery_days, terms, matches_spec, notes, subtotal, tax, total, status, withdrawn_reason, updated_at, quotation_items(requisition_item_id, unit_price, tax_percent, line_total)")
       .eq("requisition_id", id)
       .order("code"),
     supabase.from("procurement_settings").select("min_quotes").eq("organization_id", orgId).maybeSingle(),
@@ -397,6 +461,10 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     currentStep: list.find((s) => s.status === "pending")?.label ?? null,
     myApprovalId,
     myStage: myApprovalId ? ((list.find((s) => s.id === myApprovalId)?.stage as ApprovalStage | undefined) ?? null) : null,
+    liveQuotes: (quotes.data ?? []).filter((q) => q.status === "received").length,
+    askedMore: r.status === "need_approved" && askedForMore(r.round, list, quotes.data ?? []),
+    hasPo: po.data !== null,
+    waitingSince: list.find((s) => s.status === "pending")?.pending_since ?? latest(list.map((s) => s.decided_at)) ?? r.submitted_at ?? r.created_at,
     justification: r.justification,
     closedReason: r.closed_reason,
     round: r.round,

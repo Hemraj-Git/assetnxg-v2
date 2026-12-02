@@ -111,6 +111,7 @@ export async function loadProcurementDashboard(
     myApprovalId: r.myApprovalId,
     myStage: r.myStage,
     liveQuotes: quoteCount.get(r.id) ?? 0,
+    askedMore: r.askedMore,
     hasPo: poOf.has(r.id),
     submittedAt: r.submittedAt,
     closedAt: closedAt.get(r.id) ?? null,

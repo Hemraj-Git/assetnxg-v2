@@ -4,12 +4,14 @@ import type { ReactNode } from "react";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import type { requireProcurementStaff } from "@/lib/auth";
 import { isId } from "@/lib/form-actions";
+import { nextStep } from "@/lib/next-step";
 import { currencySymbol } from "@/lib/money";
-import { loadRequisition, loadRequisitions, type RequisitionRow } from "@/lib/requisitions-server";
+import { loadRequisition, loadRequisitions } from "@/lib/requisitions-server";
 import { applyTableParams, pageContaining, parseTableParams } from "@/lib/table-params";
-import { RequisitionsView } from "./requisitions-view";
+import { RequisitionsView, type ListedRow } from "./requisitions-view";
 import {
   REQUISITIONS_TABLE,
+  WAITING_TABLE,
   inRequisitionView,
   parseRequisitionView,
   requisitionSearchText,
@@ -35,25 +37,34 @@ export async function RequisitionsList({
   member: Member;
   query: Query;
   title: string;
-  describe: (counts: Record<RequisitionView, number>, all: readonly RequisitionRow[], shown: number) => string;
+  describe: (counts: Record<RequisitionView, number>, all: readonly ListedRow[], shown: number) => string;
   /** One list, without tabs: which rows, and what to say when there are none. */
-  only?: { keep: (r: RequisitionRow) => boolean; empty: string };
+  only?: {
+    keep: (r: ListedRow) => boolean;
+    empty: string;
+    /** "What to do" instead of "Now with". */
+    waiting?: boolean;
+  };
   above?: ReactNode;
 }) {
   const { ctx, supabase, access } = member;
   const handlesQuotations = ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager");
-  const [all, org, vendors] = await Promise.all([
+  const [loaded, org, vendors, settings] = await Promise.all([
     loadRequisitions(supabase, ctx.brand.id),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
     handlesQuotations ? supabase.from("vendors").select("id, name").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
+    supabase.from("procurement_settings").select("min_quotes").eq("organization_id", ctx.brand.id).maybeSingle(),
   ]);
   const me = ctx.user.id;
+  const who = { me, roles: ctx.roles, minQuotes: settings.data?.min_quotes ?? 2 };
+  const all: ListedRow[] = loaded.map((r) => ({ ...r, next: nextStep(r, who) }));
   // Other staff start on their own; the procurement roles on what waits for them.
   const defaultView: RequisitionView = access.procurement || access.admin ? "waiting" : "mine";
   const view = parseRequisitionView(query.view, defaultView);
   const filtered = only ? all.filter(only.keep) : all.filter((r) => inRequisitionView(r, view, me));
   const fns = { searchText: requisitionSearchText, sortValue: requisitionSortValue };
-  let params = parseTableParams(query, REQUISITIONS_TABLE);
+  const waiting = only ? Boolean(only.waiting) : view === "waiting";
+  let params = parseTableParams(query, waiting ? WAITING_TABLE : REQUISITIONS_TABLE);
   const wanted = typeof query.open === "string" && isId(query.open) ? query.open : null;
   const page = wanted ? pageContaining(filtered, params, fns, (r) => r.id === wanted) : null;
   if (page) params = { ...params, page };
@@ -74,7 +85,9 @@ export async function RequisitionsList({
         fixed={only ? { empty: only.empty } : undefined}
         defaultView={defaultView}
         counts={counts}
+        waiting={waiting}
         open={open}
+        openNext={open ? nextStep(open, who) : null}
         create={query.create === "1"}
         me={me}
         currency={currencySymbol(org.data?.currency ?? "INR")}
