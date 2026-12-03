@@ -351,7 +351,7 @@ begin
 
   -- Changed steps are respected: the Director's step is switched off.
   execute 'reset role';
-  update public.approval_steps set active = false where organization_id = org_a and stage = 'payment' and label = 'Director';
+  update public.approval_steps s set active = false where s.organization_id = org_a and s.stage = 'payment' and s.label = 'Director';
   execute 'set local role authenticated';
   perform set_config('request.jwt.claims', json_build_object('sub', u_pm, 'role', 'authenticated')::text, true);
   select amount into x from public.po_payment_parts where id = t3;
