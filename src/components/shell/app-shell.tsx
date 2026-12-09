@@ -18,6 +18,8 @@ type Slots = {
   brandMark: ReactNode;
   /** Navigation for this client's modules (sidebar and phone sheet). */
   nav: ReactNode;
+  /** Sidebar foot, beside the AssetNXG logo: the About (i) button. */
+  about?: ReactNode;
   /** Header right, before the account: search, Create, notifications. */
   actions?: ReactNode;
   /** Account menu with the signed-in person, header right. */
@@ -29,7 +31,7 @@ type Slots = {
 //   ≥1280px   sidebar 248px, can be collapsed to the rail
 //   1024–1279 icon rail 64px
 //   <1024px   sidebar becomes a sheet behind the menu button
-export function AppShell({ brandWide, brandMark, nav, actions, account, children }: Slots) {
+export function AppShell({ brandWide, brandMark, nav, about, actions, account, children }: Slots) {
   // Remembered per device; expanded on the server and until storage is read.
   const [collapsedFlag, setCollapsedFlag] = useLocalPreference(
     COLLAPSE_KEY,
@@ -64,7 +66,7 @@ export function AppShell({ brandWide, brandMark, nav, actions, account, children
           <div className="hidden rail:flex">{brandMark}</div>
         </div>
         {nav}
-        <SidebarFoot />
+        <SidebarFoot about={about} />
       </aside>
 
       {/* Phone and tablet: the same navigation in a sheet. */}
@@ -78,7 +80,7 @@ export function AppShell({ brandWide, brandMark, nav, actions, account, children
             {brandWide}
           </div>
           {nav}
-          <SidebarFoot />
+          <SidebarFoot about={about} />
         </SheetContent>
       </Sheet>
 
@@ -122,13 +124,15 @@ export function AppShell({ brandWide, brandMark, nav, actions, account, children
   );
 }
 
-// The product's own logo at the foot of the sidebar (owner, 09-12-2026);
-// the signed-in person is in the header. The client's logo stays at the top.
-function SidebarFoot() {
+// The product's own logo at the foot of the sidebar, with the About (i)
+// button beside it (owner, 09-12-2026); the signed-in person is in the
+// header. The client's logo stays at the top.
+function SidebarFoot({ about }: { about?: ReactNode }) {
   return (
-    <div className="flex flex-none items-center border-t border-border px-5 py-4 text-text rail:justify-center rail:px-0" title="AssetNXG">
+    <div className="flex flex-none items-center justify-between gap-2 border-t border-border py-3 pr-3 pl-5 text-text rail:flex-col rail:justify-center rail:gap-1 rail:px-0">
       <AssetnxgLogo className="h-6 w-auto rail:hidden" />
       <AssetnxgLogo variant="mark" className="hidden size-7 rail:block" />
+      {about}
     </div>
   );
 }

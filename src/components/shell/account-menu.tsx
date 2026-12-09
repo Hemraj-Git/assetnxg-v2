@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { BellRing, Check, Copy, KeyRound, LifeBuoy, LogOut, Monitor, Moon, Smartphone, Sun, Volume2 } from "lucide-react";
+import { BellRing, KeyRound, LifeBuoy, LogOut, Monitor, Moon, Smartphone, Sun, Volume2 } from "lucide-react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -29,12 +29,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { ThemePreference } from "@/lib/theme";
 import { switchWorkspace } from "@/lib/workspace-actions";
+import { AboutDialog, type AboutInfo } from "./about-dialog";
 import { Avatar } from "./avatar";
 import { usePushAlerts } from "./use-push";
 import { useSoundPreference } from "./use-sound";
 import { useTheme } from "./use-theme";
-
-const SUPPORT_EMAIL = "support@assetnxg.app";
 
 export type AccountSummary = {
   name: string;
@@ -45,7 +44,7 @@ export type AccountSummary = {
 
 // Canvas · Header menus › Avatar menu. Help and About moved here from v1's
 // sidebar card ("A product of HMS Digital Solutions / Contact for Support").
-export function AccountMenu({ account, canSwitch = false }: { account: AccountSummary; /** Has Mobile too. */ canSwitch?: boolean }) {
+export function AccountMenu({ account, about, canSwitch = false }: { account: AccountSummary; /** Licence and support (Help and About); null in the console. */ about?: AboutInfo | null; /** Has Mobile too. */ canSwitch?: boolean }) {
   const { preference, setTheme } = useTheme();
   const [soundOn, setSoundOn] = useSoundPreference();
   const push = usePushAlerts();
@@ -167,7 +166,7 @@ export function AccountMenu({ account, canSwitch = false }: { account: AccountSu
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <HelpAboutDialog open={aboutOpen} onOpenChange={setAboutOpen} orgName={account.orgName} />
+      <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} info={about ?? null} />
       {/* Mounted only while open, so it starts empty every time. */}
       {passwordOpen && <ChangePasswordDialog account={account} onClose={() => setPasswordOpen(false)} />}
     </>
@@ -220,58 +219,3 @@ function ChangePasswordDialog({ account, onClose }: { account: AccountSummary; o
   );
 }
 
-function HelpAboutDialog({
-  open,
-  onOpenChange,
-  orgName,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  orgName: string;
-}) {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(SUPPORT_EMAIL);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard blocked: the address is on screen to copy by hand.
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">Help and About</DialogTitle>
-          <DialogDescription>
-            AssetNXG for {orgName}. For help, write to the support team.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex items-center justify-between gap-3 rounded-sm border border-border bg-sunken px-3 py-2">
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="truncate">
-            {SUPPORT_EMAIL}
-          </a>
-          <Button variant="ghost" size="sm" onClick={copy}>
-            {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-            {copied ? "Copied" : "Copy"}
-          </Button>
-        </div>
-
-        <p className="text-small text-text-2">A product of HMS Digital Solutions.</p>
-        <span role="status" className="sr-only">
-          {copied ? "Support email copied" : ""}
-        </span>
-
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}

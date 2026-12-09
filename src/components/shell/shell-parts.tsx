@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import type { ReactNode } from "react";
+import { cache, type ReactNode } from "react";
 import { getBrand, getOrgContext, isConsoleRequest, type Brand } from "@/lib/auth";
 import { initials } from "@/lib/initials";
 import { loadBell } from "@/lib/notifications-server";
@@ -9,7 +9,10 @@ import { countRoleWork } from "@/lib/requisitions-server";
 import { roleSummary } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { getDevice, hasBothWorkspaces } from "@/lib/workspace-server";
-import { formatTime } from "@/lib/dates";
+import { formatDate, formatTime } from "@/lib/dates";
+import { ALL_MODULES, MODULE_INFO } from "@/lib/modules";
+import { requestOrigin } from "@/lib/request-origin";
+import { AboutButton, type AboutInfo } from "./about-dialog";
 import { AccountMenu } from "./account-menu";
 import { CheckedInBar } from "./checked-in-bar";
 import { CommandPalette } from "./command-palette";
@@ -104,6 +107,33 @@ export async function ModuleNav() {
   );
 }
 
+// ───────────── About (licence and support) ─────────────
+
+/** What the About box shows: from the client's own record (there are no
+ *  licence fields yet; owner, 09-12-2026). One read per request. */
+const loadAbout = cache(async (): Promise<AboutInfo | null> => {
+  const ctx = await getOrgContext();
+  if (ctx.status !== "ok") return null;
+  const supabase = await createClient({ orgId: ctx.brand.id });
+  const [org, origin] = await Promise.all([
+    supabase.from("organizations").select("created_at").eq("id", ctx.brand.id).maybeSingle(),
+    requestOrigin(),
+  ]);
+  return {
+    orgName: ctx.brand.name,
+    address: origin.replace(/^https?:\/\//, ""),
+    status: ctx.brand.status === "suspended" ? "Paused" : "Active",
+    clientSince: org.data?.created_at ? formatDate(org.data.created_at, ctx.timeZone) : null,
+    modules: ALL_MODULES.filter((m) => ctx.modules.includes(m)).map((m) => MODULE_INFO[m].label),
+  };
+});
+
+/** Sidebar foot: the i button beside the AssetNXG logo. */
+export async function SidebarAbout() {
+  const about = await loadAbout();
+  return about ? <AboutButton info={about} /> : null;
+}
+
 // ───────────── Header ─────────────
 
 /** Header right, before the account menu: search, Create (Admins),
@@ -138,6 +168,8 @@ export async function HeaderActions() {
 export async function HeaderAccount() {
   const ctx = await getOrgContext();
   if (ctx.status !== "ok") return null;
+  const about = await loadAbout();
+  if (!about) return null;
 
   return (
     <AccountMenu
@@ -147,6 +179,7 @@ export async function HeaderAccount() {
         roleLabel: roleSummary(ctx.roles),
         orgName: ctx.brand.name,
       }}
+      about={about}
       canSwitch={hasBothWorkspaces(ctx)}
     />
   );

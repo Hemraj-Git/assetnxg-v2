@@ -7,6 +7,7 @@ import {
   HeaderAccount,
   HeaderActions,
   ModuleNav,
+  SidebarAbout,
 } from "@/components/shell/shell-parts";
 import { PageSkeleton, Skel } from "@/components/shell/page-skeleton";
 import { SideNavSkeleton } from "@/components/shell/side-nav";
@@ -31,6 +32,11 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
       nav={
         <Suspense fallback={<SideNavSkeleton />}>
           <ModuleNav />
+        </Suspense>
+      }
+      about={
+        <Suspense fallback={<Skel className="size-8" />}>
+          <SidebarAbout />
         </Suspense>
       }
       actions={
