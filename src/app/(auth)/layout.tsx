@@ -16,6 +16,8 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         {/* eslint-disable-next-line @next/next/no-img-element -- a fixed decorative photo, already sized */}
         <img src="/brand/sign-in-sea.webp" alt="" fetchPriority="high" className="absolute inset-0 -z-20 size-full object-cover object-[70%_center]" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(160deg,rgba(3,25,74,0.9)_0%,rgba(2,70,190,0.62)_45%,rgba(2,117,254,0.28)_100%)]" />
+        {/* A darker foot, so the credits read even over the ship's wake. */}
+        <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-[linear-gradient(to_top,rgba(3,25,74,0.75),rgba(3,25,74,0))]" />
         <AssetnxgLogo className="h-9 w-auto self-start text-white" />
         <div className="flex max-w-[460px] flex-col gap-3">
           <p className="m-0 flex flex-col text-[clamp(24px,2.4vw,34px)] leading-tight font-semibold">
@@ -25,10 +27,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </p>
           <p className="m-0 text-body text-white/85">Bringing asset management, maintenance and procurement together for smarter, more efficient operations.</p>
         </div>
-        {/* Who makes it, at the foot of the photo (owner, 09-12-2026). */}
-        <p className="m-0 mt-auto flex flex-col gap-1 text-small text-white/85">
+        {/* Who makes it, at the foot of the photo (owner, 09-12-2026): one
+            line on wide screens, stacked when the photo side is narrow. */}
+        <p className="m-0 mt-auto flex flex-col gap-1 text-small text-white/85 lg:flex-row lg:gap-2">
           <span>
             A product of <b className="font-semibold text-white">PMV</b>
+          </span>
+          <span aria-hidden className="hidden lg:inline">
+            ·
           </span>
           <span>
             Powered by <b className="font-semibold text-white">HMS Digital Solutions</b>
