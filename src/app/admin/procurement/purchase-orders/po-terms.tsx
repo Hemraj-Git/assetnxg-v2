@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Pencil } from "lucide-react";
+import { Check, ListOrdered, Pencil, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FormMessage, SelectField, inputClass } from "@/components/ui/field";
+import { scheduleTermsText, termsMissSchedule, type SchedulePart } from "@/lib/payments";
 import { updatePoTerms } from "@/lib/po-actions";
 import {
   CHECK_HEADING_LABEL,
@@ -30,8 +31,24 @@ export type PoTermChoices = {
 /** Delivery terms, payment terms and mode, delivery method and what the
  *  vendor must provide, as on the SoMS PO (owner, 28-11-2026). The
  *  Procurement Manager changes them while the PO is a draft. */
-export function PoTerms({ po, canChange, choices, onNotice }: { po: PoDetail; canChange: boolean; choices: PoTermChoices; onNotice: (n: Notice) => void }) {
+export function PoTerms({
+  po,
+  schedule,
+  canChange,
+  choices,
+  onNotice,
+}: {
+  po: PoDetail;
+  /** The payment schedule, so the payment terms can be written from it. */
+  schedule: SchedulePart[];
+  canChange: boolean;
+  choices: PoTermChoices;
+  onNotice: (n: Notice) => void;
+}) {
   const [editing, setEditing] = useState(false);
+  // The terms text and the schedule are set apart; say so when they differ,
+  // so the PO doesn't contradict itself (audit L16, 08-12-2026).
+  const mismatch = termsMissSchedule(po.paymentTerms, schedule);
   const groups = (["delivery", "service", "invoice"] as CheckHeading[]).map((h) => ({ h, items: po.checklist.filter((c) => c.heading === h) })).filter((g) => g.items.length);
 
   return (
@@ -49,6 +66,15 @@ export function PoTerms({ po, canChange, choices, onNotice }: { po: PoDetail; ca
         <div key={title}>
           <p className="font-medium text-text">{title}</p>
           <p className="whitespace-pre-line text-text-2">{body || "—"}</p>
+          {title === "Payment terms" && mismatch && (
+            <p className="mt-1 flex items-start gap-1.5 font-medium text-warning-ink">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              <span>
+                These don&apos;t match the payment schedule ({schedule.map((p) => `${Math.round(p.percent * 100) / 100}%`).join(" · ")}).
+                {canChange ? " Use Change terms → Write from the payment schedule." : ""}
+              </span>
+            </p>
+          )}
         </div>
       ))}
       {groups.length > 0 && (
@@ -69,6 +95,7 @@ export function PoTerms({ po, canChange, choices, onNotice }: { po: PoDetail; ca
       {editing && (
         <TermsDialog
           po={po}
+          schedule={schedule}
           choices={choices}
           onClose={() => setEditing(false)}
           onDone={(n) => {
@@ -81,7 +108,19 @@ export function PoTerms({ po, canChange, choices, onNotice }: { po: PoDetail; ca
   );
 }
 
-function TermsDialog({ po, choices, onClose, onDone }: { po: PoDetail; choices: PoTermChoices; onClose: () => void; onDone: (n: Notice) => void }) {
+function TermsDialog({
+  po,
+  schedule,
+  choices,
+  onClose,
+  onDone,
+}: {
+  po: PoDetail;
+  schedule: SchedulePart[];
+  choices: PoTermChoices;
+  onClose: () => void;
+  onDone: (n: Notice) => void;
+}) {
   const [delivery, setDelivery] = useState(po.deliveryTerms ?? "");
   const [payment, setPayment] = useState(po.paymentTerms ?? "");
   const [mode, setMode] = useState<string>(po.paymentMode ?? "");
@@ -153,7 +192,17 @@ function TermsDialog({ po, choices, onClose, onDone }: { po: PoDetail; choices: 
             />
           </div>
           {Section({ section: "delivery", value: delivery, onChange: setDelivery, label: "Delivery terms" })}
-          {Section({ section: "payment", value: payment, onChange: setPayment, label: "Payment terms" })}
+          <div className="flex flex-col gap-1.5">
+            {Section({ section: "payment", value: payment, onChange: setPayment, label: "Payment terms" })}
+            {schedule.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" size="sm" variant="secondary" onClick={() => setPayment(scheduleTermsText(schedule, po.kind === "service"))}>
+                  <ListOrdered aria-hidden /> Write from the payment schedule
+                </Button>
+                {termsMissSchedule(payment, schedule) && <span className="text-xs font-medium text-warning-ink">Doesn&apos;t match the payment schedule.</span>}
+              </div>
+            )}
+          </div>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-[13px] font-medium">The vendor must provide</legend>
             {all.length === 0 && <p className="text-small text-text-3">No checklist items yet. Add them under Procurement → PO terms.</p>}

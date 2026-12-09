@@ -94,6 +94,29 @@ export function dueText(p: { due: PaymentDue; daysAfter: number; dueDate: string
   return p.daysAfter ? `${base}, within ${p.daysAfter} ${p.daysAfter === 1 ? "day" : "days"}` : base;
 }
 
+type TermsPart = { percent: number; due: PaymentDue; daysAfter: number; dueDate: string | null };
+const percentText = (n: number) => `${Math.round(n * 100) / 100}%`;
+
+/** The PO's "Payment terms" written from its schedule (audit L16,
+ *  08-12-2026): "30% in advance, before delivery; 40% on delivery, within
+ *  15 days; 30% after everything is received, within 30 days." */
+export function scheduleTermsText(parts: readonly TermsPart[], service = false): string {
+  if (!parts.length) return "";
+  const line = (p: TermsPart) => {
+    const due = dueText(p, service);
+    return `${percentText(p.percent)} ${due.charAt(0).toLowerCase()}${due.slice(1)}`;
+  };
+  return `${parts.map(line).join("; ")}.`;
+}
+
+/** True when the payment terms text leaves out a share of the schedule,
+ *  e.g. "100% within 30 days" on a 30 / 40 / 30 schedule. */
+export function termsMissSchedule(text: string | null | undefined, parts: readonly Pick<TermsPart, "percent">[]): boolean {
+  const t = (text ?? "").replace(/\s+%/g, "%");
+  if (!t.trim() || !parts.length) return false;
+  return parts.some((p) => !new RegExp(`(^|[^\\d.])${percentText(p.percent).replace(".", "\\.")}`).test(t));
+}
+
 // ── A part on its way to being paid ────────────────────────────────────────
 export type SchedulePart = {
   id: string;
