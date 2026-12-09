@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChevronLeft } from "lucide-react";
 import { FreshOnVisit } from "@/components/fresh-on-visit";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireAdmin } from "@/lib/auth";
@@ -22,6 +24,9 @@ export default async function NewTemplatePage({ searchParams }: PageProps<"/admi
 
   return (
     <PageBody>
+      <Link href={`/admin/templates?kind=${kind}`} className="flex w-fit items-center gap-1 text-small text-text-2 hover:text-text">
+        <ChevronLeft aria-hidden className="size-3.5" /> {KIND_LABEL[kind]} templates
+      </Link>
       <PageHeader
         title={copy ? `Copy of ${copy.title}` : `New ${KIND_LABEL[kind]} template`}
         description={kind === "pm" ? "The checklist a technician follows on a preventive job." : "The checklist an inspector follows."}

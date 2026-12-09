@@ -177,7 +177,9 @@ export function RoomsView({
         defaults={ROOMS_TABLE}
         searchPlaceholder="Search by number, name, building or type"
         openRowId={openId}
-        onOpenRow={(r) => setOpenId((cur) => (cur === r.id ? null : r.id))}
+        // A room opens its own page (assets, bookings, QR, who's in); the
+        // short summary is still in the row menu.
+        onOpenRow={(r) => router.push(`/admin/locations/rooms/${encodeURIComponent(r.code)}`)}
         empty={empty}
         toolbar={
           <>
@@ -206,8 +208,13 @@ export function RoomsView({
         }
         rowMenu={(r) => (
           <>
+            <DropdownMenuItem asChild>
+              <Link href={`/admin/locations/rooms/${encodeURIComponent(r.code)}`}>
+                <DoorOpen aria-hidden /> Open the room page
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setOpenId(r.id)}>
-              <Eye aria-hidden /> Open details
+              <Eye aria-hidden /> Quick look
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setEditing({ room: r })}>
               <Pencil aria-hidden /> Edit

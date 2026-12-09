@@ -96,18 +96,19 @@ export function AboutDialog({ open, onOpenChange, info }: { open: boolean; onOpe
           </span>
         </section>
 
-        {/* The logos sit on white so their dark letters read in dark mode too. */}
+        {/* The logos sit on white so their dark letters read in dark mode too;
+            both are the same height, so their names line up. */}
         <div className="grid grid-cols-2 gap-3">
           <figure className="m-0 flex flex-col items-center gap-2 rounded-sm border border-border bg-white px-3 py-3 text-center">
             <figcaption className="text-caption text-[#4A5568]">A product by</figcaption>
             {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed logo */}
-            <img src="/brand/pmv-logo.png" alt="" width={88} height={88} className="size-[88px] object-contain" />
+            <img src="/brand/pmv-logo.png" alt="" width={72} height={72} className="h-[72px] w-auto object-contain" />
             <span className="text-[13px] font-semibold text-[#333333]">PMV</span>
           </figure>
           <figure className="m-0 flex flex-col items-center gap-2 rounded-sm border border-border bg-white px-3 py-3 text-center">
             <figcaption className="text-caption text-[#4A5568]">Powered by</figcaption>
             {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed logo */}
-            <img src="/brand/hms-logo.svg" alt="" width={70} height={62} className="h-[62px] w-auto object-contain" />
+            <img src="/brand/hms-logo.svg" alt="" width={82} height={72} className="h-[72px] w-auto object-contain" />
             <span className="text-[13px] font-semibold text-[#102784]">HMS Digital Solutions</span>
           </figure>
         </div>
