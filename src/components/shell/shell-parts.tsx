@@ -11,7 +11,6 @@ import { createClient } from "@/lib/supabase/server";
 import { getDevice, hasBothWorkspaces } from "@/lib/workspace-server";
 import { formatTime } from "@/lib/dates";
 import { AccountMenu } from "./account-menu";
-import { Avatar } from "./avatar";
 import { CheckedInBar } from "./checked-in-bar";
 import { CommandPalette } from "./command-palette";
 import { CreateMenu } from "./create-menu";
@@ -105,28 +104,7 @@ export async function ModuleNav() {
   );
 }
 
-// ───────────── Signed-in person ─────────────
-
-/** Sidebar footer: avatar, name, roles. */
-export async function SidebarMe() {
-  const ctx = await getOrgContext();
-  if (ctx.status !== "ok") return null;
-  const name = ctx.user.fullName ?? ctx.user.email ?? "You";
-  const roles = roleSummary(ctx.roles);
-
-  return (
-    <div
-      className="flex items-center gap-2.5 rounded-sm px-2 py-1.5 rail:justify-center rail:px-0"
-      title={`${name} · ${roles}`}
-    >
-      <Avatar name={name} />
-      <span className="flex min-w-0 flex-col rail:sr-only">
-        <span className="truncate text-[13px] leading-[18px] font-medium">{name}</span>
-        <span className="truncate text-xs leading-4 text-text-3">{roles}</span>
-      </span>
-    </div>
-  );
-}
+// ───────────── Header ─────────────
 
 /** Header right, before the account menu: search, Create (Admins),
  *  notifications. Only for people who use the desk. */

@@ -59,13 +59,22 @@ export function AccountMenu({ account, canSwitch = false }: { account: AccountSu
       {/* Not modal, so opening Help and About from it doesn't fight over focus. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
+          {/* Who is signed in, in the header (owner, 09-12-2026): the name
+              and email beside the avatar on wide screens, the avatar alone
+              on smaller ones. */}
           <Button
             variant="ghost"
-            size="icon"
-            className="w-9"
+            className="h-10 w-9 gap-2.5 px-0 lg:w-auto lg:max-w-64 lg:px-2"
             aria-label={`Account menu for ${account.name}`}
+            title={[account.name, account.email].filter(Boolean).join(" · ")}
           >
             <Avatar name={account.name} />
+            <span className="hidden min-w-0 flex-col items-start text-left lg:flex">
+              <span className="w-full truncate text-[13px] leading-[18px] font-medium text-text">{account.name}</span>
+              {account.email && account.email !== account.name && (
+                <span className="w-full truncate text-xs leading-4 font-normal text-text-3">{account.email}</span>
+              )}
+            </span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={6} className="w-72">

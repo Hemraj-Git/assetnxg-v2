@@ -5,6 +5,7 @@ import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocalPreference } from "@/lib/use-local-preference";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { AssetnxgLogo } from "./assetnxg-logo";
 import { Breadcrumbs } from "./breadcrumbs";
 import { ShellNavContext } from "./shell-context";
 
@@ -17,11 +18,9 @@ type Slots = {
   brandMark: ReactNode;
   /** Navigation for this client's modules (sidebar and phone sheet). */
   nav: ReactNode;
-  /** Signed-in person, sidebar footer. */
-  me: ReactNode;
   /** Header right, before the account: search, Create, notifications. */
   actions?: ReactNode;
-  /** Account menu, header right. */
+  /** Account menu with the signed-in person, header right. */
   account: ReactNode;
   children: ReactNode;
 };
@@ -30,7 +29,7 @@ type Slots = {
 //   ≥1280px   sidebar 248px, can be collapsed to the rail
 //   1024–1279 icon rail 64px
 //   <1024px   sidebar becomes a sheet behind the menu button
-export function AppShell({ brandWide, brandMark, nav, me, actions, account, children }: Slots) {
+export function AppShell({ brandWide, brandMark, nav, actions, account, children }: Slots) {
   // Remembered per device; expanded on the server and until storage is read.
   const [collapsedFlag, setCollapsedFlag] = useLocalPreference(
     COLLAPSE_KEY,
@@ -65,7 +64,7 @@ export function AppShell({ brandWide, brandMark, nav, me, actions, account, chil
           <div className="hidden rail:flex">{brandMark}</div>
         </div>
         {nav}
-        <SidebarFoot me={me} />
+        <SidebarFoot />
       </aside>
 
       {/* Phone and tablet: the same navigation in a sheet. */}
@@ -79,7 +78,7 @@ export function AppShell({ brandWide, brandMark, nav, me, actions, account, chil
             {brandWide}
           </div>
           {nav}
-          <SidebarFoot me={me} />
+          <SidebarFoot />
         </SheetContent>
       </Sheet>
 
@@ -123,22 +122,13 @@ export function AppShell({ brandWide, brandMark, nav, me, actions, account, chil
   );
 }
 
-function SidebarFoot({ me }: { me: ReactNode }) {
+// The product's own logo at the foot of the sidebar (owner, 09-12-2026);
+// the signed-in person is in the header. The client's logo stays at the top.
+function SidebarFoot() {
   return (
-    <div className="flex flex-none flex-col gap-1 border-t border-border px-3 pt-2 pb-3">
-      <div
-        className="flex items-center gap-1.5 px-2 py-1 text-[11.5px] text-text-3 rail:justify-center rail:px-0"
-        title="Powered by AssetNXG"
-      >
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="flex-none">
-          <rect x="1" y="1" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-          <rect x="5" y="5" width="8" height="8" rx="1.5" fill="currentColor" opacity=".55" />
-        </svg>
-        <span className="rail:sr-only">
-          Powered by <b className="font-semibold">AssetNXG</b>
-        </span>
-      </div>
-      {me}
+    <div className="flex flex-none items-center border-t border-border px-5 py-4 text-text rail:justify-center rail:px-0" title="AssetNXG">
+      <AssetnxgLogo className="h-6 w-auto rail:hidden" />
+      <AssetnxgLogo variant="mark" className="hidden size-7 rail:block" />
     </div>
   );
 }
