@@ -14,12 +14,15 @@ import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions"
 
 export type JobPatch = Record<string, unknown>;
 
-export async function saveJob(id: string, patch: JobPatch, complete: boolean): Promise<ActionState & { code?: string | null }> {
+/** Save the job. The screen also calls this on its own as the work is done
+ *  (`refreshPage` false once the job is already in progress, so typing
+ *  doesn't reload the page). */
+export async function saveJob(id: string, patch: JobPatch, complete: boolean, refreshPage = true): Promise<ActionState & { code?: string | null }> {
   const { ctx, supabase } = await requireMember();
   if (!isId(id) || typeof patch !== "object" || patch === null) return fail(TRY_AGAIN);
   const { data, error } = await supabase.rpc("field_save_job", { p_org: ctx.brand.id, p_job: id, p_patch: patch as never, p_complete: complete });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
-  refresh();
+  if (refreshPage || complete) refresh();
   return { ...ok(complete ? `${data ?? "The job"} completed.` : `${data ?? "The job"} saved as in progress.`), code: data };
 }
 

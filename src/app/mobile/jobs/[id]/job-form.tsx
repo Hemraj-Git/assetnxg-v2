@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Camera, CheckCheck, CircleCheck, ClipboardList, Flag, Lock, Package, Phone, Save, Sparkles, Truck, Wrench } from "lucide-react";
 import { DateField,
   Button,
@@ -167,7 +167,7 @@ export function JobForm({
     else save(false);
   };
 
-  const save = (complete: boolean) => {
+  const buildPatch = () => {
     const patch: Record<string, unknown> = {
       start_photo: photos.pathOf("start") || null,
       completion_photo: photos.pathOf("completion") || null,
@@ -199,9 +199,66 @@ export function JobForm({
         });
       }
     }
+    return patch;
+  };
+
+  // Saved as you go: a moment after each change (and as soon as a photo has
+  // uploaded), so nothing is lost if the technician leaves the screen. The
+  // first save moves the job to In progress.
+  const signature = readOnly ? "" : JSON.stringify(buildPatch());
+  const canAutoSave = !readOnly && !saving && draftProblems(draft, "progress").length === 0;
+  const [autoState, setAutoState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const latestPatch = useRef(buildPatch);
+  const savedSignature = useRef(signature);
+  const inProgress = useRef(job.status === "in_progress");
+  const inFlight = useRef(false);
+  const closing = useRef(false);
+  useEffect(() => {
+    latestPatch.current = buildPatch;
+  });
+  const autoSave = useCallback(async () => {
+    if (inFlight.current || closing.current) return;
+    inFlight.current = true;
+    setAutoState("saving");
+    try {
+      for (;;) {
+        const patch = latestPatch.current();
+        const sig = JSON.stringify(patch);
+        if (sig === savedSignature.current || closing.current) break;
+        const r = await saveJob(job.id, patch, false, !inProgress.current);
+        if (r.error) {
+          setAutoState("error");
+          if (!closing.current) setToast({ text: r.error, tone: "error" });
+          return;
+        }
+        inProgress.current = true;
+        savedSignature.current = sig;
+      }
+      setAutoState("saved");
+    } catch {
+      setAutoState("error");
+    } finally {
+      inFlight.current = false;
+    }
+  }, [job.id]);
+  useEffect(() => {
+    if (!canAutoSave || signature === savedSignature.current) return;
+    const timer = setTimeout(() => void autoSave(), 1200);
+    return () => clearTimeout(timer);
+  }, [signature, canAutoSave, autoSave]);
+  useEffect(() => {
+    const retry = () => void autoSave();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [autoSave]);
+
+  const save = (complete: boolean) => {
+    const patch = buildPatch();
+    closing.current = true;
     setConfirming(false);
     startSaving(async () => {
       const r = await saveJob(job.id, patch, complete);
+      if (r.error) closing.current = false;
       if (r.error) return setToast({ text: r.error, tone: "error" });
       router.push(`${backHref}?done=${encodeURIComponent(complete && cleaning && job.room ? `${job.room.name} is done.` : (r.success ?? "Saved."))}`);
     });
@@ -462,6 +519,10 @@ export function JobForm({
           {problems.length ? (
             <p role="alert" className="m-0 text-[15px] font-medium text-danger">
               {problems.length === 1 ? problems[0].message : `${problems.length} things to fix first, shown in red above.`}
+            </p>
+          ) : autoState !== "idle" ? (
+            <p aria-live="polite" className={cn("m-0 text-sm", autoState === "error" ? "font-medium text-danger" : "text-text-2")}>
+              {autoState === "saving" ? "Saving…" : autoState === "saved" ? "Your work so far is saved." : "Not saved yet. It will try again when you have signal."}
             </p>
           ) : null}
           <Button icon={CheckCheck} loading={saving} onClick={() => tryIntent("complete")}>
