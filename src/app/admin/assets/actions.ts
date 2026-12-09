@@ -66,15 +66,17 @@ export async function saveAsset(id: string | null, _prev: ActionState, formData:
   const price = optionalNumber(formData, "price");
   if (price === undefined || (price !== null && price > 999_999_999_999)) return fail("Enter the price as a number, without the ₹ sign.");
 
+  // The form no longer asks for "Last serviced" (owner, 10-12-2026); an older
+  // asset keeps the date it has.
   const purchase = dateField(formData, "purchase_date", "purchase date");
   const installation = dateField(formData, "installation_date", "installation date");
-  const serviced = dateField(formData, "last_serviced_on", "last serviced date");
-  for (const d of [purchase, installation, serviced]) if ("error" in d) return fail(d.error);
+  for (const d of [purchase, installation]) if ("error" in d) return fail(d.error);
   const p = (purchase as { value: string | null }).value;
   const i = (installation as { value: string | null }).value;
-  const s = (serviced as { value: string | null }).value;
+  const today = todayIso(ctx.timeZone);
+  if (p && daysBetween(today, p) > 0) return fail("The purchase date can't be after today.");
+  if (i && daysBetween(today, i) > 0) return fail("The installation date can't be after today.");
   if (p && i && daysBetween(p, i) < 0) return fail("The installation date can't be before the purchase date.");
-  if (i && s && daysBetween(i, s) < 0) return fail("The last serviced date can't be before the installation date.");
 
   // Specifications: the chosen sub-category's fields (read here, checked
   // again by the database).
@@ -94,7 +96,7 @@ export async function saveAsset(id: string | null, _prev: ActionState, formData:
 
   // A new asset's warranty, AMC, schedules and documents, checked before it
   // is created (the database and the normal actions check them again).
-  const extras = id === null ? readExtras(formData.get("extras"), todayIso(ctx.timeZone)) : { extras: NO_EXTRAS };
+  const extras = id === null ? readExtras(formData.get("extras"), today) : { extras: NO_EXTRAS };
   if ("error" in extras) return fail(extras.error);
 
   const values = {
@@ -108,7 +110,6 @@ export async function saveAsset(id: string | null, _prev: ActionState, formData:
     serial_no: parsed.data.serial_no || null,
     price,
     purchase_date: p,
-    last_serviced_on: s,
     purchased_from_id: vendorId,
     assigned_to: assignedTo,
     spec_values: specs.values,
@@ -163,10 +164,11 @@ async function addExtras(orgId: string, assetId: string, x: AssetExtras): Promis
     const r = await saveContract(null, null, initialActionState, fd);
     return r.error ? [`${label}: ${r.error}`] : [];
   };
-  const warranty = async (): Promise<string[]> => {
-    if (!x.warranty) return [];
-    const w = x.warranty;
-    return contract("Warranty", { kind: w.kind, vendor_id: w.vendorId ?? "", contract_no: w.contractNo, starts_on: w.startsOn, ends_on: w.endsOn, cost: "", visits_per_year: "", coverage: "" });
+  // The warranty and the extended warranty are two contracts; the extended
+  // one starts after the warranty ends, so they never overlap.
+  const cover = async (label: string, kind: "warranty" | "extended_warranty", w: AssetExtras["warranty"]): Promise<string[]> => {
+    if (!w) return [];
+    return contract(label, { kind, vendor_id: w.vendorId ?? "", contract_no: w.contractNo, starts_on: w.startsOn, ends_on: w.endsOn, cost: "", visits_per_year: "", coverage: "" });
   };
   const amc = async (): Promise<string[]> => {
     if (x.amc?.mode === "new") {
@@ -179,8 +181,8 @@ async function addExtras(orgId: string, assetId: string, x: AssetExtras): Promis
     const { error } = await supabase.from("contracts").update({ asset_ids: [...new Set([...c.asset_ids, assetId])] }).eq("id", c.id).eq("organization_id", orgId);
     return error ? [`AMC ${c.code}: ${plainDbError(error, TRY_AGAIN)}`] : [];
   };
-  const schedule = async (templateId: string): Promise<string[]> => {
-    const r = await startSchedules(templateId, [assetId], x.schedules.firstDue);
+  const schedule = async ({ templateId, firstDue }: AssetExtras["schedules"][number]): Promise<string[]> => {
+    const r = await startSchedules(templateId, [assetId], firstDue);
     if (r.error) return [`Schedule: ${r.error}`];
     return r.lines[0] && r.lines[0].result !== "Scheduled" ? [`Schedule: ${r.lines[0].result}`] : [];
   };
@@ -200,9 +202,10 @@ async function addExtras(orgId: string, assetId: string, x: AssetExtras): Promis
     return r.error ? [`${u.title}: ${r.error}`] : [];
   };
   const results = await Promise.all([
-    warranty(),
+    cover("Warranty", "warranty", x.warranty),
+    cover("Extended warranty", "extended_warranty", x.extended),
     amc(),
-    ...x.schedules.templateIds.map(schedule),
+    ...x.schedules.map(schedule),
     library(),
     ...x.documents.uploads.map(upload),
   ]);

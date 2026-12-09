@@ -1,25 +1,29 @@
 import { z } from "zod";
 import { daysBetween, parseDisplayDate } from "@/lib/dates";
+import { firstDueProblem } from "@/lib/schedules";
 import { DOC_TYPES } from "@/lib/documents";
 
 // What the asset wizard adds with a new asset (owner, 21-11-2026): its
-// warranty, its AMC (new, or added to one that exists), preventive and
-// inspection schedules, and documents (uploaded or from the library). The
+// warranty and extended warranty (10-12-2026), its AMC (new, or added to one
+// that exists), preventive and inspection schedules, each with its own first
+// due date (10-12-2026), and documents (uploaded or from the library). The
 // wizard sends them as one JSON field; the server checks them here before
 // the asset is created, then runs the same actions the normal screens use.
 
 const ddmmyyyy = z.string().regex(/^\d{2}-\d{2}-\d{4}$/, "Enter dates as DD-MM-YYYY.");
 
+const cover = (what: string) =>
+  z.object({
+    vendorId: z.uuid().nullable(),
+    contractNo: z.string().trim().max(60, `Keep the ${what} number under 60 characters.`),
+    startsOn: ddmmyyyy,
+    endsOn: ddmmyyyy,
+  });
+
 export const AssetExtras = z.object({
-  warranty: z
-    .object({
-      kind: z.enum(["warranty", "extended_warranty"]),
-      vendorId: z.uuid().nullable(),
-      contractNo: z.string().trim().max(60, "Keep the warranty number under 60 characters."),
-      startsOn: ddmmyyyy,
-      endsOn: ddmmyyyy,
-    })
-    .nullable(),
+  warranty: cover("warranty").nullable(),
+  /** Starts after the warranty ends (the database refuses overlaps). */
+  extended: cover("extended warranty").nullable(),
   amc: z
     .discriminatedUnion("mode", [
       z.object({ mode: z.literal("existing"), contractId: z.uuid("Choose the AMC from the list.") }),
@@ -35,10 +39,11 @@ export const AssetExtras = z.object({
       }),
     ])
     .nullable(),
-  schedules: z.object({
-    templateIds: z.array(z.uuid()).max(20, "Choose up to 20 checklists."),
-    firstDue: z.union([ddmmyyyy, z.literal("")]),
-  }),
+  /** Each checklist with its own first due date. */
+  schedules: z
+    .array(z.object({ templateId: z.uuid(), firstDue: ddmmyyyy }))
+    .max(20, "Choose up to 20 checklists.")
+    .refine((list) => new Set(list.map((x) => x.templateId)).size === list.length, "Each checklist can be chosen once."),
   documents: z.object({
     libraryIds: z.array(z.uuid()).max(50, "Choose up to 50 documents."),
     uploads: z
@@ -56,7 +61,7 @@ export const AssetExtras = z.object({
 
 export type AssetExtras = z.infer<typeof AssetExtras>;
 
-export const NO_EXTRAS: AssetExtras = { warranty: null, amc: null, schedules: { templateIds: [], firstDue: "" }, documents: { libraryIds: [], uploads: [] } };
+export const NO_EXTRAS: AssetExtras = { warranty: null, extended: null, amc: null, schedules: [], documents: { libraryIds: [], uploads: [] } };
 
 /** Read and check the wizard's extras; the first problem in plain words. */
 export function readExtras(raw: unknown, today: string): { extras: AssetExtras } | { error: string } {
@@ -81,14 +86,22 @@ export function readExtras(raw: unknown, today: string): { extras: AssetExtras }
     const p = span("warranty", x.warranty.startsOn, x.warranty.endsOn);
     if (p) return { error: p };
   }
+  if (x.extended) {
+    const p = span("extended warranty", x.extended.startsOn, x.extended.endsOn);
+    if (p) return { error: p };
+    const ends = x.warranty && parseDisplayDate(x.warranty.endsOn);
+    const starts = parseDisplayDate(x.extended.startsOn);
+    if (ends && starts && daysBetween(ends, starts) <= 0) return { error: "The extended warranty must start after the warranty ends." };
+  }
   if (x.amc?.mode === "new") {
     const p = span("AMC", x.amc.startsOn, x.amc.endsOn);
     if (p) return { error: p };
   }
-  if (x.schedules.templateIds.length) {
-    const due = parseDisplayDate(x.schedules.firstDue);
-    if (!due) return { error: "Enter the first due date for the schedules as DD-MM-YYYY." };
-    if (daysBetween(today, due) < 0) return { error: "The schedules' first due date can't be in the past." };
+  for (const s of x.schedules) {
+    const due = parseDisplayDate(s.firstDue);
+    if (!due) return { error: "Enter each checklist's first due date as DD-MM-YYYY." };
+    const p = firstDueProblem(due, today);
+    if (p) return { error: p };
   }
   return { extras: x };
 }

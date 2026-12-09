@@ -41,13 +41,16 @@ function readTemplate(
   };
 }
 
+/** A template made inside another screen, as it comes back to it. */
+export type InlineTemplate = { id: string; title: string; kind: ChecklistKind; repeats: RepeatInterval; items: number };
+
 /** Add a template from inside another screen (the asset wizard's modal):
  *  the same checks, and the new template comes back instead of opening it. */
 export async function createTemplateInline(
   kind: ChecklistKind,
   _prev: ActionState,
   formData: FormData,
-): Promise<ActionState & { template?: { id: string; title: string; kind: ChecklistKind } }> {
+): Promise<ActionState & { template?: InlineTemplate }> {
   const { ctx, supabase } = await requireAdmin();
   const read = readTemplate(kind, ctx.modules, formData);
   if ("error" in read) return fail(read.error);
@@ -57,7 +60,10 @@ export async function createTemplateInline(
     .select("id, title")
     .single();
   if (error) return fail(plainDbError(error, TRY_AGAIN, read.duplicate));
-  return { ...ok(`${data.title} created.`), template: { id: data.id, title: data.title, kind } };
+  return {
+    ...ok(`${data.title} created.`),
+    template: { id: data.id, title: data.title, kind, repeats: read.values.repeats, items: read.values.items.length },
+  };
 }
 
 /** Add (id = null) or edit a template; opens the template afterwards. */

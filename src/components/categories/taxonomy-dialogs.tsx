@@ -14,6 +14,7 @@ import {
   newFieldKey,
   type AssetField,
   type AssetFieldType,
+  type SlaPriority,
   type SubCategoryNode,
 } from "@/lib/categories";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -28,7 +29,15 @@ import { REPEAT_LABEL, type RepeatInterval } from "@/lib/templates";
 // over another dialog's form without submitting it.
 
 /** What a save returns; the procurement popups also return the new row. */
-export type TaxonomyResult = ActionState & { id?: string; name?: string; description?: string | null; fields?: AssetField[] };
+export type TaxonomyResult = ActionState & {
+  id?: string;
+  name?: string;
+  code?: string;
+  description?: string | null;
+  fields?: AssetField[];
+  slaPriority?: SlaPriority | null;
+  templateIds?: string[];
+};
 export type TaxonomySave = (prev: TaxonomyResult, formData: FormData) => Promise<TaxonomyResult>;
 
 export type TemplateChoice = { id: string; title: string; kind: "pm" | "inspection"; repeats: RepeatInterval };

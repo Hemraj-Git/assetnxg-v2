@@ -20,7 +20,7 @@ import {
   type ResponseType,
 } from "@/lib/templates";
 import { cn } from "cn";
-import { createTemplateInline, deleteTemplate, saveTemplate } from "./actions";
+import { createTemplateInline, deleteTemplate, saveTemplate, type InlineTemplate } from "./actions";
 
 // Canvas "Checklist templates" editor: details, the item builder (reorder
 // with arrows; keyboard friendly) and a phone preview of the selected item.
@@ -66,7 +66,7 @@ export function TemplateEditor({
   usedBy: string[];
   /** Opened in a modal from another form (the asset wizard): a new template
    *  is created there and handed back; no page change, no preview. */
-  inline?: { onSaved: (t: { id: string; title: string; kind: ChecklistKind }) => void; onCancel: () => void };
+  inline?: { onSaved: (t: InlineTemplate) => void; onCancel: () => void };
 }) {
   const [items, setItems] = useState<Draft[]>(
     template?.items.length ? template.items.map((i) => ({ ...i, key: template.id ? i.key : newItemKey() })) : [blankItem()],
