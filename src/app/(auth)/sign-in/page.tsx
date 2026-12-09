@@ -54,12 +54,10 @@ async function SignIn({ searchParams }: Props) {
 
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-page">{consoleRequest ? "Platform sign in" : "Sign in"}</h1>
-        <p className="text-small text-text-2">
-          {consoleRequest ? "For the AssetNXG team." : "Use your institute email."}
-        </p>
-      </div>
+      {/* No line under the heading (owner, 09-12-2026): the staff form names
+          the email, the guest tab has its own line, and the photo side says
+          who it is for. */}
+      <h1 className="text-page">{consoleRequest ? "Platform sign in" : "Sign in"}</h1>
       {scanned && (
         <Alert tone="info" title={`You scanned ${scanned.name} (${scanned.code}).`}>
           Sign in to continue to this {scanned.kind}.
