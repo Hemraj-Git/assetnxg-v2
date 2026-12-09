@@ -25,6 +25,15 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </p>
           <p className="m-0 text-body text-white/85">Bringing asset management, maintenance and procurement together for smarter, more efficient operations.</p>
         </div>
+        {/* Who makes it, at the foot of the photo (owner, 09-12-2026). */}
+        <p className="m-0 mt-auto flex flex-col gap-1 text-small text-white/85">
+          <span>
+            A product of <b className="font-semibold text-white">PMV</b>
+          </span>
+          <span>
+            Powered by <b className="font-semibold text-white">HMS Digital Solutions</b>
+          </span>
+        </p>
       </aside>
       <main id="main" className="flex min-w-0 flex-col items-center justify-start px-4 py-[clamp(24px,4vw,56px)] md:justify-center">
         <div className="flex w-full max-w-[400px] flex-col gap-8">
