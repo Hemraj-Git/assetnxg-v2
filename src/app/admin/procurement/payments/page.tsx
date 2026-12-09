@@ -21,7 +21,7 @@ const sortValue = (p: PaymentRow, c: string) =>
 // approves what" → Payments), and Accounts pays and records it. Procurement
 // roles and Admins; RLS decides which.
 export default async function PaymentsPage({ searchParams }: PageProps<"/admin/procurement/payments">) {
-  const { ctx, supabase } = await requireRequisitionsDesk();
+  const { ctx, supabase, access } = await requireRequisitionsDesk();
   const query = await searchParams;
   const today = todayIso(ctx.timeZone);
   const isPm = ctx.roles.includes("procurement_manager");
@@ -68,6 +68,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
         todayText={formatDate(today)}
         isPm={isPm}
         isAccounts={isAccounts}
+        poDesk={access.procurement}
       />
     </PageBody>
   );

@@ -44,6 +44,7 @@ export function PaymentsView({
   todayText,
   isPm,
   isAccounts,
+  poDesk,
 }: {
   rows: PaymentRow[];
   total: number;
@@ -62,6 +63,8 @@ export function PaymentsView({
   todayText: string;
   isPm: boolean;
   isAccounts: boolean;
+  /** Can open Purchase orders (the procurement roles; Admins see the number only). */
+  poDesk: boolean;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
@@ -168,9 +171,7 @@ export function PaymentsView({
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{d.vendorName}</span>
                   <span className="block text-small text-text-2">
-                    <Link href={`/admin/procurement/purchase-orders?view=all&open=${d.poId}`} className="id">
-                      {d.poCode}
-                    </Link>{" "}
+                    <PoCode id={d.poId} code={d.poCode} link={poDesk} />{" "}
                     · {d.part.label} · {dueText(d.part, d.service)}
                   </span>
                 </span>
@@ -275,9 +276,7 @@ export function PaymentsView({
                       label: "For",
                       value: (
                         <>
-                          <Link href={`/admin/procurement/purchase-orders?view=all&open=${open.poId}`} className="id">
-                            {open.poCode}
-                          </Link>{" "}
+                          <PoCode id={open.poId} code={open.poCode} link={poDesk} />{" "}
                           · {open.title}
                         </>
                       ),
@@ -457,5 +456,17 @@ export function PaymentsView({
         />
       )}
     </>
+  );
+}
+
+/** The PO number: a link for those who can open Purchase orders, else text
+ *  (a link would lead them to "Page not found"; audit L3, 08-12-2026). */
+function PoCode({ id, code, link }: { id: string; code: string; link: boolean }) {
+  return link ? (
+    <Link href={`/admin/procurement/purchase-orders?view=all&open=${id}`} className="id">
+      {code}
+    </Link>
+  ) : (
+    <span className="id">{code}</span>
   );
 }
