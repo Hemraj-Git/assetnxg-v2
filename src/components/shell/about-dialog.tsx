@@ -16,8 +16,6 @@ export type AboutInfo = {
   status: "Active" | "Paused";
   /** DD-MM-YYYY, or null when unknown. */
   clientSince: string | null;
-  /** Labels of the modules switched on, in menu order. */
-  modules: string[];
 };
 
 /** The i button beside the AssetNXG logo at the foot of the sidebar. */
@@ -54,7 +52,6 @@ export function AboutDialog({ open, onOpenChange, info }: { open: boolean; onOpe
     ["Address", info.address],
     ["Status", info.status],
     ...(info.clientSince ? ([["Client since", info.clientSince]] as [string, string][]) : []),
-    ["Modules", info.modules.length ? info.modules.join(", ") : "Core features only"],
   ];
 
   return (
@@ -104,7 +101,8 @@ export function AboutDialog({ open, onOpenChange, info }: { open: boolean; onOpe
           <figure className="m-0 flex flex-col items-center gap-2 rounded-sm border border-border bg-white px-3 py-3 text-center">
             <figcaption className="text-caption text-[#4A5568]">A product by</figcaption>
             {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed logo */}
-            <img src="/brand/pmv-logo.png" alt="PMV Maritime Solutions" width={88} height={88} className="size-[88px] object-contain" />
+            <img src="/brand/pmv-logo.png" alt="" width={88} height={88} className="size-[88px] object-contain" />
+            <span className="text-[13px] font-semibold text-[#333333]">PMV</span>
           </figure>
           <figure className="m-0 flex flex-col items-center gap-2 rounded-sm border border-border bg-white px-3 py-3 text-center">
             <figcaption className="text-caption text-[#4A5568]">Powered by</figcaption>

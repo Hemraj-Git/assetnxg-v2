@@ -10,7 +10,6 @@ import { roleSummary } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { getDevice, hasBothWorkspaces } from "@/lib/workspace-server";
 import { formatDate, formatTime } from "@/lib/dates";
-import { ALL_MODULES, MODULE_INFO } from "@/lib/modules";
 import { requestOrigin } from "@/lib/request-origin";
 import { AboutButton, type AboutInfo } from "./about-dialog";
 import { AccountMenu } from "./account-menu";
@@ -124,7 +123,6 @@ const loadAbout = cache(async (): Promise<AboutInfo | null> => {
     address: origin.replace(/^https?:\/\//, ""),
     status: ctx.brand.status === "suspended" ? "Paused" : "Active",
     clientSince: org.data?.created_at ? formatDate(org.data.created_at, ctx.timeZone) : null,
-    modules: ALL_MODULES.filter((m) => ctx.modules.includes(m)).map((m) => MODULE_INFO[m].label),
   };
 });
 
