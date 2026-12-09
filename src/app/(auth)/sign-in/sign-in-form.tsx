@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { CAPTCHA_ON, Captcha } from "@/components/ui/captcha";
+import { Captcha, useCaptchaGate } from "@/components/ui/captcha";
 import { inputClass } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
 import { signIn, type SignInState } from "./actions";
@@ -15,11 +15,11 @@ const initial: SignInState = { error: null, email: "" };
 // "Forgot password?" beside the label, error as an alert at the top.
 export function SignInForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(signIn, initial);
-  const [human, setHuman] = useState(!CAPTCHA_ON);
+  const gate = useCaptchaGate();
   const errorId = "sign-in-error";
 
   return (
-    <form action={action} className="flex flex-col gap-5" noValidate>
+    <form action={action} onSubmit={gate.onSubmit} className="flex flex-col gap-5" noValidate>
       <input type="hidden" name="next" value={next} />
 
       {state.error && <Alert tone="danger" id={errorId} title={state.error} />}
@@ -60,8 +60,8 @@ export function SignInForm({ next }: { next: string }) {
         />
       </div>
 
-      <Captcha action="sign_in" resetKey={state} onReady={setHuman} />
-      <Button type="submit" size="lg" className="h-11 w-full" loading={pending} disabled={!human}>
+      <Captcha action="sign_in" resetKey={state} onReady={gate.onReady} waiting={gate.waiting} />
+      <Button type="submit" size="lg" className="h-11 w-full" loading={pending || gate.waiting}>
         Sign in
       </Button>
     </form>
