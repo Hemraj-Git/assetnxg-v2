@@ -296,7 +296,7 @@ export function PoView({
                     { label: "Department", value: `${open.departmentName} · ${open.requesterName}` },
                     { label: "Quotation", value: open.quotationCode },
                     { label: "Vendor", value: [open.vendor.contactPerson, open.vendor.phone, open.vendor.email].filter(Boolean).join(" · ") || "—" },
-                    { label: "Deliver to", value: open.deliveryAddress ?? "—" },
+                    { label: "Deliver to", value: open.deliveryAddress ?? (isPm && open.status === "draft" ? "Not set. Add it with Change." : "Not set") },
                     { label: "Deliver by", value: open.deliverBy ? formatDate(open.deliverBy) : "—" },
                     ...(open.issuedAt ? [{ label: "Sent to the vendor", value: `${when(open.issuedAt)} by ${open.issuedByName ?? "—"} · to ${open.sentTo ?? "—"}` }] : []),
                     ...(open.acknowledgedOn
