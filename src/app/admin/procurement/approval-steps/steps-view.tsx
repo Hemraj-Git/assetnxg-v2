@@ -327,7 +327,18 @@ function RulesPanel({ rules, copyChoices }: { rules: Rules; copyChoices: CopyCho
           <label htmlFor="po_delivery_address" className="text-[13px] font-medium">
             Deliver to <span className="text-xs font-normal text-text-3">(optional)</span>
           </label>
-          <textarea id="po_delivery_address" name="po_delivery_address" rows={2} maxLength={500} defaultValue={rules.poAddress} className={cn(inputClass, "h-auto py-2")} />
+          <textarea
+            id="po_delivery_address"
+            name="po_delivery_address"
+            rows={2}
+            maxLength={500}
+            defaultValue={rules.poAddress}
+            aria-describedby="po_delivery_address-help"
+            className={cn(inputClass, "h-auto py-2")}
+          />
+          <p id="po_delivery_address-help" className="text-xs text-text-3">
+            Copied onto each new purchase order. Left blank, new orders use your address from PO terms.
+          </p>
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="po_terms" className="text-[13px] font-medium">
