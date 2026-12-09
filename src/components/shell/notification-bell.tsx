@@ -46,7 +46,7 @@ import {
   type NotificationItem,
   type NotificationType,
 } from "@/lib/notifications";
-import { createRealtimeClient } from "@/lib/supabase/client";
+import { useNotificationChanges } from "@/lib/supabase/use-notification-changes";
 import { staffAlertHref } from "@/lib/workspace";
 import { playChime, unlockAudio, useSoundPreference } from "./use-sound";
 
@@ -152,28 +152,13 @@ export function NotificationBell({ userId, orgId, timeZone, items, unread, who }
   // Live updates: any change to this person's notifications refreshes the
   // page data. Rows for their other clients are ignored here (and the server
   // only ever lists this client's).
-  useEffect(() => {
-    const supabase = createRealtimeClient();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const channel = supabase
-      .channel(`bell:${userId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
-        (payload) => {
-          const row = payload.new as { organization_id?: string } | null;
-          if (row?.organization_id && row.organization_id !== orgId) return;
-          if (payload.eventType === "INSERT" && soundRef.current) playChime();
-          clearTimeout(timer);
-          timer = setTimeout(() => router.refresh(), 250);
-        },
-      )
-      .subscribe();
-    return () => {
-      clearTimeout(timer);
-      void supabase.removeChannel(channel);
-    };
-  }, [userId, orgId, router]);
+  const refreshTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(refreshTimer.current), []);
+  useNotificationChanges(userId, orgId, (change) => {
+    if (change === "INSERT" && soundRef.current) playChime();
+    clearTimeout(refreshTimer.current);
+    refreshTimer.current = setTimeout(() => router.refresh(), 250);
+  });
 
   function run(c: Change, action: () => Promise<void>) {
     startTransition(async () => {
