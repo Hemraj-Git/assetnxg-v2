@@ -41,7 +41,7 @@ function withCookies(redirect: NextResponse, from: NextResponse) {
 
 export const config = {
   matcher: [
-    // Everything except Next internals and static files.
-    "/((?!_next/static|_next/image|favicon.ico|sw.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest|woff2?)$).*)",
+    // Everything except Next internals, static files and the version check.
+    "/((?!_next/static|_next/image|favicon.ico|sw.js$|api/version$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest|woff2?)$).*)",
   ],
 };

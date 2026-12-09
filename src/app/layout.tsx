@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { VersionWatch } from "@/components/shell/version-watch";
 import { Toaster } from "@/components/ui/sonner";
 import { themeBootScript } from "@/lib/theme";
 import { deviceBootScript } from "@/lib/workspace";
@@ -55,6 +56,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         {/* Toasts for the desk and console (the phone app has its own). */}
         <Toaster />
+        {/* Offers a reload when a newer version is live (no platform skew protection). */}
+        <VersionWatch />
       </body>
     </html>
   );
