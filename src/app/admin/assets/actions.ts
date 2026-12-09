@@ -148,43 +148,48 @@ export async function saveAsset(id: string | null, _prev: ActionState, formData:
 }
 
 /** After a new asset is created: its warranty and AMC, schedules and
- *  documents, each through the action its own screen uses. Returns what
- *  didn't go through, in plain words, for the asset's page. */
+ *  documents, each through the action its own screen uses. They don't depend
+ *  on each other, so they run at the same time: one after another, each
+ *  action's own sign-in check made adding an asset with a warranty and three
+ *  checklists take over 10 seconds on the live site, and it was cut off
+ *  (the asset saved, but an error page showed). Returns what didn't go
+ *  through, in plain words and in a fixed order, for the asset's page. */
 async function addExtras(orgId: string, assetId: string, x: AssetExtras): Promise<string[]> {
   const { supabase } = await requireAdmin();
-  const notDone: string[] = [];
-  const contract = async (label: string, fields: Record<string, string>) => {
+  const contract = async (label: string, fields: Record<string, string>): Promise<string[]> => {
     const fd = new FormData();
     for (const [k, v] of Object.entries(fields)) fd.set(k, v);
     fd.append("asset_ids", assetId);
     const r = await saveContract(null, null, initialActionState, fd);
-    if (r.error) notDone.push(`${label}: ${r.error}`);
+    return r.error ? [`${label}: ${r.error}`] : [];
   };
-  if (x.warranty) {
+  const warranty = async (): Promise<string[]> => {
+    if (!x.warranty) return [];
     const w = x.warranty;
-    await contract("Warranty", { kind: w.kind, vendor_id: w.vendorId ?? "", contract_no: w.contractNo, starts_on: w.startsOn, ends_on: w.endsOn, cost: "", visits_per_year: "", coverage: "" });
-  }
-  if (x.amc?.mode === "new") {
-    const a = x.amc;
-    await contract("AMC", { kind: a.kind, vendor_id: a.vendorId, contract_no: a.contractNo, starts_on: a.startsOn, ends_on: a.endsOn, cost: a.cost, visits_per_year: a.visits, coverage: "" });
-  } else if (x.amc?.mode === "existing") {
-    const { data: c } = await supabase.from("contracts").select("id, code, kind, asset_ids").eq("organization_id", orgId).eq("id", x.amc.contractId).maybeSingle();
-    if (!c || (c.kind !== "amc" && c.kind !== "camc")) notDone.push("AMC: that contract isn't there any more. Add it from Warranty & AMC.");
-    else {
-      const { error } = await supabase.from("contracts").update({ asset_ids: [...new Set([...c.asset_ids, assetId])] }).eq("id", c.id).eq("organization_id", orgId);
-      if (error) notDone.push(`AMC ${c.code}: ${plainDbError(error, TRY_AGAIN)}`);
+    return contract("Warranty", { kind: w.kind, vendor_id: w.vendorId ?? "", contract_no: w.contractNo, starts_on: w.startsOn, ends_on: w.endsOn, cost: "", visits_per_year: "", coverage: "" });
+  };
+  const amc = async (): Promise<string[]> => {
+    if (x.amc?.mode === "new") {
+      const a = x.amc;
+      return contract("AMC", { kind: a.kind, vendor_id: a.vendorId, contract_no: a.contractNo, starts_on: a.startsOn, ends_on: a.endsOn, cost: a.cost, visits_per_year: a.visits, coverage: "" });
     }
-  }
-  for (const templateId of x.schedules.templateIds) {
+    if (x.amc?.mode !== "existing") return [];
+    const { data: c } = await supabase.from("contracts").select("id, code, kind, asset_ids").eq("organization_id", orgId).eq("id", x.amc.contractId).maybeSingle();
+    if (!c || (c.kind !== "amc" && c.kind !== "camc")) return ["AMC: that contract isn't there any more. Add it from Warranty & AMC."];
+    const { error } = await supabase.from("contracts").update({ asset_ids: [...new Set([...c.asset_ids, assetId])] }).eq("id", c.id).eq("organization_id", orgId);
+    return error ? [`AMC ${c.code}: ${plainDbError(error, TRY_AGAIN)}`] : [];
+  };
+  const schedule = async (templateId: string): Promise<string[]> => {
     const r = await startSchedules(templateId, [assetId], x.schedules.firstDue);
-    if (r.error) notDone.push(`Schedule: ${r.error}`);
-    else if (r.lines[0] && r.lines[0].result !== "Scheduled") notDone.push(`Schedule: ${r.lines[0].result}`);
-  }
-  if (x.documents.libraryIds.length) {
+    if (r.error) return [`Schedule: ${r.error}`];
+    return r.lines[0] && r.lines[0].result !== "Scheduled" ? [`Schedule: ${r.lines[0].result}`] : [];
+  };
+  const library = async (): Promise<string[]> => {
+    if (!x.documents.libraryIds.length) return [];
     const r = await linkDocuments("asset", assetId, x.documents.libraryIds, true);
-    if (r.error) notDone.push(`Documents from the library: ${r.error}`);
-  }
-  for (const u of x.documents.uploads) {
+    return r.error ? [`Documents from the library: ${r.error}`] : [];
+  };
+  const upload = async (u: AssetExtras["documents"]["uploads"][number]): Promise<string[]> => {
     const fd = new FormData();
     fd.set("title", u.title);
     fd.set("doc_type", u.docType);
@@ -192,9 +197,16 @@ async function addExtras(orgId: string, assetId: string, x: AssetExtras): Promis
     fd.set("file_name", u.fileName);
     fd.append("asset_ids", assetId);
     const r = await saveDocument(null, initialActionState, fd);
-    if (r.error) notDone.push(`${u.title}: ${r.error}`);
-  }
-  return notDone;
+    return r.error ? [`${u.title}: ${r.error}`] : [];
+  };
+  const results = await Promise.all([
+    warranty(),
+    amc(),
+    ...x.schedules.templateIds.map(schedule),
+    library(),
+    ...x.documents.uploads.map(upload),
+  ]);
+  return results.flat();
 }
 
 export type PhotoTicket = { error: string | null; path: string | null; url: string | null; contentType: string | null };

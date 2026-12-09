@@ -11,6 +11,12 @@ import { loadAssetRefs, loadWizardOptions } from "../data";
 
 export const metadata: Metadata = { title: "Add asset" };
 
+// Creating an asset also saves its warranty, AMC, schedules and documents in
+// the same action; give it more than the platform's short default so a slow
+// moment never cuts it off after the asset is saved (it then showed an error
+// page instead of the new asset).
+export const maxDuration = 60;
+
 type ReceiptLine = {
   description: string;
   specs: string | null;
