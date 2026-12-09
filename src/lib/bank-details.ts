@@ -40,7 +40,7 @@ export const BANK_FIELDS = {
 
 export const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 export const ACCOUNT_NUMBER = /^\d{6,20}$/;
-export const UPI_ID = /^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$/;
+export const UPI_ID = /^[A-Za-z0-9._-]{2,255}@[A-Za-z]{2,64}$/;
 
 const clean = (v: string | null | undefined) => {
   const t = (v ?? "").trim();
