@@ -1,8 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Check, Pencil, Send, Undo2, X } from "lucide-react";
-import { BottomSheet, Button, ButtonLink, TextAreaField, Toast } from "@/components/field";
+import { Check, CircleCheck, Pencil, Send, Undo2, X } from "lucide-react";
+import { BottomSheet, Button, ButtonLink, Card, TextAreaField, Toast } from "@/components/field";
 import { sendBackText, type ApprovalStage } from "@/lib/procurement";
 import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
 
@@ -39,6 +40,17 @@ export function PurchaseActions({
   const [tried, setTried] = useState(false);
   const [toast, setToast] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [busy, start] = useTransition();
+  // Once decided (or sent, or withdrawn), the buttons go at once and the page
+  // reloads to show the next step (audit L14, 08-12-2026).
+  const [done, setDone] = useState<string | null>(null);
+  const router = useRouter();
+  const finish = (r: { error: string | null; success: string | null }, fallback: string) => {
+    if (r.error) return setToast({ tone: "error", text: r.error });
+    setSheet(null);
+    setToast(null);
+    setDone(r.success ?? fallback);
+    router.refresh();
+  };
 
   const open = (s: Decision | "withdraw") => {
     setRemarks("");
@@ -52,11 +64,20 @@ export function PurchaseActions({
     const s = sheet;
     start(async () => {
       const r = s === "withdraw" ? await withdrawRequisition(id, remarks) : await decideApproval(approvalId!, s, remarks);
-      setToast(r.error ? { tone: "error", text: r.error } : { tone: "success", text: r.success ?? "Done." });
-      if (!r.error) setSheet(null);
+      finish(r, "Done.");
     });
   };
 
+  if (done) {
+    return (
+      <Card className="flex-row items-center gap-3 border-success-tint bg-success-tint">
+        <CircleCheck className="h-6 w-6 shrink-0 text-success" strokeWidth={2.25} aria-hidden />
+        <p role="status" className="m-0 text-base font-semibold text-success">
+          {done}
+        </p>
+      </Card>
+    );
+  }
   if (!approvalId && !canSend && !canWithdraw) return null;
   const base = sheet ? SHEET[sheet] : null;
   const t =
@@ -91,8 +112,7 @@ export function PurchaseActions({
               loading={busy}
               onClick={() =>
                 start(async () => {
-                  const r = await submitRequisition(id);
-                  setToast(r.error ? { tone: "error", text: r.error } : { tone: "success", text: r.success ?? "Sent." });
+                  finish(await submitRequisition(id), "Sent.");
                 })
               }
             >
