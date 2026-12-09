@@ -43,6 +43,8 @@ export type WorkOrderRow = {
   place: string;
   priority: SlaPriority;
   source: WorkSource;
+  /** The request, inspection or schedule it came from. */
+  sourceId: string | null;
   repeats: RepeatInterval | null;
   templateTitle: string | null;
   dueOn: string;
@@ -78,7 +80,7 @@ export type WorkOrderRow = {
 };
 
 const COLUMNS =
-  "id, code, kind, title, asset_id, room_id, priority, source, repeats, template_id, due_on, assigned_to, status, issue_logged, instructions, checklist, checklist_responses, diagnosis, solution, technician_remarks, parts_used, done_by, vendor_id, vendor_ticket_no, vendor_tech_name, vendor_tech_phone, vendor_service_on, vendor_remarks, vendor_cost, start_photo, completion_photo, vendor_job_sheet, started_at, completed_at, cancel_reason, created_at";
+  "id, code, kind, title, asset_id, room_id, priority, source, source_id, repeats, template_id, due_on, assigned_to, status, issue_logged, instructions, checklist, checklist_responses, diagnosis, solution, technician_remarks, parts_used, done_by, vendor_id, vendor_ticket_no, vendor_tech_name, vendor_tech_phone, vendor_service_on, vendor_remarks, vendor_cost, start_photo, completion_photo, vendor_job_sheet, started_at, completed_at, cancel_reason, created_at";
 
 export type WorkRefs = {
   assets: { id: string; code: string; name: string; roomId: string; retired: boolean }[];
@@ -121,6 +123,7 @@ type Raw = Record<string, unknown> & {
   room_id: string | null;
   priority: SlaPriority;
   source: WorkSource;
+  source_id: string | null;
   repeats: RepeatInterval | null;
   template_id: string | null;
   due_on: string;
@@ -178,6 +181,7 @@ export async function loadWorkOrders(
       place: [r?.name, b?.name].filter(Boolean).join(" · "),
       priority: w.priority,
       source: w.source,
+      sourceId: w.source_id,
       repeats: w.repeats,
       templateTitle: w.template_id ? (template.get(w.template_id)?.title ?? null) : null,
       dueOn: w.due_on,
@@ -211,4 +215,32 @@ export async function loadWorkOrders(
       createdAt: w.created_at as string,
     };
   });
+}
+
+/** Where a job came from, for the drawer: the request or the inspection,
+ *  with a link, and the photos the requester sent (audit C2, 08-12-2026). */
+export type JobSource = { code: string; href: string; photos: string[] };
+
+/** The sources of the jobs on this page (RLS decides what is shown). */
+export async function loadJobSources(supabase: Supabase, orgId: string, rows: Pick<WorkOrderRow, "id" | "source" | "sourceId">[]): Promise<Record<string, JobSource>> {
+  const ids = (source: WorkSource) => [...new Set(rows.filter((r) => r.source === source && r.sourceId).map((r) => r.sourceId as string))];
+  const requestIds = ids("service_request");
+  const inspectionIds = ids("failed_inspection");
+  const [requests, inspections] = await Promise.all([
+    requestIds.length
+      ? supabase.from("service_requests").select("id, code, photo_paths").eq("organization_id", orgId).in("id", requestIds)
+      : Promise.resolve({ data: [] as { id: string; code: string | null; photo_paths: string[] | null }[] }),
+    inspectionIds.length
+      ? supabase.from("inspections").select("id, code").eq("organization_id", orgId).in("id", inspectionIds)
+      : Promise.resolve({ data: [] as { id: string; code: string | null }[] }),
+  ]);
+  const found = new Map<string, JobSource>();
+  for (const r of requests.data ?? []) found.set(r.id, { code: r.code ?? "Request", href: `/admin/service-requests?view=all&open=${r.id}`, photos: r.photo_paths ?? [] });
+  for (const i of inspections.data ?? []) found.set(i.id, { code: i.code ?? "Inspection", href: `/admin/inspections?view=all&open=${i.id}`, photos: [] });
+  const out: Record<string, JobSource> = {};
+  for (const r of rows) {
+    const src = r.sourceId ? found.get(r.sourceId) : undefined;
+    if (src && (r.source === "service_request" || r.source === "failed_inspection")) out[r.id] = src;
+  }
+  return out;
 }

@@ -15,6 +15,7 @@ const row = (over: Partial<WorkOrderRow>): WorkOrderRow => ({
   place: "Lab 204 · Block A",
   priority: "medium",
   source: "routine",
+  sourceId: null,
   repeats: null,
   templateTitle: null,
   dueOn: today,
