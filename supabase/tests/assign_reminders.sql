@@ -60,7 +60,7 @@ begin
   insert into public.work_orders (organization_id, kind, title, asset_id, template_id, due_on) values (org_a, 'preventive', 'PM in 8 days', a1, tpl, today + 8) returning id into pm3;
   insert into public.work_orders (organization_id, kind, title, asset_id, template_id, due_on, assigned_to) values (org_a, 'preventive', 'PM assigned', a1, tpl, today + 1, u_tech) returning id into pm4;
   insert into public.work_orders (organization_id, kind, title, asset_id, template_id, due_on) values (org_a, 'preventive', 'PM cancelled', a1, tpl, today + 2) returning id into pm5;
-  update public.work_orders set status = 'cancelled' where id = pm5;
+  update public.work_orders set status = 'cancelled', cancel_reason = 'Test: not needed' where id = pm5;
   insert into public.inspections (organization_id, title, asset_id, template_id, due_on) values (org_a, '', a1, tpl_i, today + 5) returning id into ins1;
   -- Client B: unassigned work, but its modules are off.
   perform set_config('request.jwt.claims', json_build_object('sub', u_admin_b, 'role', 'authenticated')::text, true);
