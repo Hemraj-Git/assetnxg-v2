@@ -78,6 +78,10 @@ export function AssetForm({
   timeZone: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  // The file choosers are opened from a button (a focused hidden input made
+  // the whole screen jump when the file window opened).
+  const photoInput = useRef<HTMLInputElement>(null);
+  const docsInput = useRef<HTMLInputElement>(null);
   const seed: Partial<AssetRecord> | null = asset ?? prefill ?? null;
   const steps: StepKey[] = asset ? ["what", "where", "specs", "review"] : ["what", "where", "specs", "cover", "maintenance", "documents", "review"];
   const [step, setStep] = useState(0);
@@ -281,7 +285,7 @@ export function AssetForm({
     setPhoto({ path: r.path, url: URL.createObjectURL(file) });
   }
 
-  async function chooseDocuments(files: FileList | null) {
+  async function chooseDocuments(files: File[]) {
     if (!files?.length) return;
     setDocError(null);
     for (const file of Array.from(files)) {
@@ -409,15 +413,22 @@ export function AssetForm({
                 )}
               </div>
               <div className="flex flex-col gap-2">
-                <label
-                  className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-sm border border-border-strong bg-surface px-3 text-[13px] font-medium hover:bg-sunken",
-                    photoBusy && "pointer-events-none opacity-60",
-                  )}
-                >
-                  <Upload aria-hidden className="size-4" /> {photoBusy ? "Uploading…" : photo.path ? "Replace photo" : "Add a photo"}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => void choosePhoto(e.target.files?.[0])} />
-                </label>
+                <Button type="button" variant="secondary" size="sm" className="self-start" disabled={photoBusy} onClick={() => photoInput.current?.click()}>
+                  <Upload aria-hidden /> {photoBusy ? "Uploading…" : photo.path ? "Replace photo" : "Add a photo"}
+                </Button>
+                <input
+                  ref={photoInput}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  tabIndex={-1}
+                  aria-hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    void choosePhoto(file);
+                  }}
+                />
                 {photo.path && !photoBusy && (
                   <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setPhoto({ path: "", url: null })}>
                     <X aria-hidden /> Remove photo
@@ -733,15 +744,23 @@ export function AssetForm({
           <section hidden={key !== "documents"} className="flex flex-col gap-5">
             <Group title="Documents">
               <div className="flex flex-wrap gap-2">
-                <label
-                  className={cn(
-                    "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-3 text-[13px] font-medium hover:bg-sunken",
-                    uploading && "pointer-events-none opacity-60",
-                  )}
-                >
-                  <Upload aria-hidden className="size-4" /> {uploading ? `Uploading ${uploading}…` : "Upload files"}
-                  <input type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp,.docx" className="sr-only" onChange={(e) => void chooseDocuments(e.target.files)} />
-                </label>
+                <Button type="button" variant="secondary" size="sm" disabled={Boolean(uploading)} onClick={() => docsInput.current?.click()}>
+                  <Upload aria-hidden /> {uploading ? `Uploading ${uploading}…` : "Upload files"}
+                </Button>
+                <input
+                  ref={docsInput}
+                  type="file"
+                  multiple
+                  accept="application/pdf,image/jpeg,image/png,image/webp,.docx"
+                  className="hidden"
+                  tabIndex={-1}
+                  aria-hidden
+                  onChange={(e) => {
+                    const files = e.target.files ? Array.from(e.target.files) : [];
+                    e.target.value = "";
+                    void chooseDocuments(files);
+                  }}
+                />
                 <Button type="button" variant="secondary" size="sm" onClick={() => setLibraryOpen(true)} disabled={!options?.library.length}>
                   <Library aria-hidden /> Choose from the library{libraryIds.length ? ` (${libraryIds.length})` : ""}
                 </Button>
