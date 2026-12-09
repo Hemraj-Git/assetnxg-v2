@@ -46,7 +46,7 @@ import type { RepairRow, Vendor } from "../outside-repairs/data";
 import { ReturnDialog, SendRepairDialog } from "../outside-repairs/repair-dialogs";
 import { RepairStateChip } from "../outside-repairs/repairs-view";
 import { setCleaningStatus } from "./actions";
-import type { Assignee, WorkOrderRow, WorkRefs } from "./data";
+import type { Assignee, JobSource, WorkOrderRow, WorkRefs } from "./data";
 import { PriorityChip, WorkStatusChip } from "./work-chips";
 import { AssignDialog, CancelWorkDialog, CreateWorkDialog, EditWorkDialog, ResolveDialog } from "./work-dialogs";
 import { WORK_ORDERS_TABLE, WORK_VIEWS, WORK_VIEW_LABEL, type WorkFilters, type WorkView } from "./work-orders-table";
@@ -78,6 +78,7 @@ export function WorkOrdersView({
   openId: initialOpen = null,
   create = false,
   repairs = null,
+  sources = {},
 }: {
   /** null = the hub (all kinds the modules allow). */
   kind: WorkKind | null;
@@ -97,6 +98,8 @@ export function WorkOrdersView({
   create?: boolean;
   /** Outside repairs module on: what the jobs on this page sent out. */
   repairs?: { byJob: Record<string, RepairRow[]>; vendors: Vendor[] } | null;
+  /** The request or inspection each job on this page came from. */
+  sources?: Record<string, JobSource>;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
@@ -350,7 +353,19 @@ export function WorkOrdersView({
                       ),
                     },
                     { label: "Where", value: open.place || "—" },
-                    { label: "Came from", value: WORK_SOURCE_LABEL[open.source] },
+                    {
+                      label: "Came from",
+                      value: sources[open.id] ? (
+                        <>
+                          {WORK_SOURCE_LABEL[open.source]} ·{" "}
+                          <Link href={sources[open.id].href} className="id">
+                            {sources[open.id].code}
+                          </Link>
+                        </>
+                      ) : (
+                        WORK_SOURCE_LABEL[open.source]
+                      ),
+                    },
                     { label: "Priority", value: PRIORITY_LABEL[open.priority] },
                     { label: "Due", value: [formatDate(open.dueOn), dueText(open.dueOn, open.status, today)].filter(Boolean).join(" · ") },
                     ...(canStartFrom(open.dueOn, open.repeats)
@@ -405,6 +420,11 @@ export function WorkOrdersView({
                   [open.kind === "corrective" ? "What's wrong" : "Scope", open.issueLogged],
                   ["Instructions to the field", open.instructions],
                 ]} />
+                {sources[open.id]?.photos.length ? (
+                  <PhotoStrip
+                    photos={sources[open.id].photos.map((p, i, all) => [all.length > 1 ? `Reported ${i + 1}` : "Reported", p] as [string, string])}
+                  />
+                ) : null}
               </DrawerSection>
 
               <DrawerSection title={`Recorded so far${open.assigneeName ? ` by ${open.assigneeName}` : ""}`}>
