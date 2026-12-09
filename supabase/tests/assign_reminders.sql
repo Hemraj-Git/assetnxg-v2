@@ -3,7 +3,7 @@
 -- once a day; support logins and other roles aren't told; nothing with the
 -- module off; nothing once everything has someone.
 --
--- Leaves NOTHING behind. "RESULT: n passed, 0 failed" = good.
+-- Leaves NOTHING behind. "RESULT: n passed, 0 failed" = good. (10-12-2026: 8 passed.)
 
 do $test$
 declare
