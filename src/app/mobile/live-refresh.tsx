@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { playChime, unlockAudio, useSoundPreference } from "@/components/shell/use-sound";
-import { createRealtimeClient } from "@/lib/supabase/client";
+import { useNotificationChanges } from "@/lib/supabase/use-notification-changes";
 
 // Keeps the field screens current (v1: live lists and the alert chime): a new
 // or changed notification for this person in this client refreshes the
@@ -23,23 +23,17 @@ export function LiveRefresh({ userId, orgId }: { userId: string; orgId: string }
     return () => window.removeEventListener("pointerdown", unlockAudio);
   }, [soundOn]);
 
-  useEffect(() => {
-    const supabase = createRealtimeClient();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => router.refresh(), 250);
-    };
-    const channel = supabase
-      .channel(`field:${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, (payload) => {
-        const row = payload.new as { organization_id?: string } | null;
-        if (row?.organization_id && row.organization_id !== orgId) return;
-        if (payload.eventType === "INSERT" && soundRef.current) playChime();
-        refresh();
-      })
-      .subscribe();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const refresh = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => router.refresh(), 250);
+  }, [router]);
+  useNotificationChanges(userId, orgId, (change) => {
+    if (change === "INSERT" && soundRef.current) playChime();
+    refresh();
+  });
 
+  useEffect(() => {
     let hiddenAt = 0;
     const onVisible = () => {
       if (document.visibilityState === "hidden") hiddenAt = Date.now();
@@ -48,11 +42,10 @@ export function LiveRefresh({ userId, orgId }: { userId: string; orgId: string }
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      clearTimeout(timer);
+      clearTimeout(timer.current);
       document.removeEventListener("visibilitychange", onVisible);
-      void supabase.removeChannel(channel);
     };
-  }, [userId, orgId, router]);
+  }, [refresh]);
 
   return null;
 }
