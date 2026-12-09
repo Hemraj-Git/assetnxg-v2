@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { CAPTCHA_MESSAGE, captchaToken, isCaptchaError } from "@/lib/captcha";
 import { maskEmail } from "@/lib/mask-email";
 import { requestOrigin } from "@/lib/request-origin";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +19,10 @@ export async function requestPasswordReset(_prev: ResetState, formData: FormData
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email.data, {
     redirectTo: `${await requestOrigin()}/auth/confirm?next=/set-password`,
+    captchaToken: captchaToken(formData),
   });
+
+  if (isCaptchaError(error)) return { error: CAPTCHA_MESSAGE, sentTo: null, sentAt: null, email: raw };
 
   if (error?.code === "over_email_send_rate_limit" || error?.status === 429) {
     return { error: "Too many emails were sent just now. Wait a minute, then try again.", sentTo: null, sentAt: null, email: raw };

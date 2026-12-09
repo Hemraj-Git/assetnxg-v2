@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { getBrand, isConsoleRequest } from "@/lib/auth";
+import { CAPTCHA_MESSAGE, captchaToken, isCaptchaError } from "@/lib/captcha";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/safe-next-path";
 import { tempPasswordState } from "@/lib/temp-password";
@@ -19,7 +20,7 @@ export async function signIn(_prev: SignInState, formData: FormData): Promise<Si
   }
 
   const supabase = await createClient({ writeCookies: true });
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: captchaToken(formData) } });
 
   if (!error && data.user) {
     // A temporary password (owner, 22-11-2026): it works for 7 days, and the
@@ -36,8 +37,9 @@ export async function signIn(_prev: SignInState, formData: FormData): Promise<Si
   if (error) {
     // Same words for a wrong email or a wrong password: don't reveal which
     // accounts exist.
-    const message =
-      error.code === "invalid_credentials"
+    const message = isCaptchaError(error)
+      ? CAPTCHA_MESSAGE
+      : error.code === "invalid_credentials"
         ? "The email or password is not right."
         : error.code === "email_not_confirmed"
           ? "Open the invite email and set your password first."
@@ -78,12 +80,14 @@ export async function guestSignIn(_prev: GuestState, formData: FormData): Promis
   // first, because a check anyone can call lets emails be tested one by one
   // to find who works here (09-12-2026).
   const supabase = await createClient({ writeCookies: true });
-  const { error } = await supabase.auth.signInAnonymously();
+  const { error } = await supabase.auth.signInAnonymously({ options: { captchaToken: captchaToken(formData) } });
   if (error) {
     return back(
-      error.code === "anonymous_provider_disabled"
-        ? "Guest access isn't switched on for this site yet. Ask the facility team."
-        : "We could not start guest access. Try again in a moment.",
+      isCaptchaError(error)
+        ? CAPTCHA_MESSAGE
+        : error.code === "anonymous_provider_disabled"
+          ? "Guest access isn't switched on for this site yet. Ask the facility team."
+          : "We could not start guest access. Try again in a moment.",
     );
   }
   const joined = await supabase.rpc("guest_join", { p_org: brand.id, p_name: name, p_email: email, p_phone: phone });

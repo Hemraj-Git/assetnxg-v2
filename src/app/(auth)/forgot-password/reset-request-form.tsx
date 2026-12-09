@@ -5,6 +5,7 @@ import { useActionState, useEffect, useState } from "react";
 import { ChevronLeft, Mail } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CAPTCHA_ON, Captcha } from "@/components/ui/captcha";
 import { inputClass } from "@/components/ui/field";
 import { requestPasswordReset, type ResetState } from "./actions";
 
@@ -26,6 +27,7 @@ export function ResetRequestForm({
   submitLabel: string;
 }) {
   const [state, action, pending] = useActionState(requestPasswordReset, initial);
+  const [human, setHuman] = useState(!CAPTCHA_ON);
   // Clock for the resend countdown. 0 until the first tick (never read the
   // clock while rendering: Next.js prerenders this page).
   const [now, setNow] = useState(0);
@@ -54,7 +56,8 @@ export function ResetRequestForm({
             Check spam if you don&apos;t see it.
           </p>
         </div>
-        <Button type="submit" variant="secondary" size="lg" className="h-11 w-full" disabled={seconds > 0} loading={pending}>
+        <Captcha action="reset_password" resetKey={state} onReady={setHuman} />
+        <Button type="submit" variant="secondary" size="lg" className="h-11 w-full" disabled={seconds > 0 || !human} loading={pending}>
           {seconds > 0
             ? `Send again in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
             : "Send again"}
@@ -93,7 +96,8 @@ export function ResetRequestForm({
           className={`${inputClass} h-11`}
         />
       </div>
-      <Button type="submit" size="lg" className="h-11 w-full" loading={pending}>
+      <Captcha action="reset_password" resetKey={state} onReady={setHuman} />
+      <Button type="submit" size="lg" className="h-11 w-full" loading={pending} disabled={!human}>
         {submitLabel}
       </Button>
     </form>
