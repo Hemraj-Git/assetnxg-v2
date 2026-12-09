@@ -82,11 +82,12 @@ begin
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || ' (' || n || ')' || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   select * into rec from public.notifications where user_id = u_admin and type = 'needs_assignee' and ref_table = 'preventive_unassigned';
+  -- Each job is listed by its asset and due date (all are on "AC 1" here), so
+  -- the dates tell which were included.
   ok := rec.title = 'No one assigned yet: 2 preventive jobs due by ' || to_char(today + 3, 'DD-MM-YYYY') || ' (1 overdue)'
-        and rec.body like '%PM overdue%' and rec.body like '%PM in 3 days%'
-        and rec.body not like '%PM in 8 days%' and rec.body not like '%PM assigned%' and rec.body not like '%PM cancelled%';
-  label := 'preventive: due within 7 days or overdue, unassigned, not cancelled; listed with dates';
-  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || ' [' || coalesce(rec.title, '-') || ']' || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
+        and rec.body = 'AC 1 · due ' || to_char(today - 2, 'DD-MM-YYYY') || '; AC 1 · due ' || to_char(today + 3, 'DD-MM-YYYY');
+  label := 'preventive: due within 7 days or overdue, unassigned, not cancelled; listed by asset and date, soonest first';
+  report := report || case when ok then 'PASS ' else 'FAIL ' end || label || ' [' || coalesce(rec.body, '-') || ']' || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   select * into rec from public.notifications where user_id = u_admin and type = 'needs_assignee' and ref_table = 'inspections';
   ok := rec.ref_id = ins1 and rec.title = 'No inspector yet: 1 inspection due by ' || to_char(today + 5, 'DD-MM-YYYY');
