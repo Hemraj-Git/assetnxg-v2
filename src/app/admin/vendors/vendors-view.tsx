@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Pencil, Plus, Trash2, Truck } from "lucide-react";
+import { BankFields } from "./bank-fields";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -217,7 +218,7 @@ export function VendorsView({
                     { label: "Address", value: open.address ?? "—" },
                     { label: "GSTIN", value: open.gstin ?? "—" },
                     { label: "Alternative phone", value: open.altPhone ?? "—" },
-                    { label: "Bank details", value: open.bankDetails ?? "—" },
+                    { label: "Bank details", value: open.bankDetails ? <span className="whitespace-pre-line">{open.bankDetails}</span> : "—" },
                     { label: "Supplies", value: open.supplies.join(", ") || "—" },
                   ]}
                 />
@@ -340,7 +341,7 @@ export function VendorDialog({
               <TextField label="GSTIN" name="gstin" optional maxLength={15} defaultValue={vendor?.gstin ?? ""} help="Printed on the purchase order." />
               <TextField label="Alternative phone" name="alt_phone" type="tel" optional maxLength={20} defaultValue={vendor?.altPhone ?? ""} />
             </div>
-            <TextField label="Bank details" name="bank_details" optional maxLength={500} defaultValue={vendor?.bankDetails ?? ""} help="Bank, account number and IFSC. Only Admins and the people who handle payments see it." />
+            <BankFields bank={vendor?.bank ?? null} />
 
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1 text-[13px] leading-[18px] font-medium">

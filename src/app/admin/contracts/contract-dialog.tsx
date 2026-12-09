@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DateField } from "@/components/ui/date-field";
-import { FormMessage, SelectField, TextField } from "@/components/ui/field";
+import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { CONTRACT_KINDS, KIND_LABEL, needsVendor, type ContractKind } from "@/lib/contracts";
 import { addDays, daysBetween, formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -117,23 +117,20 @@ export function ContractDialog({
                 defaultValue={renewing ? "" : (base?.contractNo ?? "")}
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <TextField label="Cost" name="cost" optional inputMode="decimal" suffix={currencySymbol()} defaultValue={base?.cost ?? ""} />
-              <TextField
-                label="Visits a year"
-                name="visits_per_year"
-                optional
-                inputMode="numeric"
-                defaultValue={base?.visitsPerYear ?? ""}
-                help={needsVendor(kind) ? "Service visits the AMC includes." : undefined}
-              />
-              <TextField
-                label="What it covers"
+            <TextField label="Cost" name="cost" optional inputMode="decimal" suffix={currencySymbol()} defaultValue={base?.cost ?? ""} className="sm:max-w-[260px]" />
+            {/* Owner, 10-12-2026: no "Visits a year"; what it covers can be long. */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="coverage" className="flex items-baseline gap-1.5 text-[13px] leading-[18px] font-medium">
+                What it covers <span className="text-xs font-normal text-text-3">(optional)</span>
+              </label>
+              <textarea
+                id="coverage"
                 name="coverage"
-                optional
+                rows={3}
                 maxLength={500}
                 defaultValue={base?.coverage ?? ""}
-                placeholder={needsVendor(kind) ? "e.g. Parts and labour" : "e.g. Compressor 5 years"}
+                placeholder={needsVendor(kind) ? "e.g. Parts and labour, 4 service visits, 24-hour breakdown call" : "e.g. Compressor 5 years, other parts 1 year"}
+                className={`${inputClass} h-auto py-2`}
               />
             </div>
 

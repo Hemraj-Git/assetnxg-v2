@@ -1243,6 +1243,7 @@ export function AssetForm({
           category={category}
           mode="admin"
           templates={templates.map<TemplateChoice>((t) => ({ id: t.id, title: t.title, kind: t.kind, repeats: t.repeats }))}
+          kinds={kinds}
           save={(prev, fd) => saveSubCategory(null, category.id, prev, fd)}
           onClose={() => setAdding(null)}
           onDone={(r) => {

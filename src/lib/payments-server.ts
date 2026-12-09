@@ -1,5 +1,6 @@
 import "server-only";
 
+import { BANK_COLUMNS, bankFromRow, bankText } from "@/lib/bank-details";
 import {
   CRITERIA,
   isDue,
@@ -155,7 +156,7 @@ export async function loadPayment(supabase: Supabase, orgId: string, id: string,
   ]);
   const row = rows.find((x) => x.id === id);
   if (!row) return null;
-  const bank = po.data ? await supabase.from("vendor_bank_details").select("details").eq("vendor_id", po.data.vendor_id).maybeSingle() : { data: null };
+  const bank = po.data ? await supabase.from("vendor_bank_details").select(BANK_COLUMNS).eq("vendor_id", po.data.vendor_id).maybeSingle() : { data: null };
   const names = await loadPeopleNames(supabase, [
     ...(made.data ?? []).map((m) => m.recorded_by),
     ...(approvals.data ?? []).map((a) => a.decided_by),
@@ -174,7 +175,7 @@ export async function loadPayment(supabase: Supabase, orgId: string, id: string,
     poTotal: Number(po.data?.total ?? 0),
     poStatus: (po.data?.status ?? "closed") as PoStatus,
     partLeft: part ? Math.round((leftToRequest(part) + (counts ? row.amount : 0)) * 100) / 100 : row.amount,
-    bankDetails: bank.data?.details ?? null,
+    bankDetails: bankText(bankFromRow(bank.data ?? null)),
     payments: (made.data ?? []).map((m) => ({
       id: m.id,
       kind: m.kind === "reversal" ? "reversal" : "payment",

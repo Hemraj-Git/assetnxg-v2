@@ -1,5 +1,6 @@
 import "server-only";
 
+import { BANK_COLUMNS, bankFromRow, bankText } from "@/lib/bank-details";
 import { loadPeopleNames } from "@/lib/people-names";
 import { readChecklist, type ApprovalStatus, type PoStatus, type RequisitionStatus, type DeliveryMethod, type PaymentMode, type PoCheck } from "@/lib/procurement";
 import type { ProcurementFileKind } from "@/lib/procurement-files";
@@ -267,7 +268,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
   if (failed) throw new Error(`Could not load the purchase order: ${failed.message}`);
   const receiptRows = receipts.data ?? [];
   // Bank details are read only by the payment roles and Admins (owner, 01-12-2026).
-  const bank = await supabase.from("vendor_bank_details").select("details").eq("vendor_id", p.vendor_id).maybeSingle();
+  const bank = await supabase.from("vendor_bank_details").select(BANK_COLUMNS).eq("vendor_id", p.vendor_id).maybeSingle();
   const updates = await supabase.from("po_vendor_updates").select("id, at, kind, note, new_date, ref, created_by").eq("po_id", id).order("at");
   const checks = await supabase
     .from("service_checks")
@@ -356,7 +357,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       address: vendor.data?.address ?? null,
       gstin: vendor.data?.gstin ?? null,
       altPhone: vendor.data?.alt_phone ?? null,
-      bankDetails: bank.data?.details ?? null,
+      bankDetails: bankText(bankFromRow(bank.data ?? null), "; "),
     },
     deliveryTerms: p.delivery_terms,
     paymentTerms: p.payment_terms,

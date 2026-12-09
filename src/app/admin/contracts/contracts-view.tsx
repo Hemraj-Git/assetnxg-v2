@@ -245,6 +245,11 @@ export function ContractsView({
                 <RefreshCw aria-hidden /> Renew…
               </DropdownMenuItem>
             )}
+            {!r.renewedById && (
+              <DropdownMenuItem onSelect={() => run(() => setNotRenewing(r.id, !r.notRenewing))}>
+                <PauseCircle aria-hidden /> {r.notRenewing ? "Will renew after all" : "Not renewing"}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => setDeleteId(r.id)}>
               <Trash2 aria-hidden /> Delete…

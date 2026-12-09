@@ -2739,24 +2739,45 @@ export type Database = {
       }
       vendor_bank_details: {
         Row: {
-          details: string
+          account_name: string | null
+          account_number: string | null
+          account_type: string | null
+          bank_name: string | null
+          branch: string | null
+          details: string | null
           id: string
+          ifsc: string | null
           organization_id: string
           updated_at: string
+          upi_id: string | null
           vendor_id: string
         }
         Insert: {
-          details: string
+          account_name?: string | null
+          account_number?: string | null
+          account_type?: string | null
+          bank_name?: string | null
+          branch?: string | null
+          details?: string | null
           id?: string
+          ifsc?: string | null
           organization_id: string
           updated_at?: string
+          upi_id?: string | null
           vendor_id: string
         }
         Update: {
-          details?: string
+          account_name?: string | null
+          account_number?: string | null
+          account_type?: string | null
+          bank_name?: string | null
+          branch?: string | null
+          details?: string | null
           id?: string
+          ifsc?: string | null
           organization_id?: string
           updated_at?: string
+          upi_id?: string | null
           vendor_id?: string
         }
         Relationships: []
@@ -4390,6 +4411,21 @@ export type Database = {
       }
       set_po_payment_parts: {
         Args: { p_org: string; p_parts: Json; p_po: string }
+        Returns: undefined
+      }
+      set_vendor_bank_account: {
+        Args: {
+          p_account_name: string | null
+          p_account_number: string | null
+          p_account_type: string | null
+          p_bank_name: string | null
+          p_branch: string | null
+          p_ifsc: string | null
+          p_note: string | null
+          p_org: string
+          p_upi_id: string | null
+          p_vendor: string
+        }
         Returns: undefined
       }
       set_vendor_bank_details: {
