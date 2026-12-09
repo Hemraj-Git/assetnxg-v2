@@ -58,9 +58,9 @@ export async function signOut() {
 export type GuestState = { error: string | null; name: string; email: string; phone: string };
 
 /**
- * Guest access (01, 05 gap 1): name, email and mobile. A staff email is
- * refused before any session starts; then a new anonymous session joins the
- * client as a guest (each visit its own account). Lands on the scanned room
+ * Guest access (01, 05 gap 1): name, email and mobile. A new anonymous
+ * session joins the client as a guest (each visit its own account); a staff
+ * email is refused there and the session is ended. Lands on the scanned room
  * or asset when there was one, else Scan.
  */
 export async function guestSignIn(_prev: GuestState, formData: FormData): Promise<GuestState> {
@@ -74,11 +74,10 @@ export async function guestSignIn(_prev: GuestState, formData: FormData): Promis
   const digits = phone.replace(/\D/g, "");
   if (digits.length < 6 || digits.length > 15) return back("Enter your mobile number.");
 
+  // guest_join refuses a staff email and says so; the email isn't checked
+  // first, because a check anyone can call lets emails be tested one by one
+  // to find who works here (09-12-2026).
   const supabase = await createClient({ writeCookies: true });
-  const allowed = await supabase.rpc("guest_email_allowed", { p_slug: brand.slug, p_email: email });
-  if (allowed.error) return back("We could not start guest access. Try again in a moment.");
-  if (allowed.data === false) return back("This email belongs to a staff account. Use Staff sign in with your password instead.");
-
   const { error } = await supabase.auth.signInAnonymously();
   if (error) {
     return back(
