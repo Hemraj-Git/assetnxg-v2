@@ -56,6 +56,9 @@ const ROUTES: Record<string, string> = {
   approval_steps: "/admin/procurement/approval-steps",
   purchase_orders: "/admin/procurement/purchase-orders",
   payment_requests: "/admin/procurement/payments",
+  // Several still need someone assigned (owner, 09-12-2026): the list's view.
+  inspections_unassigned: "/admin/inspections?view=unassigned",
+  preventive_unassigned: "/admin/work-orders/preventive?view=unassigned",
 };
 
 /** The page a notification opens, or null when it points nowhere we know. */

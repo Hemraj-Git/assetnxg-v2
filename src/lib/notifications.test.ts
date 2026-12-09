@@ -53,6 +53,11 @@ describe("notificationHref", () => {
     expect(notificationHref("service_requests", null)).toBe("/admin/service-requests");
   });
 
+  it("work still needing someone opens the list's view (09-12-2026)", () => {
+    expect(notificationHref("inspections_unassigned", null)).toBe("/admin/inspections?view=unassigned");
+    expect(notificationHref("preventive_unassigned", null)).toBe("/admin/work-orders/preventive?view=unassigned");
+  });
+
   it("points nowhere for unknown or missing tables", () => {
     expect(notificationHref(null, "x")).toBeNull();
     expect(notificationHref("secret_table", "x")).toBeNull();

@@ -78,6 +78,23 @@ export function canStartFrom(dueOn: string, repeats: RepeatInterval | null): str
   }
 }
 
+/** "Can start from" for a list (owner, 09-12-2026): the day, and while the
+ *  work is still scheduled, "Open now" or "Opens in 3 days". Null for one-off
+ *  work. */
+export function startWindow(
+  dueOn: string,
+  repeats: RepeatInterval | null,
+  status: WorkStatus | "scheduled" | "in_progress" | "completed" | "cancelled",
+  today: string,
+): { from: string; note: string | null; open: boolean } | null {
+  const from = canStartFrom(dueOn, repeats);
+  if (!from) return null;
+  if (status !== "scheduled") return { from, note: null, open: false };
+  const days = daysBetween(today, from);
+  if (days <= 0) return { from, note: "Open now", open: true };
+  return { from, note: days === 1 ? "Opens tomorrow" : `Opens in ${days} days`, open: false };
+}
+
 /** ISO date ± whole months, clamped to the month's last day (as Postgres). */
 function addMonths(iso: string, months: number): string {
   const [y, m, d] = iso.split("-").map(Number);

@@ -28,6 +28,7 @@ import { PENDING_ASSIGNMENT } from "@/lib/work-orders";
 import { startWorkspace } from "@/lib/workspace-server";
 import { cn } from "cn";
 import { loadDashboard } from "./dashboard-data";
+import { RoomsInUse, type RoomInUse } from "./rooms-in-use";
 import { DashboardFilters, JobsRaisedChart, NewRequestsBanner } from "./dashboard-parts";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -48,7 +49,32 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
   const has = (m: (typeof ctx.modules)[number]) => ctx.modules.includes(m);
   const work = has("maintenance") || has("housekeeping");
 
-  const data = await loadDashboard(supabase, ctx.brand.id, ctx.modules, today, ctx.timeZone, period);
+  const [data, occupancy] = await Promise.all([
+    loadDashboard(supabase, ctx.brand.id, ctx.modules, today, ctx.timeZone, period),
+    // Who is checked in where now (owner, 09-12-2026), kept live by RoomsInUse.
+    Promise.all([
+      supabase.from("rooms").select("id, code, name, building_id").eq("organization_id", ctx.brand.id),
+      supabase.from("buildings").select("id, name").eq("organization_id", ctx.brand.id),
+      supabase
+        .from("room_access_logs")
+        .select("room_id, user_name, user_role, checked_in_at")
+        .eq("organization_id", ctx.brand.id)
+        .is("checked_out_at", null)
+        .order("checked_in_at"),
+    ]),
+  ]);
+  const [roomRows, buildingRows, inside] = occupancy;
+  const buildingName = new Map((buildingRows.data ?? []).map((b) => [b.id, b.name]));
+  const roomsInUse: RoomInUse[] = (roomRows.data ?? [])
+    .map((r) => ({
+      id: r.id,
+      code: r.code,
+      name: r.name,
+      place: buildingName.get(r.building_id) ?? "",
+      people: (inside.data ?? []).filter((l) => l.room_id === r.id).map((l) => ({ name: l.user_name, role: l.user_role, since: l.checked_in_at })),
+    }))
+    .filter((r) => r.people.length > 0)
+    .sort((a, b) => b.people.length - a.people.length || a.name.localeCompare(b.name, "en", { numeric: true }));
   const campus = typeof query.campus === "string" && data.campuses.some((c) => c.id === query.campus) ? query.campus : "";
   const here = <T extends { campusId: string | null }>(rows: T[]) => (campus ? rows.filter((r) => r.campusId === campus) : rows);
   const jobs = here(data.jobs);
@@ -182,6 +208,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
         </div>
 
         <div className="flex flex-col gap-4">
+          {(roomRows.data ?? []).length > 0 && (
+            <RoomsInUse orgId={ctx.brand.id} rooms={roomsInUse} totalRooms={(roomRows.data ?? []).length} timeZone={ctx.timeZone} />
+          )}
           {data.expiring && (
             <Panel title="Expiring soon" action={<Link href="/admin/contracts" className="text-small">All contracts</Link>}>
               {data.expiring.length === 0 ? (

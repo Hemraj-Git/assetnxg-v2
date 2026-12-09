@@ -4611,6 +4611,7 @@ export type Database = {
         | "request_escalated"
         | "request_closed"
         | "due_today"
+        | "needs_assignee"
         | "request_raised"
         | "contract_expiring"
         | "approval_requested"
@@ -4819,6 +4820,7 @@ export const Constants = {
         "request_escalated",
         "request_closed",
         "due_today",
+        "needs_assignee",
         "request_raised",
         "contract_expiring",
         "approval_requested",

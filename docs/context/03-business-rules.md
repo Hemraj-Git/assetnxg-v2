@@ -197,6 +197,11 @@ A work order is overdue when its due date is past and it is not Completed or Can
 
 - **One `notifications` table:** user, type, title, body, reference (table and id), read flag. Rows are **inserted by the server only** (triggers and cron).
 - **Types:** `wo_assigned`, `inspection_assigned`, `auto_checkout`, `vendor_handover`, `outside_repair_sent`, `outside_repair_overdue`, `request_resolved`, `request_escalated`, `request_closed`, `due_today`.
+- **v2: Assign reminder** (`needs_assignee`, owner, 09-12-2026). Every morning at 8:00 AM IST, each Admin (never support logins) gets one notice per kind listing what still needs someone:
+  - scheduled inspections and preventive jobs, due within the next 7 days or already overdue;
+  - only while that kind's module is on;
+  - at most once a day per kind, repeating daily until everyone is assigned.
+  One item opens it; several open the list's "No inspector" / "Pending assignment" view.
 - **Web Push** (0044):
   - every new notification row, and every new service request (to Admins), is queued and sent by the `send-push` Edge Function through pg_net;
   - VAPID keys are self-generated on first use and kept in a service-role-only table;

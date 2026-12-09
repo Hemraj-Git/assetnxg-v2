@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { CircleCheck, CircleX, ClipboardCheck, Clock, Lock } from "lucide-react";
 import { EmptyState, FilterChips, ResultPill, SummaryTile, WorkCard, WorkStatusPill } from "@/components/field";
 import { formatDate } from "@/lib/dates";
+import { canStartFrom } from "@/lib/work-orders";
 import { inspectionCounts, inspectionLock, inspectionsFor, type FieldInspection, type InspectionFilter } from "@/lib/field-inspections";
 import { jobDateText } from "@/lib/field-jobs";
 
@@ -82,6 +83,9 @@ export function InspectionsView({ rows, today }: { rows: FieldInspectionRow[]; t
                         <Lock className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
                         Can start from {formatDate(lock)}
                       </p>
+                    ) : i.status === "scheduled" && canStartFrom(i.dueOn, i.repeats) ? (
+                      // Owner, 09-12-2026: the window's start on every scheduled card.
+                      <p className="m-0 text-[14px] text-text-2">Open since {formatDate(canStartFrom(i.dueOn, i.repeats))}</p>
                     ) : undefined
                   }
                   action={{

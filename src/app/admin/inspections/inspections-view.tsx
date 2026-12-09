@@ -24,7 +24,7 @@ import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { CHECKPOINT_LABEL, INSPECTION_STATUS_LABEL, RESULT_LABEL, type CheckpointValue, type InspectionResult, type InspectionStatus } from "@/lib/inspections";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { REPEAT_LABEL } from "@/lib/templates";
-import { canStartFrom, dueText } from "@/lib/work-orders";
+import { canStartFrom, dueText, startWindow } from "@/lib/work-orders";
 import { cn } from "cn";
 import { PhotoStrip } from "@/components/ui/photo-strip";
 import { evidenceSrc } from "@/lib/evidence";
@@ -161,6 +161,22 @@ export function InspectionsView({
           <span className="flex flex-col tabular-nums">
             <span>{formatDate(row.original.dueOn)}</span>
             {hint && <span className={cn("text-small", isOverdueInspection(row.original, today) ? "font-medium text-danger-ink" : "text-text-3")}>{hint}</span>}
+          </span>
+        );
+      },
+    },
+    {
+      // Owner, 09-12-2026: when the window opens, in the list (not only the drawer).
+      id: "start",
+      header: "Can start from",
+      meta: { priority: 2 },
+      cell: ({ row }) => {
+        const w = startWindow(row.original.dueOn, row.original.repeats, row.original.status, today);
+        if (!w) return <span className="text-small text-text-3">—</span>;
+        return (
+          <span className="flex flex-col tabular-nums">
+            <span>{formatDate(w.from)}</span>
+            {w.note && <span className={cn("text-small", w.open ? "font-medium text-success-ink" : "text-text-3")}>{w.note}</span>}
           </span>
         );
       },
