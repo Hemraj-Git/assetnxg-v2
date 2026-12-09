@@ -235,8 +235,8 @@ export async function loadJobSources(supabase: Supabase, orgId: string, rows: Pi
       : Promise.resolve({ data: [] as { id: string; code: string | null }[] }),
   ]);
   const found = new Map<string, JobSource>();
-  for (const r of requests.data ?? []) found.set(r.id, { code: r.code ?? "Request", href: `/admin/service-requests?open=${r.id}`, photos: r.photo_paths ?? [] });
-  for (const i of inspections.data ?? []) found.set(i.id, { code: i.code ?? "Inspection", href: `/admin/inspections?open=${i.id}`, photos: [] });
+  for (const r of requests.data ?? []) found.set(r.id, { code: r.code ?? "Request", href: `/admin/service-requests?view=all&open=${r.id}`, photos: r.photo_paths ?? [] });
+  for (const i of inspections.data ?? []) found.set(i.id, { code: i.code ?? "Inspection", href: `/admin/inspections?view=all&open=${i.id}`, photos: [] });
   const out: Record<string, JobSource> = {};
   for (const r of rows) {
     const src = r.sourceId ? found.get(r.sourceId) : undefined;
