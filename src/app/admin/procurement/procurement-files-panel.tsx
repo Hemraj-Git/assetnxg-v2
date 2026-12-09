@@ -32,6 +32,26 @@ function put(url: string, file: File): Promise<boolean> {
   });
 }
 
+/** Upload one file and put it on its record: null when done, else what went
+ *  wrong in plain words. Also used by forms that attach a file as they save
+ *  (the quotation wizard, goods received). */
+export async function uploadProcurementFile(input: {
+  table: ProcurementFileTable;
+  recordId: string;
+  kind: ProcurementFileKind;
+  file: File;
+  photo?: boolean;
+}): Promise<string | null> {
+  const { table, recordId, kind, file, photo = false } = input;
+  const problem = photo ? photoProblem(file) : fileProblem(file);
+  if (problem) return `${file.name}: ${problem}`;
+  const ticket = await prepareProcurementUpload({ table, recordId, type: file.type, size: file.size, photo });
+  if (ticket.error || !ticket.url || !ticket.path) return ticket.error ?? "Couldn't upload. Try again.";
+  if (!(await put(ticket.url, file))) return `${file.name}: the upload didn't finish. Check your connection and try again.`;
+  const r = await attachProcurementFile({ table, recordId, kind, path: ticket.path, name: file.name, size: file.size, type: file.type });
+  return r.error;
+}
+
 /** The files on one record (quotation, PO, receipt): open them; the
  *  procurement roles add more and remove what doesn't belong. With
  *  `photos`: photos of the goods received, as thumbnails, several at once
@@ -65,11 +85,8 @@ export function ProcurementFilesPanel({
       let added = 0;
       for (const file of list) {
         setMessage({ tone: "ok", text: `Uploading ${file.name}…` });
-        const ticket = await prepareProcurementUpload({ table, recordId, type: file.type, size: file.size, photo: photos });
-        if (ticket.error || !ticket.url || !ticket.path) return setMessage({ tone: "error", text: ticket.error ?? "Couldn't upload. Try again." });
-        if (!(await put(ticket.url, file))) return setMessage({ tone: "error", text: `${file.name}: the upload didn't finish. Check your connection and try again.` });
-        const r = await attachProcurementFile({ table, recordId, kind: photos ? "photo" : kind, path: ticket.path, name: file.name, size: file.size, type: file.type });
-        if (r.error) return setMessage({ tone: "error", text: r.error });
+        const failed = await uploadProcurementFile({ table, recordId, kind: photos ? "photo" : kind, file, photo: photos });
+        if (failed) return setMessage({ tone: "error", text: failed });
         added += 1;
       }
       setMessage({ tone: "ok", text: added === 1 ? `${list[0].name} added.` : `${added} photos added.` });

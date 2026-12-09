@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Boxes, ChevronLeft, ChevronRight, CircleCheck, Clock, Copy, PackagePlus, Pencil, Stamp, X } from "lucide-react";
+import { Boxes, ChevronLeft, ChevronRight, CircleCheck, Clock, Copy, PackagePlus, Paperclip, Pencil, Stamp, X } from "lucide-react";
 import { CategoryDialog, SubCategoryDialog } from "@/components/categories/taxonomy-dialogs";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,9 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { specDisplay } from "@/lib/assets";
 import { formatDate, formatTime } from "@/lib/dates";
 import { NEW, initialPick, pickProblem, sameAsPrevious, summaryRow, type InventoryLists, type ItemPick } from "@/lib/inventory-steps";
+import { confirmDocument } from "@/lib/payment-actions";
+import type { DocumentCheck } from "@/lib/payments-server";
+import { fileProblem, kindForDocument } from "@/lib/procurement-files";
 import type { PoDetail, Receipt } from "@/lib/purchase-orders-server";
 import {
   addInventoryCategory,
@@ -25,7 +28,7 @@ import {
   type ReceiptLineInput,
 } from "@/lib/receipt-actions";
 import { cn } from "cn";
-import { ProcurementFilesPanel } from "../procurement-files-panel";
+import { ProcurementFilesPanel, uploadProcurementFile } from "../procurement-files-panel";
 
 type Notice = { error: string | null; success: string | null };
 /** The Procurement Executive (or Manager) receives, adds to the inventory, issues. */
@@ -42,6 +45,7 @@ const RECEIVABLE = ["issued", "acknowledged", "part_received"];
  *  the inventory under a category and sub-category. */
 export function ReceiptsSection({
   po,
+  documents = [],
   access,
   inventory,
   sparesOn,
@@ -50,6 +54,9 @@ export function ReceiptsSection({
   onNotice,
 }: {
   po: PoDetail;
+  /** What the vendor must provide on this order: those still to come can be
+   *  recorded with the delivery (owner, 10-12-2026). */
+  documents?: DocumentCheck[];
   access: ReceiptAccess;
   inventory: InventoryChoices;
   /** Spares & inventory is switched on: received goods go into it. */
@@ -163,16 +170,14 @@ export function ReceiptsSection({
                   <span className="text-xs font-medium text-text-2">Photos of the goods</span>
                   <ProcurementFilesPanel table="goods_receipts" recordId={g.id} files={photos} kinds={["photo"]} canAdd={access.canRecord} photos />
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-text-2">Delivery note, manual, warranty</span>
-                  <ProcurementFilesPanel
-                    table="goods_receipts"
-                    recordId={g.id}
-                    files={papers}
-                    kinds={["delivery_note", "invoice", "manual", "warranty", "other"]}
-                    canAdd={access.canRecord}
-                  />
-                </div>
+                {/* Documents now go on the PO's "Documents to receive" (owner,
+                    10-12-2026); ones filed here before still open. */}
+                {papers.length > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-text-2">Papers filed with this delivery</span>
+                    <ProcurementFilesPanel table="goods_receipts" recordId={g.id} files={papers} kinds={["other"]} canAdd={false} />
+                  </div>
+                )}
               </div>
             )}
             {g.status === "draft" && access.canRecord && (
@@ -213,6 +218,7 @@ export function ReceiptsSection({
         <ReceiptDialog
           key={editing.receipt?.id ?? "new"}
           po={po}
+          documents={documents.filter((d) => d.status === "pending")}
           receipt={editing.receipt}
           today={today}
           onClose={() => setEditing(null)}
@@ -275,12 +281,15 @@ export function ReceiptsSection({
 
 function ReceiptDialog({
   po,
+  documents,
   receipt,
   today,
   onClose,
   onDone,
 }: {
   po: PoDetail;
+  /** Documents still to come from the vendor. */
+  documents: DocumentCheck[];
   receipt: Receipt | null;
   today: string;
   onClose: () => void;
@@ -305,6 +314,10 @@ function ReceiptDialog({
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // Documents that came with this delivery, each with its file if there is one.
+  const [docs, setDocs] = useState<Record<string, { came: boolean; file: File | null }>>({});
+  const setDoc = (id: string, patch: Partial<{ came: boolean; file: File | null }>) =>
+    setDocs((d) => ({ ...d, [id]: { came: d[id]?.came ?? false, file: d[id]?.file ?? null, ...patch } }));
   const set = (i: number, patch: Partial<ReceiptLineInput>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   // Rejected on deliveries already marked received: still due, as replacements.
   const rejectedBefore = (poItemId: string) =>
@@ -317,8 +330,27 @@ function ReceiptDialog({
     if (!dc.trim()) return setError("Enter the delivery note (challan) number.");
     start(async () => {
       const r = await saveReceipt({ id: receipt?.id ?? null, poId: po.id, receivedOn, deliveryNoteNo: dc, notes, lines });
-      if (r.error) setError(r.error);
-      else onDone(r);
+      if (r.error) return setError(r.error);
+      // Then the documents that came with it: their file on the document,
+      // and the document marked received.
+      const failed: string[] = [];
+      let marked = 0;
+      for (const d of documents) {
+        const pick = docs[d.id];
+        if (!pick?.came) continue;
+        if (pick.file) {
+          const problem = await uploadProcurementFile({ table: "po_document_checks", recordId: d.id, kind: kindForDocument(d.label), file: pick.file });
+          if (problem) {
+            failed.push(`${d.label}: ${problem}`);
+            continue;
+          }
+        }
+        const c = await confirmDocument(d.id, true, `Came with the delivery of ${receivedOn} (challan ${dc.trim()}).`);
+        if (c.error) failed.push(`${d.label}: ${c.error}`);
+        else marked += 1;
+      }
+      if (failed.length) return onDone({ error: `The delivery is recorded, but not all its documents: ${failed.join(" · ")} Add them under Documents to receive.`, success: null });
+      onDone({ error: null, success: marked ? `${r.success} ${marked} ${marked === 1 ? "document" : "documents"} marked received.` : r.success });
     });
   };
 
@@ -387,7 +419,29 @@ function ReceiptDialog({
             </label>
             <textarea id="grn-notes" rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} className={cn(inputClass, "h-auto py-2")} />
           </div>
-          <p className="text-xs text-text-3">Photos of the goods, the delivery note, manual and warranty card are added once it is recorded.</p>
+          {documents.length > 0 && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-[13px] font-medium">Documents that came with it</legend>
+              <p className="-mt-1 text-xs text-text-3">What the vendor must provide on this order. Tick each one in this delivery and attach it; ones that come later are added under Documents to receive.</p>
+              <ul className="flex flex-col divide-y divide-border rounded-sm border border-border">
+                {documents.map((d) => {
+                  const pick = docs[d.id];
+                  return (
+                    <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                      <label className="flex min-w-48 flex-1 items-center gap-2 text-[13.5px]">
+                        <input type="checkbox" checked={pick?.came ?? false} onChange={(e) => setDoc(d.id, { came: e.target.checked })} className="accent-(--color-primary)" />
+                        {d.label}
+                      </label>
+                      {pick?.came && (
+                        <DocFile file={pick.file} onFile={(file) => setDoc(d.id, { file })} label={d.label} />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </fieldset>
+          )}
+          <p className="text-xs text-text-3">Photos of the goods are added once the delivery is recorded.</p>
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
@@ -773,5 +827,42 @@ function CancelDialog({ code, pending, onClose, onConfirm }: { code: string; pen
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Choose one file for a document (PDF or photo); the upload happens when
+ *  the delivery is saved. */
+function DocFile({ file, onFile, label }: { file: File | null; onFile: (f: File | null) => void; label: string }) {
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <span className="flex items-center gap-2">
+      {file ? (
+        <span className="flex items-center gap-1 text-small text-text-2">
+          <span className="max-w-48 truncate">{file.name}</span>
+          <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove the file for ${label}`} onClick={() => onFile(null)}>
+            <X aria-hidden />
+          </Button>
+        </span>
+      ) : (
+        <label className="relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-2.5 text-[12.5px] font-medium hover:bg-sunken">
+          <Paperclip aria-hidden className="size-3.5" /> Attach
+          <input
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            className="absolute inset-0 size-full cursor-pointer opacity-0"
+            aria-label={`Attach ${label}`}
+            onChange={(e) => {
+              const f = e.target.files?.[0] ?? null;
+              e.target.value = "";
+              if (!f) return;
+              const p = fileProblem(f);
+              setProblem(p);
+              if (!p) onFile(f);
+            }}
+          />
+        </label>
+      )}
+      {problem && <span className="text-xs font-medium text-danger">{problem}</span>}
+    </span>
   );
 }

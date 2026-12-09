@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileProblem, fileSize, isProcurementFilePath, procurementFileHref } from "./procurement-files";
+import { fileProblem, fileSize, isProcurementFilePath, procurementFileHref, kindForDocument } from "./procurement-files";
 
 const org = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const rec = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -28,5 +28,16 @@ describe("procurement files", () => {
     expect(fileSize(1536)).toBe("2 KB");
     expect(fileSize(3.4 * 1024 * 1024)).toBe("3.4 MB");
     expect(procurementFileHref("a/b c")).toBe("/procurement-file?path=a%2Fb%20c");
+  });
+});
+
+describe("kindForDocument", () => {
+  it("files a document by its name", () => {
+    expect(kindForDocument("Warranty card")).toBe("warranty");
+    expect(kindForDocument("User manual")).toBe("manual");
+    expect(kindForDocument("MSDS")).toBe("manual");
+    expect(kindForDocument("Delivery note")).toBe("delivery_note");
+    expect(kindForDocument("Tax invoice")).toBe("invoice");
+    expect(kindForDocument("Test certificate")).toBe("other");
   });
 });

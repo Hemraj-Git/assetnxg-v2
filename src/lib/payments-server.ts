@@ -70,6 +70,8 @@ export type PaymentDetail = PaymentRow & {
   /** What can be asked for on its part, this request's own amount included. */
   partLeft: number;
   bankDetails: string | null;
+  /** How the PO says it is paid (owner, 10-12-2026: recording a payment starts from it). */
+  poPaymentMode: PaymentMode | null;
   payments: PaymentMade[];
   approvals: { id: string; round: number; label: string; status: ApprovalStatus; routeNote: string | null; decidedByName: string | null; decidedAt: string | null; remarks: string | null }[];
   events: { id: string; at: string; summary: string; amount: number | null; actorName: string | null }[];
@@ -141,7 +143,7 @@ export async function loadPayment(supabase: Supabase, orgId: string, id: string,
   if (!r) return null;
   const [rows, po, schedule, made, approvals, events, files] = await Promise.all([
     loadPayments(supabase, orgId, r.po_id),
-    supabase.from("purchase_orders").select("total, status, vendor_id").eq("id", r.po_id).maybeSingle(),
+    supabase.from("purchase_orders").select("total, status, vendor_id, payment_mode").eq("id", r.po_id).maybeSingle(),
     loadSchedule(supabase, orgId, r.po_id),
     supabase.from("po_payments").select("id, kind, reverses_id, paid_on, mode, reference, gross, tds, net, remarks, recorded_by").eq("payment_request_id", id).order("created_at"),
     supabase
@@ -176,6 +178,7 @@ export async function loadPayment(supabase: Supabase, orgId: string, id: string,
     poStatus: (po.data?.status ?? "closed") as PoStatus,
     partLeft: part ? Math.round((leftToRequest(part) + (counts ? row.amount : 0)) * 100) / 100 : row.amount,
     bankDetails: bankText(bankFromRow(bank.data ?? null)),
+    poPaymentMode: (po.data?.payment_mode as PaymentMode | null) ?? null,
     payments: (made.data ?? []).map((m) => ({
       id: m.id,
       kind: m.kind === "reversal" ? "reversal" : "payment",

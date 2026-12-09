@@ -150,7 +150,9 @@ export async function addVendorUpdate(input: { poId: string; kind: VendorUpdateK
 export async function updatePoTerms(input: {
   poId: string;
   deliveryTerms: string;
-  paymentTerms: string;
+  /** Anything about payment beyond the schedule (the terms themselves are
+   *  written from the schedule, owner 10-12-2026). */
+  paymentNotes: string;
   paymentMode: string;
   deliveryMethod: string;
   checklist: { heading: string; label: string }[];
@@ -160,21 +162,26 @@ export async function updatePoTerms(input: {
   const mode = (PAYMENT_MODES as readonly string[]).includes(input.paymentMode) ? input.paymentMode : null;
   const method = (DELIVERY_METHODS as readonly string[]).includes(input.deliveryMethod) ? input.deliveryMethod : null;
   const delivery = String(input.deliveryTerms ?? "").trim();
-  const payment = String(input.paymentTerms ?? "").trim();
-  if (delivery.length > 4000 || payment.length > 4000) return fail("Keep each section under 4,000 characters.");
+  const notes = String(input.paymentNotes ?? "").trim();
+  if (delivery.length > 4000) return fail("Keep the delivery terms under 4,000 characters.");
+  if (notes.length > 2000) return fail("Keep the other payment notes under 2,000 characters.");
   const checklist = (Array.isArray(input.checklist) ? input.checklist : [])
     .filter((c) => ["delivery", "invoice", "service"].includes(c.heading) && String(c.label ?? "").trim())
     .slice(0, 30)
     .map((c) => ({ heading: c.heading, label: String(c.label).trim().slice(0, 120) }));
-  const { error } = await supabase.rpc("update_po_terms", {
+  const args = {
     p_org: ctx.brand.id,
     p_po: input.poId,
     p_delivery_terms: delivery || null,
-    p_payment_terms: payment || null,
+    // A draft's old payment-terms text is cleared: the schedule writes them.
+    p_payment_terms: null,
     p_payment_mode: mode,
     p_delivery_method: method,
     p_checklist: checklist,
-  });
+  };
+  let { error } = await supabase.rpc("update_po_terms", { ...args, p_payment_notes: notes || null });
+  // Before the 10-12-2026 migration the function has no notes: save the rest.
+  if (error?.code === "PGRST202") ({ error } = await supabase.rpc("update_po_terms", args));
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
   return { error: null, success: "Terms saved." };

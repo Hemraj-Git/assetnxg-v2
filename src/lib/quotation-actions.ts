@@ -13,7 +13,8 @@ import { parseAmount, quoteLineProblem, type QuoteLineDraft } from "@/lib/procur
 // vendor's prices and selects it. The database checks who, the minimum
 // number and the reason, and starts the approvals that follow.
 
-export type QuotationResult = { error: string | null; success: string | null };
+/** A saved quotation also gives its id, so its file can be put on it. */
+export type QuotationResult = { error: string | null; success: string | null; id?: string };
 const fail = (error: string): QuotationResult => ({ error, success: null });
 
 export type QuotationInput = {
@@ -55,7 +56,7 @@ export async function saveQuotation(input: QuotationInput): Promise<QuotationRes
     if (String(value ?? "").trim().length > max) return fail(`Keep the ${label} under ${max.toLocaleString("en-IN")} characters.`);
   }
 
-  const { error } = await supabase.rpc("save_quotation", {
+  const { data: savedId, error } = await supabase.rpc("save_quotation", {
     p_org: ctx.brand.id,
     p_id: input.id,
     p_requisition: input.requisitionId,
@@ -75,7 +76,7 @@ export async function saveQuotation(input: QuotationInput): Promise<QuotationRes
   });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
-  return { error: null, success: input.id ? "Quotation saved." : "Quotation added." };
+  return { error: null, success: input.id ? "Quotation saved." : "Quotation added.", id: savedId ?? input.id ?? undefined };
 }
 
 export async function withdrawQuotation(id: string, reason: string): Promise<QuotationResult> {

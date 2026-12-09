@@ -134,6 +134,7 @@ export function RecordPaymentDialog({
   code,
   vendorName,
   bankDetails,
+  defaultMode,
   left,
   currency,
   today,
@@ -144,6 +145,8 @@ export function RecordPaymentDialog({
   code: string;
   vendorName: string;
   bankDetails: string | null;
+  /** The PO's payment mode, if it has one. */
+  defaultMode?: PaymentMode | null;
   left: number;
   currency: string;
   /** DD-MM-YYYY. */
@@ -152,7 +155,7 @@ export function RecordPaymentDialog({
   onDone: (r: PaymentResult) => void;
 }) {
   const [paidOn, setPaidOn] = useState(today);
-  const [mode, setMode] = useState<PaymentMode>("neft_rtgs");
+  const [mode, setMode] = useState<PaymentMode>(defaultMode ?? "neft_rtgs");
   const [reference, setReference] = useState("");
   const [gross, setGross] = useState(String(left));
   const [tds, setTds] = useState("");

@@ -8,7 +8,8 @@ import { Check, CircleCheck, CircleSlash, CircleX, Hourglass, Pencil, RotateCcw,
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
-import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
+import { DetailDrawer, DrawerFacts, DrawerHeader, DrawerSection, DrawerTabs, StageBar } from "@/components/ui/detail-drawer";
+import { paymentStages } from "@/lib/procurement-stages";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
@@ -228,13 +229,14 @@ export function PaymentsView({
         />
       )}
 
-      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} width={640}>
+      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} layout="wide">
         {open && (
           <>
             <DrawerHeader
               id={open.code}
               title={open.vendorName}
               chips={<PaymentChip status={open.status} />}
+              stages={<StageBar label="Where it stands" stages={paymentStages(open.status)} />}
               actions={
                 <>
                   {open.myApprovalId && (
@@ -268,7 +270,11 @@ export function PaymentsView({
                 </>
               }
             />
-            <DrawerBody>
+            {/* Owner, 10-12-2026: a wide window with tabs, as for orders. */}
+            <DrawerTabs
+              key={open.id}
+              tabs={[
+                { id: "payment", label: "Payment", content: <>
               <DrawerSection title="Payment">
                 <DrawerFacts
                   items={[
@@ -327,6 +333,8 @@ export function PaymentsView({
                   </ul>
                 )}
               </DrawerSection>
+                  </> },
+                { id: "approvals", label: "Approvals", content: <>
               <DrawerSection title="Approvals">
                 {open.approvals.length === 0 ? (
                   <p className="text-small text-text-3">No approval was needed.</p>
@@ -353,6 +361,8 @@ export function PaymentsView({
                   </ol>
                 )}
               </DrawerSection>
+                  </> },
+                { id: "files", label: "Files and history", count: open.files.length, content: <>
               <DrawerSection title="Files">
                 <ProcurementFilesPanel table="payment_requests" recordId={open.id} files={open.files} kinds={isAccounts ? ["payment_proof", "invoice", "other"] : ["invoice", "proforma", "other"]} canAdd={isPm || isAccounts} />
               </DrawerSection>
@@ -370,7 +380,9 @@ export function PaymentsView({
                   ))}
                 </ol>
               </DrawerSection>
-            </DrawerBody>
+                  </> },
+              ]}
+            />
           </>
         )}
       </DetailDrawer>
@@ -406,6 +418,7 @@ export function PaymentsView({
           code={open.code}
           vendorName={open.vendorName}
           bankDetails={open.bankDetails}
+          defaultMode={open.poPaymentMode}
           left={left}
           currency={currency}
           today={todayText}

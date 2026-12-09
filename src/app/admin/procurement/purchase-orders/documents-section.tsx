@@ -1,15 +1,19 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, CircleCheck, CircleDashed, CircleSlash, Paperclip, Undo2, type LucideIcon } from "lucide-react";
+import { Check, CircleCheck, CircleDashed, CircleSlash, Paperclip, Undo2, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FormMessage, inputClass } from "@/components/ui/field";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { confirmDocument, waiveDocument } from "@/lib/payment-actions";
 import { DOCUMENT_STATUS_LABEL, DOCUMENT_STATUS_TONE, documentsText, type DocumentStatus } from "@/lib/payments";
 import type { DocumentCheck } from "@/lib/payments-server";
 import { CHECK_HEADING_LABEL, type CheckHeading } from "@/lib/procurement";
-import { ProcurementFilesPanel } from "../procurement-files-panel";
+import { fileProblem, fileSize, kindForDocument } from "@/lib/procurement-files";
+import { cn } from "cn";
+import { ProcurementFilesPanel, uploadProcurementFile } from "../procurement-files-panel";
 import { SimpleDialog } from "./po-dialogs";
 
 type Notice = { error: string | null; success: string | null };
@@ -17,7 +21,10 @@ const ICON: Record<DocumentStatus, LucideIcon> = { pending: CircleDashed, receiv
 
 /** What the vendor must provide on this order (owner, 01-12-2026): the
  *  Executive marks each one received; only the Manager can waive one, with a
- *  reason. The requisition can't complete while one is still to come. */
+ *  reason. The requisition can't complete while one is still to come.
+ *  Owner, 10-12-2026: they are recorded with the delivery ("Record goods
+ *  received"); one that comes later is marked received here, with its file.
+ *  This is the only place their files are kept. */
 export function DocumentsSection({
   documents,
   canConfirm,
@@ -96,24 +103,14 @@ export function DocumentsSection({
                     </span>
                   )}
                   {canConfirm && files === d.id && (
-                    <ProcurementFilesPanel table="po_document_checks" recordId={d.id} files={d.files} kinds={["warranty", "manual", "delivery_note", "invoice", "other"]} canAdd={open} />
+                    <ProcurementFilesPanel table="po_document_checks" recordId={d.id} files={d.files} kinds={["warranty", "manual", "delivery_note", "invoice", "other"]} canAdd={open && d.status === "pending"} />
                   )}
                 </li>
               ))}
           </ul>
         </div>
       ))}
-      {dialog?.kind === "confirm" && (
-        <SimpleDialog
-          title={`Received: ${dialog.d.label}`}
-          description="You have it from the vendor. It is recorded with your name and the time."
-          fields={[{ key: "note", label: "Note (optional)", initial: "", multiline: true }]}
-          button="Mark received"
-          pending={busy}
-          onClose={() => setDialog(null)}
-          onConfirm={(v) => run(() => confirmDocument(dialog.d.id, true, v.note))}
-        />
-      )}
+      {dialog?.kind === "confirm" && <ReceivedDialog d={dialog.d} onClose={() => setDialog(null)} onDone={finish} />}
       {dialog?.kind === "waive" && (
         <SimpleDialog
           title={`${dialog.d.label} isn't needed?`}
@@ -126,5 +123,82 @@ export function DocumentsSection({
         />
       )}
     </div>
+  );
+}
+
+/** Mark a document received, with its file if there is one. */
+function ReceivedDialog({ d, onClose, onDone }: { d: DocumentCheck; onClose: () => void; onDone: (n: Notice) => void }) {
+  const [note, setNote] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
+      <DialogContent size="sm">
+        <DialogHeader>
+          <DialogTitle className="text-card-title">Received: {d.label}</DialogTitle>
+          <DialogDescription>You have it from the vendor. It is recorded with your name and the time.</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-3">
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+          <div className="flex flex-wrap items-center gap-2 rounded-sm border border-dashed border-border-strong p-3">
+            {file ? (
+              <span className="flex min-w-0 flex-1 items-center gap-1.5 text-small">
+                <span className="min-w-0 truncate">{file.name}</span>
+                <span className="text-xs text-text-3">{fileSize(file.size)}</span>
+                <Button type="button" variant="ghost" size="icon-xs" aria-label="Remove the file" onClick={() => setFile(null)}>
+                  <X aria-hidden />
+                </Button>
+              </span>
+            ) : (
+              <span className="flex-1 text-small text-text-3">Its file, if you have one: PDF or a photo, up to 25 MB.</span>
+            )}
+            <label className="relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-2.5 text-[12.5px] font-medium hover:bg-sunken">
+              <Paperclip aria-hidden className="size-3.5" /> {file ? "Choose another" : "Attach"}
+              <input
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                aria-label={`Attach ${d.label}`}
+                className="absolute inset-0 size-full cursor-pointer opacity-0"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  if (!f) return;
+                  const p = fileProblem(f);
+                  setError(p);
+                  if (!p) setFile(f);
+                }}
+              />
+            </label>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="doc-note" className="text-[13px] font-medium">
+              Note <span className="text-xs font-normal text-text-3">(optional)</span>
+            </label>
+            <textarea id="doc-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={cn(inputClass, "h-auto py-2")} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="ghost" disabled={pending} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            loading={pending}
+            onClick={() =>
+              start(async () => {
+                if (file) {
+                  const problem = await uploadProcurementFile({ table: "po_document_checks", recordId: d.id, kind: kindForDocument(d.label), file });
+                  if (problem) return setError(problem);
+                }
+                onDone(await confirmDocument(d.id, true, note));
+              })
+            }
+          >
+            <Check aria-hidden /> Mark received
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

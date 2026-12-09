@@ -154,7 +154,13 @@ export type PoDetail = PoRow & {
   /** Delivery and payment terms, payment mode, delivery method and the
    *  checklist (the SoMS PO, owner 28-11-2026). */
   deliveryTerms: string | null;
+  /** The text kept on the PO (older POs); the terms shown are written from
+   *  the schedule (poPaymentTermsText, owner 10-12-2026). */
   paymentTerms: string | null;
+  /** Anything about payment beyond the schedule. */
+  paymentNotes: string | null;
+  /** What the vendor said in the quotation (payment, warranty, delivery). */
+  quotationTerms: string | null;
   paymentMode: PaymentMode | null;
   deliveryMethod: DeliveryMethod | null;
   checklist: PoCheck[];
@@ -191,7 +197,12 @@ export type PoDetail = PoRow & {
 };
 
 const COLUMNS =
+  "id, code, status, vendor_id, requisition_id, quotation_id, total, subtotal, tax, deliver_by, expected_on, delivery_terms, payment_terms, payment_notes, payment_mode, delivery_method, checklist, delivery_address, terms, notes, issued_at, issued_by, sent_to, acknowledged_on, acknowledgement_ref, cancelled_reason, created_at";
+/** The same without payment_notes, for a database where the 10-12-2026
+ *  migration hasn't run yet: the PO pages still open (without the notes). */
+const COLUMNS_BEFORE_NOTES =
   "id, code, status, vendor_id, requisition_id, quotation_id, total, subtotal, tax, deliver_by, expected_on, delivery_terms, payment_terms, payment_mode, delivery_method, checklist, delivery_address, terms, notes, issued_at, issued_by, sent_to, acknowledged_on, acknowledgement_ref, cancelled_reason, created_at";
+const noNotesColumn = (e: { message: string } | null) => Boolean(e && /payment_notes/.test(e.message));
 
 async function myPoApprovals(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
   const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
@@ -200,10 +211,13 @@ async function myPoApprovals(supabase: Supabase, orgId: string): Promise<Map<str
 }
 
 export async function loadPurchaseOrders(supabase: Supabase, orgId: string): Promise<PoRow[]> {
-  const [{ data, error }, waiting] = await Promise.all([
+  const [first, waiting] = await Promise.all([
     supabase.from("purchase_orders").select(COLUMNS).eq("organization_id", orgId).order("created_at", { ascending: false }).limit(2000),
     myPoApprovals(supabase, orgId),
   ]);
+  const { data, error } = noNotesColumn(first.error)
+    ? await supabase.from("purchase_orders").select(COLUMNS_BEFORE_NOTES).eq("organization_id", orgId).order("created_at", { ascending: false }).limit(2000)
+    : first;
   if (error) throw new Error(`Could not load purchase orders: ${error.message}`);
   const rows = data ?? [];
   const [vendors, reqs] = await Promise.all([
@@ -230,7 +244,10 @@ export async function loadPurchaseOrders(supabase: Supabase, orgId: string): Pro
 }
 
 export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: string): Promise<PoDetail | null> {
-  const { data: p, error } = await supabase.from("purchase_orders").select(COLUMNS).eq("organization_id", orgId).eq("id", id).maybeSingle();
+  const first = await supabase.from("purchase_orders").select(COLUMNS).eq("organization_id", orgId).eq("id", id).maybeSingle();
+  const { data: p, error } = noNotesColumn(first.error)
+    ? await supabase.from("purchase_orders").select(COLUMNS_BEFORE_NOTES).eq("organization_id", orgId).eq("id", id).maybeSingle()
+    : first;
   if (error) throw new Error(`Could not load the purchase order: ${error.message}`);
   if (!p) return null;
   const [lines, vendor, req, quote, receipts, approvals, waiting, reqItems, issues] = await Promise.all([
@@ -241,7 +258,7 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
       .order("line_no"),
     supabase.from("vendors").select("name, contact_person, phone, email, address, gstin, alt_phone").eq("id", p.vendor_id).maybeSingle(),
     supabase.from("requisitions").select("code, title, status, department_id, requester_id, kind").eq("id", p.requisition_id).maybeSingle(),
-    supabase.from("quotations").select("code").eq("id", p.quotation_id).maybeSingle(),
+    supabase.from("quotations").select("code, terms").eq("id", p.quotation_id).maybeSingle(),
     supabase
       .from("goods_receipts")
       .select(
@@ -361,6 +378,8 @@ export async function loadPurchaseOrder(supabase: Supabase, orgId: string, id: s
     },
     deliveryTerms: p.delivery_terms,
     paymentTerms: p.payment_terms,
+    paymentNotes: "payment_notes" in p ? ((p.payment_notes as string | null) ?? null) : null,
+    quotationTerms: quote.data?.terms ?? null,
     paymentMode: (p.payment_mode as PaymentMode | null) ?? null,
     deliveryMethod: (p.delivery_method as DeliveryMethod | null) ?? null,
     checklist: readChecklist(p.checklist),

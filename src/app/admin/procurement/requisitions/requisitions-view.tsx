@@ -9,7 +9,8 @@ import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
+import { DetailDrawer, DrawerFacts, DrawerHeader, DrawerSection, DrawerTabs, StageBar } from "@/components/ui/detail-drawer";
+import { purchaseStages } from "@/lib/procurement-stages";
 import { inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
@@ -267,12 +268,13 @@ export function RequisitionsView({
         )}
       />
 
-      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} width={quotesFirst ? 960 : 640}>
+      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} layout="wide">
         {open && (
           <>
             <DrawerHeader
               id={open.code}
               title={open.title}
+              stages={<StageBar label="Where it stands" stages={purchaseStages(open.status, open.purchaseOrder?.status ?? null)} />}
               chips={
                 <>
                   <RequisitionChip status={open.status} />
@@ -315,8 +317,21 @@ export function RequisitionsView({
                 </>
               }
             />
-            <DrawerBody>
-              {quotesFirst && quotations}
+            {/* Owner, 10-12-2026: a wide window with the stages on top and the
+                parts in tabs, instead of one long drawer. */}
+            <DrawerTabs
+              key={open.id}
+              initial={quotesFirst ? "quotations" : "overview"}
+              tabs={[
+                {
+                  id: "overview",
+                  label: "Requisition",
+                  content: <>
+              {mine && open.purchaseOrder && open.serviceChecks[0]?.status === "waiting" && (
+                <DrawerSection title="For you to check">
+                  <CheckWork key={open.serviceChecks[0].id} checkId={open.serviceChecks[0].id} poId={open.purchaseOrder.id} photos={open.servicePhotos} where={[...new Set(open.items.flatMap((i) => (i.roomName ? [i.roomName] : [])))].join(", ") || null} />
+                </DrawerSection>
+              )}
               <DrawerSection title="Requisition">
                 <DrawerFacts
                   items={[
@@ -367,7 +382,24 @@ export function RequisitionsView({
                   </tbody>
                 </table>
               </DrawerSection>
-              {!quotesFirst && quotations}
+              {open.toRegister.length > 0 && (
+                <DrawerSection title="Assets to register">
+                  <p className="text-cell">
+                    {open.toRegister.length === 1
+                      ? "1 asset was issued and isn't on the asset list yet."
+                      : `${open.toRegister.length} assets were issued and aren't on the asset list yet.`}{" "}
+                    <Link href="/admin/procurement/assets-to-register">{mine ? "Register" : "See them"}</Link>
+                  </p>
+                </DrawerSection>
+              )}
+                  </>,
+                },
+                { id: "quotations", label: "Quotations", count: open.quotations.filter((q) => q.status === "received").length, content: quotations },
+                {
+                  id: "order",
+                  label: "Order and delivery",
+                  hidden: !(open.purchaseOrder || (isPm && open.status === "approved") || open.issues.length > 0 || open.documents.length > 0),
+                  content: <>
               {(open.purchaseOrder || (isPm && open.status === "approved")) && (
                 <DrawerSection title="Purchase order">
                   {open.purchaseOrder ? (
@@ -408,11 +440,6 @@ export function RequisitionsView({
                   )}
                 </DrawerSection>
               )}
-              {mine && open.purchaseOrder && open.serviceChecks[0]?.status === "waiting" && (
-                <DrawerSection title="For you to check">
-                  <CheckWork key={open.serviceChecks[0].id} checkId={open.serviceChecks[0].id} poId={open.purchaseOrder.id} photos={open.servicePhotos} where={[...new Set(open.items.flatMap((i) => (i.roomName ? [i.roomName] : [])))].join(", ") || null} />
-                </DrawerSection>
-              )}
               {open.issues.length > 0 && (
                 <DrawerSection title="Issued to the requester">
                   <ul className="flex flex-col gap-1.5 text-cell">
@@ -439,16 +466,13 @@ export function RequisitionsView({
                   </ul>
                 </DrawerSection>
               )}
-              {open.toRegister.length > 0 && (
-                <DrawerSection title="Assets to register">
-                  <p className="text-cell">
-                    {open.toRegister.length === 1
-                      ? "1 asset was issued and isn't on the asset list yet."
-                      : `${open.toRegister.length} assets were issued and aren't on the asset list yet.`}{" "}
-                    <Link href="/admin/procurement/assets-to-register">{mine ? "Register" : "See them"}</Link>
-                  </p>
-                </DrawerSection>
-              )}
+                  </>,
+                },
+                {
+                  id: "approvals",
+                  label: "Approvals and history",
+                  count: open.events.length,
+                  content: <>
               <DrawerSection title="Approvals">
                 {current.length === 0 ? (
                   <p className="text-small text-text-3">{open.status === "draft" ? "Not sent yet." : "No approval was needed."}</p>
@@ -485,7 +509,10 @@ export function RequisitionsView({
                   </ol>
                 )}
               </DrawerSection>
-            </DrawerBody>
+                  </>,
+                },
+              ]}
+            />
           </>
         )}
       </DetailDrawer>

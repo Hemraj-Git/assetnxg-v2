@@ -68,3 +68,15 @@ export function fileSize(bytes: number): string {
 }
 
 export const procurementFileHref = (path: string) => `/procurement-file?path=${encodeURIComponent(path)}`;
+
+/** The file kind for a document the vendor must provide, from its name
+ *  ("Warranty card" → warranty), so its file is filed the same way wherever
+ *  it is attached. */
+export function kindForDocument(label: string): ProcurementFileKind {
+  const l = label.toLowerCase();
+  if (/warrant|guarantee/.test(l)) return "warranty";
+  if (/manual|guide|msds|datasheet|data sheet/.test(l)) return "manual";
+  if (/delivery|challan|dispatch|packing/.test(l)) return "delivery_note";
+  if (/invoice|bill/.test(l)) return "invoice";
+  return "other";
+}

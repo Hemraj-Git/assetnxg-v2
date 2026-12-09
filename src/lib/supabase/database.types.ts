@@ -2008,6 +2008,7 @@ export type Database = {
           delivery_method: string | null
           delivery_terms: string | null
           payment_mode: string | null
+          payment_notes: string | null
           payment_terms: string | null
           acknowledged_on: string | null
           acknowledgement_recorded_by: string | null
@@ -2043,6 +2044,7 @@ export type Database = {
           delivery_method?: string | null
           delivery_terms?: string | null
           payment_mode?: string | null
+          payment_notes?: string | null
           payment_terms?: string | null
           acknowledged_on?: string | null
           acknowledgement_recorded_by?: string | null
@@ -2078,6 +2080,7 @@ export type Database = {
           delivery_method?: string | null
           delivery_terms?: string | null
           payment_mode?: string | null
+          payment_notes?: string | null
           payment_terms?: string | null
           acknowledged_on?: string | null
           acknowledgement_recorded_by?: string | null
@@ -4487,7 +4490,7 @@ export type Database = {
         Returns: string
       }
       update_po_terms: {
-        Args: { p_checklist: Json; p_delivery_method: string | null; p_delivery_terms: string | null; p_org: string; p_payment_mode: string | null; p_payment_terms: string | null; p_po: string }
+        Args: { p_checklist: Json; p_delivery_method: string | null; p_delivery_terms: string | null; p_org: string; p_payment_mode: string | null; p_payment_notes?: string | null; p_payment_terms: string | null; p_po: string }
         Returns: undefined
       }
       update_purchase_order: {

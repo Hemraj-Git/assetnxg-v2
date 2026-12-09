@@ -9,14 +9,15 @@ import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
+import { DetailDrawer, DrawerFacts, DrawerHeader, DrawerSection, DrawerTabs, StageBar } from "@/components/ui/detail-drawer";
+import { purchaseStages } from "@/lib/procurement-stages";
 import { DateField } from "@/components/ui/date-field";
 import { inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { cancelPurchaseOrder, decidePurchaseOrder, issuePurchaseOrder, recordAcknowledgement, submitPurchaseOrder, updatePurchaseOrder } from "@/lib/po-actions";
+import { cancelPurchaseOrder, decidePurchaseOrder, issuePurchaseOrder, submitPurchaseOrder, updatePurchaseOrder } from "@/lib/po-actions";
 import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, PO_STATUS_TONE, type ApprovalStatus, type PoStatus } from "@/lib/procurement";
 import type { PoDetail, PoRow } from "@/lib/purchase-orders-server";
 import type { SchedulePart } from "@/lib/payments";
@@ -65,7 +66,9 @@ const STEP_ICON: Record<ApprovalStatus, LucideIcon> = {
 };
 
 type Notice = { error: string | null; success: string | null };
-type Dialogs = "change" | "issue" | "ack" | "cancel" | "approve" | "send_back" | null;
+// The vendor confirming the order is a vendor update ("Confirmed the order"; the old "ack"
+// dialog had no button and was removed, 10-12-2026).
+type Dialogs = "change" | "issue" | "cancel" | "approve" | "send_back" | null;
 
 /** The open order's payments, documents and evaluation (owner, 01-12-2026). */
 export type PoExtras = {
@@ -229,12 +232,13 @@ export function PoView({
         )}
       />
 
-      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} width={640}>
+      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} layout="wide">
         {open && (
           <>
             <DrawerHeader
               id={open.code}
               title={open.vendorName}
+              stages={open.requisitionStatus ? <StageBar label="Where it stands" stages={purchaseStages(open.requisitionStatus, open.status)} /> : undefined}
               chips={
                 <>
                   <PoChip status={open.status} />
@@ -281,7 +285,12 @@ export function PoView({
                 </>
               }
             />
-            <DrawerBody>
+            {/* Owner, 10-12-2026: a wide window with the stages on top and the
+                parts in tabs, instead of thirteen sections in a drawer. */}
+            <DrawerTabs
+              key={open.id}
+              tabs={[
+                { id: "overview", label: "Order", content: <>
               <DrawerSection title="Purchase order">
                 <DrawerFacts
                   items={[
@@ -347,6 +356,8 @@ export function PoView({
                   </tbody>
                 </table>
               </DrawerSection>
+                  </> },
+                { id: "payment", label: "Payment", content: <>
               <DrawerSection title="Payment schedule">
                 <PaymentSection
                   key={open.id}
@@ -388,6 +399,13 @@ export function PoView({
                   </ol>
                 )}
               </DrawerSection>
+                  </> },
+                {
+                  id: "delivery",
+                  label: open.kind === "service" ? "Work and documents" : "Goods and documents",
+                  count: open.receipts.filter((g) => g.status !== "cancelled").length,
+                  hidden: NOT_SENT.includes(open.status),
+                  content: <>
               {!NOT_SENT.includes(open.status) && (
                 <DrawerSection title="Vendor updates">
                   <VendorUpdates key={open.id} po={open} canAct={canAct} timeZone={timeZone} onNotice={setNotice} />
@@ -403,6 +421,7 @@ export function PoView({
                   <ReceiptsSection
                     key={open.id}
                     po={open}
+                    documents={extras.documents}
                     access={receiptAccess}
                     inventory={inventory}
                     sparesOn={sparesOn}
@@ -436,6 +455,9 @@ export function PoView({
                   />
                 </DrawerSection>
               )}
+                  </>,
+                },
+                { id: "vendor", label: "Vendor and files", content: <>
               {(open.requisitionStatus === "completed" || extras.evaluation) && open.status !== "cancelled" && (
                 <DrawerSection title="Vendor evaluation">
                   <EvaluationSection
@@ -454,6 +476,8 @@ export function PoView({
               <DrawerSection title="Files">
                 <ProcurementFilesPanel table="purchase_orders" recordId={open.id} files={open.files} kinds={["acknowledgement", "other"]} canAdd={canAct} />
               </DrawerSection>
+                  </> },
+                { id: "terms", label: "Terms", content: <>
               <DrawerSection title="Delivery and payment">
                 <PoTerms key={open.id} po={open} schedule={extras.schedule} canChange={isPm && open.status === "draft"} choices={termChoices} onNotice={setNotice} />
               </DrawerSection>
@@ -461,7 +485,9 @@ export function PoView({
                 <p className="text-small whitespace-pre-line text-text-2">{open.terms ?? "None set. Add them under Procurement → PO terms, or here with “Change” while it is a draft."}</p>
                 {open.notes && <p className="text-small whitespace-pre-line text-text-2">Notes: {open.notes}</p>}
               </DrawerSection>
-            </DrawerBody>
+                  </> },
+              ]}
+            />
           </>
         )}
       </DetailDrawer>
@@ -485,20 +511,6 @@ export function PoView({
               </a>
             </Button>
           }
-        />
-      )}
-      {open && dialog === "ack" && (
-        <SimpleDialog
-          title={`Vendor acknowledged ${open.code}`}
-          description="When the vendor confirmed the order, and their reference if they gave one."
-          fields={[
-            { key: "on", label: "Acknowledged on", initial: today, required: true, date: true },
-            { key: "ref", label: "Their reference", initial: "", placeholder: "Optional" },
-          ]}
-          button="Record"
-          pending={busy}
-          onClose={() => setDialog(null)}
-          onConfirm={(v) => start(async () => finish(await recordAcknowledgement(open.id, v.on, v.ref)))}
         />
       )}
       {open && dialog === "cancel" && (
