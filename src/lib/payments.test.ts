@@ -15,6 +15,8 @@ import {
   readAmount,
   readPlanParts,
   scheduleProblem,
+  scheduleTermsText,
+  termsMissSchedule,
   totalPercent,
   vendorRatingText,
   vendorScore,
@@ -143,5 +145,30 @@ describe("documents and evaluation", () => {
     expect(earlierThan(list, "b")).toEqual([{ poId: "a" }]);
     expect(earlierThan(list, "a")).toEqual([]);
     expect(earlierThan(list, "not made yet")).toEqual(list);
+  });
+});
+
+describe("payment terms and the schedule (audit L16)", () => {
+  const t = (percent: number, due: SchedulePart["due"], daysAfter = 0, dueDate: string | null = null) => ({ percent, due, daysAfter, dueDate });
+  const plan = [t(30, "advance"), t(40, "on_delivery", 15), t(30, "after_receipt", 30)];
+
+  it("writes the terms from the schedule", () => {
+    expect(scheduleTermsText(plan)).toBe("30% in advance, before delivery; 40% on delivery, within 15 days; 30% after everything is received, within 30 days.");
+    expect(scheduleTermsText([t(100, "after_receipt", 30)], true)).toBe("100% after the work is accepted, within 30 days.");
+    expect(scheduleTermsText([t(33.33, "on_date", 0, "2027-01-31")])).toBe("33.33% on 31-01-2027.");
+    expect(scheduleTermsText([])).toBe("");
+  });
+
+  it("spots terms that leave out a share of the schedule", () => {
+    expect(termsMissSchedule("100% within 30 days of delivery and a correct invoice", plan)).toBe(true);
+    expect(termsMissSchedule(scheduleTermsText(plan), plan)).toBe(false);
+    expect(termsMissSchedule("30 % advance, 40 % on delivery, balance 30 % in 30 days", plan)).toBe(false);
+    expect(termsMissSchedule("100% within 30 days", [t(100, "after_receipt", 30)])).toBe(false);
+    // "30 days" or "130%" is not a 30% share.
+    expect(termsMissSchedule("Pay 40% and the rest within 30 days, 130% cap", plan)).toBe(true);
+    expect(termsMissSchedule("33.33% now", [t(3.33, "advance")])).toBe(true);
+    // Nothing written, or no schedule yet: nothing to compare.
+    expect(termsMissSchedule("", plan)).toBe(false);
+    expect(termsMissSchedule("100% within 30 days", [])).toBe(false);
   });
 });

@@ -455,7 +455,7 @@ export function PoView({
                 <ProcurementFilesPanel table="purchase_orders" recordId={open.id} files={open.files} kinds={["acknowledgement", "other"]} canAdd={canAct} />
               </DrawerSection>
               <DrawerSection title="Delivery and payment">
-                <PoTerms key={open.id} po={open} canChange={isPm && open.status === "draft"} choices={termChoices} onNotice={setNotice} />
+                <PoTerms key={open.id} po={open} schedule={extras.schedule} canChange={isPm && open.status === "draft"} choices={termChoices} onNotice={setNotice} />
               </DrawerSection>
               <DrawerSection title="Terms and conditions">
                 <p className="text-small whitespace-pre-line text-text-2">{open.terms ?? "None set. Add them under Procurement → PO terms, or here with “Change” while it is a draft."}</p>
