@@ -5,6 +5,7 @@ import { BellRing, KeyRound, LifeBuoy, LogOut, Monitor, Moon, Smartphone, Sun, V
 import { signOut } from "@/app/(auth)/sign-in/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CAPTCHA_ON, Captcha } from "@/components/ui/captcha";
 import { NewPasswordFields } from "@/components/ui/new-password-fields";
 import { PasswordInput } from "@/components/ui/password-input";
 import { changePassword, type PasswordState } from "@/lib/account-actions";
@@ -177,6 +178,7 @@ const passwordInitial: PasswordState = { error: null, success: null };
 
 function ChangePasswordDialog({ account, onClose }: { account: AccountSummary; onClose: () => void }) {
   const [state, action, pending] = useActionState(changePassword, passwordInitial);
+  const [human, setHuman] = useState(!CAPTCHA_ON);
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -203,12 +205,13 @@ function ChangePasswordDialog({ account, onClose }: { account: AccountSummary; o
               <PasswordInput id="current-password" name="current" autoComplete="current-password" required />
             </div>
             <NewPasswordFields email={account.email} name={account.name} idPrefix="change" />
+            <Captcha action="change_password" resetKey={state} onReady={setHuman} />
             <DialogFooter>
               {/* Cancel left, action right (canvas rule). */}
               <Button type="button" variant="secondary" onClick={onClose}>
                 Cancel
               </Button>
-              <Button type="submit" loading={pending}>
+              <Button type="submit" loading={pending} disabled={!human}>
                 Change password
               </Button>
             </DialogFooter>

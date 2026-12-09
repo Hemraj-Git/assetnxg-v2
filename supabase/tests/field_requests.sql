@@ -18,10 +18,10 @@ begin
        b as (insert into public.buildings (organization_id, campus_id, name) select org_a, id, 'Block A' from c returning id)
   insert into public.rooms (organization_id, building_id, name) select org_a, id, 'Lab 204' from b returning id into room_a;
 
-  execute 'set local role anon';
-  ok := public.guest_email_allowed('zz-test-a', ' RAVI@test.invalid ') = false and public.guest_email_allowed('zz-test-a', 'visitor@test.invalid') = true;
-  execute 'reset role';
-  label := 'before signing in: a staff email is refused for guest access, any other is fine';
+  ok := public.guest_email_allowed('zz-test-a', ' RAVI@test.invalid ') = false and public.guest_email_allowed('zz-test-a', 'visitor@test.invalid') = true
+    and not has_function_privilege('anon', 'public.guest_email_allowed(text, text)', 'execute')
+    and not has_function_privilege('authenticated', 'public.guest_email_allowed(text, text)', 'execute');
+  label := 'a staff email is refused for guest access, any other is fine; nobody outside the database can ask (09-12-2026)';
   report := report || case when ok then 'PASS ' else 'FAIL ' end || label || E'\n'; if ok then passed := passed + 1; else failed := failed + 1; end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', u_staff, 'role', 'authenticated', 'is_anonymous', false)::text, true);

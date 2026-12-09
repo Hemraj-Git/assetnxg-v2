@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { isConsoleRequest } from "@/lib/auth";
+import { CAPTCHA_MESSAGE, captchaToken, isCaptchaError } from "@/lib/captcha";
 import { passwordAcceptable } from "@/lib/password-rules";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
@@ -33,14 +34,14 @@ async function signedInPerson() {
   return { supabase, email: profile?.email ?? null, name: profile?.full_name ?? null };
 }
 
-async function currentPasswordIsRight(email: string, password: string): Promise<boolean> {
+async function currentPasswordIsRight(email: string, password: string, captcha: string | undefined): Promise<"right" | "wrong" | "captcha"> {
   const verifier = createPlainClient(supabaseUrl(), supabasePublishableKey(), {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const { error } = await verifier.auth.signInWithPassword({ email, password });
-  if (error) return false;
+  const { error } = await verifier.auth.signInWithPassword({ email, password, options: { captchaToken: captcha } });
+  if (error) return isCaptchaError(error) ? "captcha" : "wrong";
   await verifier.auth.signOut({ scope: "local" });
-  return true;
+  return "right";
 }
 
 function authError(code: string | undefined, message: string): string {
@@ -81,9 +82,9 @@ export async function changePassword(_prev: PasswordState, formData: FormData): 
 
   // Prove the current password with a throwaway client that stores nothing,
   // then end that extra session at once (scope "local" revokes only it).
-  if (!(await currentPasswordIsRight(person.email, current))) {
-    return { error: "Your current password is not right.", success: null };
-  }
+  const check = await currentPasswordIsRight(person.email, current, captchaToken(formData));
+  if (check === "captcha") return { error: CAPTCHA_MESSAGE, success: null };
+  if (check === "wrong") return { error: "Your current password is not right.", success: null };
 
   const { error } = await person.supabase.auth.updateUser({ password });
   if (error) return { error: authError(error.code, error.message), success: null };

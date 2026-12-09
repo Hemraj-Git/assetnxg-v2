@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CAPTCHA_ON, Captcha } from "@/components/ui/captcha";
 import { inputClass } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
 import { signIn, type SignInState } from "./actions";
@@ -14,6 +15,7 @@ const initial: SignInState = { error: null, email: "" };
 // "Forgot password?" beside the label, error as an alert at the top.
 export function SignInForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(signIn, initial);
+  const [human, setHuman] = useState(!CAPTCHA_ON);
   const errorId = "sign-in-error";
 
   return (
@@ -58,7 +60,8 @@ export function SignInForm({ next }: { next: string }) {
         />
       </div>
 
-      <Button type="submit" size="lg" className="h-11 w-full" loading={pending}>
+      <Captcha action="sign_in" resetKey={state} onReady={setHuman} />
+      <Button type="submit" size="lg" className="h-11 w-full" loading={pending} disabled={!human}>
         Sign in
       </Button>
     </form>

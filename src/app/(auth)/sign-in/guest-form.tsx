@@ -3,6 +3,7 @@
 import { useActionState, useState, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CAPTCHA_ON, Captcha } from "@/components/ui/captcha";
 import { inputClass } from "@/components/ui/field";
 import { cn } from "cn";
 import { guestSignIn, type GuestState } from "./actions";
@@ -35,6 +36,7 @@ export function AccessTabs({ staff, guest }: { staff: ReactNode; guest: ReactNod
 
 export function GuestForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(guestSignIn, initial);
+  const [human, setHuman] = useState(!CAPTCHA_ON);
   const field = (id: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement>) => (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-[13px] leading-[18px] font-medium">
@@ -51,7 +53,8 @@ export function GuestForm({ next }: { next: string }) {
       {field("name", "Full name", { autoComplete: "name", maxLength: 120, defaultValue: state.name })}
       {field("email", "Email", { type: "email", autoComplete: "email", required: true, maxLength: 200, defaultValue: state.email })}
       {field("phone", "Mobile number", { type: "tel", inputMode: "tel", autoComplete: "tel", required: true, maxLength: 30, defaultValue: state.phone })}
-      <Button type="submit" size="lg" className="h-11 w-full" loading={pending}>
+      <Captcha action="guest" resetKey={state} onReady={setHuman} />
+      <Button type="submit" size="lg" className="h-11 w-full" loading={pending} disabled={!human}>
         Continue as a guest
       </Button>
       <p className="text-xs text-text-3">Coming back? Use the same email to see your earlier requests.</p>
