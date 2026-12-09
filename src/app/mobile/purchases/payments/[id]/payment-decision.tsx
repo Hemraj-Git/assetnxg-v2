@@ -1,8 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Check, Undo2, X } from "lucide-react";
-import { BottomSheet, Button, TextAreaField, Toast } from "@/components/field";
+import { Check, CircleCheck, Undo2, X } from "lucide-react";
+import { BottomSheet, Button, Card, TextAreaField, Toast } from "@/components/field";
 import { decidePayment } from "@/lib/payment-actions";
 
 type Decision = "approve" | "send_back" | "reject";
@@ -18,6 +19,10 @@ export function PaymentDecision({ code, approvalId, amount, vendor }: { code: st
   const [tried, setTried] = useState(false);
   const [toast, setToast] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [busy, start] = useTransition();
+  // Once decided, the buttons go at once (a second tap would fail) and the
+  // page reloads to show the next step (audit L14, 08-12-2026).
+  const [decided, setDecided] = useState<string | null>(null);
+  const router = useRouter();
   const t = sheet ? SHEET[sheet] : null;
   const open = (d: Decision) => {
     setRemarks("");
@@ -26,19 +31,26 @@ export function PaymentDecision({ code, approvalId, amount, vendor }: { code: st
   };
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <Button icon={Check} onClick={() => open("approve")}>
-          Approve {amount}
-        </Button>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" icon={Undo2} onClick={() => open("send_back")}>
-            Send back
+      {decided ? (
+        <Card className="flex-row items-center gap-3 border-success-tint bg-success-tint">
+          <CircleCheck className="h-6 w-6 shrink-0 text-success" strokeWidth={2.25} aria-hidden />
+          <p role="status" className="m-0 text-base font-semibold text-success">{decided}</p>
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Button icon={Check} onClick={() => open("approve")}>
+            Approve {amount}
           </Button>
-          <Button variant="secondary" icon={X} onClick={() => open("reject")}>
-            Reject
-          </Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" icon={Undo2} onClick={() => open("send_back")}>
+              Send back
+            </Button>
+            <Button variant="secondary" icon={X} onClick={() => open("reject")}>
+              Reject
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
       {sheet && t ? (
         <BottomSheet title={`${t.title} ${code}`} onClose={() => !busy && setSheet(null)} preventClose={busy}>
           <div className="flex flex-col gap-4">
@@ -63,8 +75,11 @@ export function PaymentDecision({ code, approvalId, amount, vendor }: { code: st
                 if (t.required && !remarks.trim()) return;
                 start(async () => {
                   const r = await decidePayment(approvalId, sheet, remarks);
-                  setToast(r.error ? { tone: "error", text: r.error } : { tone: "success", text: r.success ?? "Done." });
-                  if (!r.error) setSheet(null);
+                  if (r.error) return setToast({ tone: "error", text: r.error });
+                  setSheet(null);
+                  setToast(null);
+                  setDecided(r.success ?? "Done.");
+                  router.refresh();
                 });
               }}
             >
