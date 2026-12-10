@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { Ban, CircleCheck, CircleDashed, CircleX, Hourglass, RotateCcw, TriangleAlert, Undo2, Wallet, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -53,6 +53,32 @@ function Remarks({ id, label, value, onChange, max = 1000 }: { id: string; label
   );
 }
 
+/** A form shown as a dialog, or inline on the purchase file (owner,
+ *  10-12-2026: the purchase file does its work in place, not in windows). */
+function FormShell({ inline, title, description, pending, onClose, footer, children }: { inline: boolean; title: string; description: ReactNode; pending: boolean; onClose: () => void; footer: ReactNode; children: ReactNode }) {
+  if (inline) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-small text-text-2">{description}</p>
+        {children}
+        <div className="flex flex-wrap justify-end gap-2">{footer}</div>
+      </div>
+    );
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle className="text-card-title">{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-4">{children}</div>
+        <DialogFooter>{footer}</DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** The Procurement Manager asks for a part to be paid, or changes a request
  *  that was sent back and sends it again. */
 export function RequestPaymentDialog({
@@ -61,10 +87,12 @@ export function RequestPaymentDialog({
   currency,
   target,
   initial,
+  inline = false,
   onClose,
   onDone,
 }: {
   title: string;
+  inline?: boolean;
   /** What can be asked for. */
   left: number;
   currency: string;
@@ -83,28 +111,18 @@ export function RequestPaymentDialog({
   const read = readAmount(amount, left);
   const problem = "error" in read ? read.error : null;
   return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">{title}</DialogTitle>
-          <DialogDescription>
-            It goes for approval, then to Accounts to pay. Up to {currency} {formatAmount(left)}.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          <TextField label={`Amount (${currency})`} name="rp-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} error={tried ? (problem ?? undefined) : undefined} className="sm:max-w-56" />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField label="Invoice or proforma number" name="rp-invoice" optional maxLength={80} value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
-            <DateField label="Invoice date" name="rp-date" optional value={invoiceDate} onChange={setInvoiceDate} />
-          </div>
-          <Remarks id="rp-remarks" label="Remarks" value={remarks} onChange={setRemarks} />
-          <p className="text-xs text-text-3">Add the invoice or proforma to the payment once it is made.</p>
-        </div>
-        <DialogFooter>
+    <FormShell
+      inline={inline}
+      title={title}
+      pending={pending}
+      onClose={onClose}
+      description={<>It goes for approval, then to Accounts to pay. Up to {currency} {formatAmount(left)}.</>}
+      footer={<>
+          {!inline && (
           <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
             Back
           </Button>
+          )}
           <Button
             type="button"
             loading={pending}
@@ -121,9 +139,17 @@ export function RequestPaymentDialog({
           >
             {"paymentId" in target ? "Send again" : "Send for approval"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </>}
+    >
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+          <TextField label={`Amount (${currency})`} name="rp-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} error={tried ? (problem ?? undefined) : undefined} className="sm:max-w-56" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField label="Invoice or proforma number" name="rp-invoice" optional maxLength={80} value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
+            <DateField label="Invoice date" name="rp-date" optional value={invoiceDate} onChange={setInvoiceDate} />
+          </div>
+          <Remarks id="rp-remarks" label="Remarks" value={remarks} onChange={setRemarks} />
+          <p className="text-xs text-text-3">Add the invoice or proforma to the payment once it is made.</p>
+    </FormShell>
   );
 }
 
@@ -138,10 +164,12 @@ export function RecordPaymentDialog({
   left,
   currency,
   today,
+  inline = false,
   onClose,
   onDone,
 }: {
   paymentId: string;
+  inline?: boolean;
   code: string;
   vendorName: string;
   bankDetails: string | null;
@@ -169,15 +197,35 @@ export function RecordPaymentDialog({
   const refProblem = mode !== "cash" && !reference.trim() ? "Needed, e.g. the UTR or cheque number." : null;
   const net = "value" in read && tdsValue !== "bad" ? Math.round((read.value - (tdsValue ?? 0)) * 100) / 100 : null;
   return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">Record a payment on {code}</DialogTitle>
-          <DialogDescription>
-            {vendorName} · {currency} {formatAmount(left)} to pay
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
+    <FormShell
+      inline={inline}
+      title={`Record a payment on ${code}`}
+      pending={pending}
+      onClose={onClose}
+      description={<>{vendorName} · {currency} {formatAmount(left)} to pay</>}
+      footer={<>
+          {!inline && (
+          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+            Back
+          </Button>
+          )}
+          <Button
+            type="button"
+            loading={pending}
+            onClick={() => {
+              setTried(true);
+              if ("error" in read || tdsProblem || refProblem) return;
+              start(async () => {
+                const r = await recordPayment(paymentId, { paidOn, mode, reference, gross, tds, remarks });
+                if (r.error) setError(r.error);
+                else onDone(r);
+              });
+            }}
+          >
+            Record the payment
+          </Button>
+      </>}
+    >
           {error && <FormMessage tone="error">{error}</FormMessage>}
           {bankDetails && (
             <p className="rounded-sm border border-border bg-sunken p-2.5 text-small whitespace-pre-line">
@@ -198,28 +246,6 @@ export function RecordPaymentDialog({
               Goes to the vendor: {currency} {formatAmount(net)}
             </p>
           )}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            onClick={() => {
-              setTried(true);
-              if ("error" in read || tdsProblem || refProblem) return;
-              start(async () => {
-                const r = await recordPayment(paymentId, { paidOn, mode, reference, gross, tds, remarks });
-                if (r.error) setError(r.error);
-                else onDone(r);
-              });
-            }}
-          >
-            Record the payment
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </FormShell>
   );
 }

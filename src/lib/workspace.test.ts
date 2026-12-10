@@ -40,7 +40,7 @@ describe("a field-app address on a computer", () => {
     expect(to("/mobile/purchases/new")).toBe("/admin/procurement/requisitions?create=1");
     expect(to(`/mobile/purchases/${id}`)).toBe(`/admin/procurement/${id}`);
     expect(to(`/mobile/purchases/po/${id}`)).toBe(`/admin/procurement/${id}`);
-    expect(to(`/mobile/purchases/payments/${id}`, true)).toBe(`/admin/procurement/payments?open=${id}`);
+    expect(to(`/mobile/purchases/payments/${id}`, true)).toBe(`/admin/procurement/${id}`);
     expect(to("/mobile/requests")).toBe("/admin/my-requests");
     expect(to(`/mobile/requests/${id}`)).toBe(`/admin/my-requests?open=${id}`);
     expect(to("/mobile")).toBe("/admin");
@@ -68,7 +68,7 @@ describe("an alert on the desktop, for staff", () => {
     expect(staffAlertHref("requisitions", id, staff)).toBe(`/admin/procurement/${id}`);
     expect(staffAlertHref("purchase_orders", id, staff)).toBe(`/admin/procurement/${id}`);
     expect(staffAlertHref("purchase_orders", id, { procurement: true })).toBe(`/admin/procurement/${id}`);
-    expect(staffAlertHref("payment_requests", id, { procurement: true })).toBe(`/admin/procurement/payments?open=${id}`);
+    expect(staffAlertHref("payment_requests", id, { procurement: true })).toBe(`/admin/procurement/${id}`);
     expect(staffAlertHref("payment_requests", id, staff)).toBe(onPhoneHref(`/mobile/purchases/payments/${id}`));
     expect(staffAlertHref("service_requests", id, staff)).toBe(`/admin/my-requests?open=${id}`);
     expect(staffAlertHref("work_orders", id, staff)).toBe(onPhoneHref(`/mobile/jobs/${id}`));

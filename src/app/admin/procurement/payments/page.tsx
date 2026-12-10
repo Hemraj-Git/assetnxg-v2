@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireRequisitionsDesk } from "@/lib/auth";
 import { formatDate, todayIso } from "@/lib/dates";
@@ -34,6 +35,8 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
   // Each role starts on its own list.
   const start: PaymentView = isPm ? "to_request" : all.some((p) => p.myApprovalId) ? "waiting" : isAccounts ? "to_pay" : "all";
   const wanted = typeof query.open === "string" && isId(query.open) ? query.open : null;
+  // Payments are shown and done on the purchase file (owner, 10-12-2026).
+  if (wanted) redirect(`/admin/procurement/${wanted}`);
   const target = wanted ? all.find((p) => p.id === wanted) : undefined;
   const asked = parsePaymentView(query.view);
   // A notice opens one payment: the list it is on comes with it.

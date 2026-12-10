@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { journeyAt, myTasks, purchaseJourney, startSection, whoIsNext, type TaskInput, type WhoInput } from "./purchase-file";
+import { itemChange, itemProblemText, journeyAt, myTasks, purchaseJourney, startSection, whoIsNext, type TaskInput, type WhoInput } from "./purchase-file";
 
 const states = (i: Parameters<typeof purchaseJourney>[0]) => purchaseJourney(i).map((s) => `${s.key}:${s.state}`).join(" ");
 
@@ -98,7 +98,11 @@ describe("my tasks", () => {
   const keys = (x: Partial<TaskInput>) => myTasks({ ...t, ...x }).map((k) => k.key);
 
   it("puts what can be done now before waiting on the vendor", () => {
-    expect(keys({ hasDraftReceipt: true, toStock: 2, toIssue: 1, documentsPending: 1 })).toEqual(["mark_received", "stock", "issue", "documents"]);
+    expect(keys({ poStatus: "part_received", hasDraftReceipt: true, toStock: 2, toIssue: 1, documentsPending: 1 })).toEqual(["mark_received", "stock", "issue", "documents"]);
+    // Documents come with the goods: not asked for before anything arrives.
+    expect(keys({ documentsPending: 1 })).toEqual(["receive"]);
+    // The Manager asks for a due payment before doing the store work.
+    expect(keys({ poStatus: "received", isPm: true, toReceive: false, toStock: 1, partsToAsk: 1 })).toEqual(["ask_payment", "stock"]);
     expect(keys({})).toEqual(["receive"]);
     expect(startSection(myTasks({ ...t }), "delivery")).toBe("delivery");
   });
@@ -131,5 +135,23 @@ describe("my tasks", () => {
   it("opens on the step it is at when nothing waits for me", () => {
     expect(startSection([], "approval")).toBe("approvals");
     expect(startSection([], "all")).toBe("payments");
+  });
+});
+
+describe("the HOD changes items", () => {
+  const item = { id: "i1", quantity: 6, description: "Digital multimeter", specs: "True RMS", itemType: "asset" };
+  const d = (x: Partial<{ quantity: string; description: string; specs: string }>) => ({ quantity: "6", description: "Digital multimeter", specs: "True RMS", ...x });
+  it("sends only what changed", () => {
+    expect(itemChange(item, d({}))).toBeNull();
+    expect(itemChange(item, d({ quantity: "6.00" }))).toBeNull();
+    expect(itemChange(item, d({ quantity: "4" }))).toEqual({ id: "i1", quantity: "4" });
+    expect(itemChange(item, d({ specs: "True RMS, CAT III" }))).toEqual({ id: "i1", specs: "True RMS, CAT III" });
+    expect(itemChange({ ...item, specs: null }, d({ specs: "  " }))).toBeNull();
+  });
+  it("checks each item as the database does", () => {
+    expect(itemProblemText(item, d({ quantity: "4.5" }))).toBe("Assets are whole units.");
+    expect(itemProblemText({ itemType: "consumable" }, d({ quantity: "4.5" }))).toBeNull();
+    expect(itemProblemText(item, d({ quantity: "0" }))).toBe("Enter how many (up to 2 decimals).");
+    expect(itemProblemText(item, d({ description: " " }))).toBe("Say what is needed.");
   });
 });

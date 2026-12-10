@@ -253,6 +253,11 @@ export function myTasks(t: TaskInput): MyTask[] {
     if (t.canAct && po === "approved") add("po_send", "Send the purchase order to the vendor", "order");
   }
   if (t.mine && t.serviceCheck === "waiting") add("check_work", "Your turn: check the work", "delivery");
+  // Payments before the store work: the Manager also does the Executive's
+  // work, but asking for a due payment is theirs alone.
+  if (t.paymentsToApprove > 0) add("approve_payment", `Your turn: approve ${t.paymentsToApprove === 1 ? "a payment" : `${t.paymentsToApprove} payments`}`, "payments");
+  if (t.paymentsToPay > 0) add("pay", `A payment is approved: record ${t.paymentsToPay === 1 ? "it" : "them"}`, "payments");
+  if (t.isPm && t.partsToAsk > 0) add("ask_payment", `A payment is due: ask for ${t.partsToAsk === 1 ? "it" : `the ${t.partsToAsk} parts`}`, "payments");
   const sent = po !== null && WITH_VENDOR.includes(po);
   if (t.canAct && sent && t.kind === "goods") {
     if (t.hasDraftReceipt) add("mark_received", "Check the delivery and mark it received", "delivery");
@@ -264,10 +269,8 @@ export function myTasks(t: TaskInput): MyTask[] {
     if (t.serviceCheck === "done") add("service_mark", "The work is accepted: mark it received", "delivery");
   }
   if (t.mine && t.toRegisterMine > 0) add("register", `Register the asset${t.toRegisterMine === 1 ? "" : "s"} you received (${t.toRegisterMine})`, "delivery");
-  if (t.paymentsToApprove > 0) add("approve_payment", `Your turn: approve ${t.paymentsToApprove === 1 ? "a payment" : `${t.paymentsToApprove} payments`}`, "payments");
-  if (t.paymentsToPay > 0) add("pay", `A payment is approved: record ${t.paymentsToPay === 1 ? "it" : "them"}`, "payments");
-  if (t.isPm && t.partsToAsk > 0) add("ask_payment", `A payment is due: ask for ${t.partsToAsk === 1 ? "it" : `the ${t.partsToAsk} parts`}`, "payments");
-  if (t.canAct && t.status === "ordered" && t.documentsPending > 0) add("documents", `Documents still to receive (${t.documentsPending})`, "documents");
+  if (t.canAct && t.status === "ordered" && t.documentsPending > 0 && (po === "part_received" || po === "received" || t.serviceCheck === "done"))
+    add("documents", `Documents still to receive (${t.documentsPending})`, "documents");
   // Waiting on the vendor: listed after anything that can be done now.
   if (t.canAct && sent && t.kind === "goods" && !t.hasDraftReceipt && t.toReceive) add("receive", "Record the goods when they arrive", "delivery");
   if (t.canAct && sent && t.kind === "service" && po !== "received" && t.serviceCheck !== "waiting" && t.serviceCheck !== "not_satisfactory" && t.serviceCheck !== "done")
@@ -297,3 +300,32 @@ export function startSection(tasks: readonly MyTask[], at: JourneyKey | "all"): 
   };
   return at === "all" ? "payments" : bySTEP[at];
 }
+
+// ── The HOD changes items (owner, 10-12-2026) ────────────────────────────
+
+/** An item as the HOD edits it. */
+export type ItemDraftEdit = { quantity: string; description: string; specs: string };
+/** What the HOD changed on one item (only those fields), for the database. */
+export type ItemEdit = { id: string; quantity?: string; description?: string; specs?: string };
+
+const QTY = /^\d{1,9}(\.\d{1,2})?$/;
+
+/** What changed on one item, or null. */
+export function itemChange(item: { id: string; quantity: number; description: string; specs: string | null }, d: ItemDraftEdit): ItemEdit | null {
+  const out: ItemEdit = { id: item.id };
+  if (d.quantity.trim() !== "" && Number(d.quantity) !== Number(item.quantity)) out.quantity = d.quantity.trim();
+  if (d.description.trim() !== item.description) out.description = d.description.trim();
+  if ((d.specs.trim() || null) !== (item.specs ?? null)) out.specs = d.specs.trim();
+  return Object.keys(out).length > 1 ? out : null;
+}
+
+/** A problem with one item's draft, or null. */
+export function itemProblemText(item: { itemType: string }, d: ItemDraftEdit): string | null {
+  if (!QTY.test(d.quantity.trim()) || Number(d.quantity) <= 0) return "Enter how many (up to 2 decimals).";
+  if (item.itemType === "asset" && !Number.isInteger(Number(d.quantity))) return "Assets are whole units.";
+  if (!d.description.trim()) return "Say what is needed.";
+  if (d.description.trim().length > 300) return "Up to 300 characters.";
+  if (d.specs.trim().length > 1000) return "Keep the specification under 1,000 characters.";
+  return null;
+}
+

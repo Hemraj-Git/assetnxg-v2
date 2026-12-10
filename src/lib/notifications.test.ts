@@ -45,7 +45,7 @@ describe("filterNotifications", () => {
 describe("notificationHref", () => {
   it("opens the record on its page", () => {
     expect(notificationHref("work_orders", "abc")).toBe("/admin/work-orders?open=abc");
-    expect(notificationHref("payment_requests", "p1")).toBe("/admin/procurement/payments?open=p1");
+    expect(notificationHref("payment_requests", "p1")).toBe("/admin/procurement/p1");
     expect(notificationHref("rooms", "r1")).toBe("/admin/locations?open=r1");
   });
 

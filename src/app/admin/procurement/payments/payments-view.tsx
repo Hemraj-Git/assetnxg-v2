@@ -201,7 +201,7 @@ export function PaymentsView({
           defaults={PAYMENTS_TABLE}
           searchPlaceholder="Search number, vendor or purchase order"
           openRowId={open?.id ?? null}
-          onOpenRow={(r) => go({ open: open?.id === r.id ? null : r.id, view: view === startView ? null : view })}
+          onOpenRow={(r) => router.push(`/admin/procurement/${encodeURIComponent(r.poCode)}`)}
           empty={
             <TableMessage icon={Wallet}>
               {view === "to_request"

@@ -48,7 +48,7 @@ export const onPhoneHref = (path: string) => `/admin/on-phone?to=${encodeURIComp
 export function desktopHref(pathname: string, who: { procurement: boolean }): string {
   const id = (base: string) => new RegExp(`^${base}/(${UUID})$`, "i").exec(pathname)?.[1] ?? null;
   const payment = id("/mobile/purchases/payments");
-  if (payment) return who.procurement ? `/admin/procurement/payments?open=${payment}` : onPhoneHref(pathname);
+  if (payment) return who.procurement ? `/admin/procurement/${payment}` : onPhoneHref(pathname);
   const po = id("/mobile/purchases/po");
   if (po) return `/admin/procurement/${po}`;
   const purchase = id("/mobile/purchases");
@@ -74,7 +74,7 @@ export function staffAlertHref(refTable: string | null, refId: string | null, wh
       // The purchase file (owner, 10-12-2026): one page, whoever opens it.
       return id ? `/admin/procurement/${id}` : who.procurement ? "/admin/procurement/purchase-orders" : "/admin/procurement/requisitions";
     case "payment_requests":
-      if (who.procurement) return id ? `/admin/procurement/payments?open=${id}` : "/admin/procurement/payments";
+      if (who.procurement) return id ? `/admin/procurement/${id}` : "/admin/procurement/payments";
       return id ? onPhoneHref(`/mobile/purchases/payments/${id}`) : null;
     case "service_requests":
       return id ? `/admin/my-requests?open=${id}` : "/admin/my-requests";

@@ -4154,6 +4154,10 @@ export type Database = {
         Args: { p_approval: string; p_decision: string; p_org: string; p_remarks: string | null }
         Returns: Database['public']['Enums']['requisition_status']
       }
+      amend_need_and_approve: {
+        Args: { p_approval: string; p_items: Json; p_org: string; p_reason: string }
+        Returns: Database['public']['Enums']['requisition_status']
+      }
       choose_quotation: {
         Args: { p_org: string; p_quote: string; p_reason: string }
         Returns: Database['public']['Enums']['requisition_status']

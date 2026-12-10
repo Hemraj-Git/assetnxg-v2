@@ -7,7 +7,7 @@ import { isId } from "@/lib/form-actions";
 import { currencySymbol } from "@/lib/money";
 import { nextStep } from "@/lib/next-step";
 import { earlierThan, readPlanParts, vendorScore, type PartDraft } from "@/lib/payments";
-import { loadDocumentChecks, loadEvaluations, loadPayments, loadSchedule, type DocumentCheck, type Evaluation, type PaymentRow } from "@/lib/payments-server";
+import { loadDocumentChecks, loadEvaluations, loadPayment, loadPayments, loadSchedule, type DocumentCheck, type Evaluation, type PaymentDetail, type PaymentRow } from "@/lib/payments-server";
 import type { CheckHeading, TermSection } from "@/lib/procurement";
 import { loadPurchaseOrder, type PoDetail } from "@/lib/purchase-orders-server";
 import { loadRequisition, type RequisitionDetail } from "@/lib/requisitions-server";
@@ -28,6 +28,8 @@ export type PurchaseFileData = {
   po: PoDetail | null;
   schedule: SchedulePart[];
   payments: PaymentRow[];
+  /** Each payment request in full: approvals, payments made, files. */
+  paymentDetails: PaymentDetail[];
   documents: DocumentCheck[];
   evaluation: Evaluation | null;
   previous: { average: number; count: number } | null;
@@ -63,9 +65,18 @@ export async function resolvePurchaseRef(supabase: Supabase, orgId: string, ref:
   const key = isId(r) ? "id" : "code";
   const req = await supabase.from("requisitions").select("id, code").eq("organization_id", orgId).eq(key, r).maybeSingle();
   if (req.data) return req.data;
-  const po = await supabase.from("purchase_orders").select("requisition_id").eq("organization_id", orgId).eq(key, r).maybeSingle();
-  if (!po.data?.requisition_id) return null;
-  const via = await supabase.from("requisitions").select("id, code").eq("organization_id", orgId).eq("id", po.data.requisition_id).maybeSingle();
+  let poId: string | null = null;
+  const po = await supabase.from("purchase_orders").select("id").eq("organization_id", orgId).eq(key, r).maybeSingle();
+  if (po.data) poId = po.data.id;
+  else {
+    // A payment request (an alert or an older link): its purchase order.
+    const pay = await supabase.from("payment_requests").select("po_id").eq("organization_id", orgId).eq(key, r).maybeSingle();
+    poId = pay.data?.po_id ?? null;
+  }
+  if (!poId) return null;
+  const order = await supabase.from("purchase_orders").select("requisition_id").eq("organization_id", orgId).eq("id", poId).maybeSingle();
+  if (!order.data?.requisition_id) return null;
+  const via = await supabase.from("requisitions").select("id, code").eq("organization_id", orgId).eq("id", order.data.requisition_id).maybeSingle();
   return via.data ?? null;
 }
 
@@ -101,6 +112,7 @@ export async function loadPurchaseFile(member: Member, requisitionId: string): P
   ]);
 
   // The vendor's ratings: shown to the procurement roles and Admins.
+  const paymentDetails = (await Promise.all(payments.map((p) => loadPayment(supabase, org, p.id, ctx.user.id)))).filter((p): p is PaymentDetail => p !== null);
   const forVendor = po && (canAct || access.admin || showPayments) ? await loadEvaluations(supabase, org, { vendorIds: [po.vendorId] }) : [];
   const score = po ? vendorScore(earlierThan(forVendor, po.id).map((e) => e.ratings)) : null;
   const today = todayIso(ctx.timeZone);
@@ -111,6 +123,7 @@ export async function loadPurchaseFile(member: Member, requisitionId: string): P
     po,
     schedule,
     payments,
+    paymentDetails,
     documents,
     evaluation: po ? (forVendor.find((e) => e.poId === po.id) ?? null) : null,
     previous: score ? { average: score.average, count: score.count } : null,

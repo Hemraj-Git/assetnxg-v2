@@ -10,7 +10,7 @@ import { NoticeToast } from "@/components/ui/notice-toast";
 import { CheckWork } from "@/components/procurement/check-work";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { DOCUMENT_STATUS_LABEL, documentsText, isDue, leftToRequest } from "@/lib/payments";
+import { DOCUMENT_STATUS_LABEL, documentsText, dueText, isDue, leftToRequest } from "@/lib/payments";
 import { ITEM_TYPE_LABEL, PO_STATUS_LABEL, URGENT_BASIS_LABEL, isWithdrawable, quoteExpired, sendBackText, urgentClock } from "@/lib/procurement";
 import { journeyAt, myTasks, purchaseJourney, startSection, whoIsNext, WAITING_ON_VENDOR, type JourneyKey, type MyTask, type SectionKey } from "@/lib/purchase-file";
 import type { PurchaseFileData } from "@/lib/purchase-file-server";
@@ -33,6 +33,10 @@ import { QuotationsSection } from "../requisitions/quotations-section";
 import { RequisitionDialog } from "../requisitions/requisition-dialog";
 import { DecideDialog, Steps } from "../requisitions/requisitions-view";
 import { JourneyBar } from "./journey-bar";
+import { Decide, type Decision } from "./decide";
+import { NeedDecision } from "./change-items";
+import { PaymentCard, canPay } from "./payment-requests";
+import { RequestPaymentDialog } from "../payment-parts";
 
 type Notice = { error: string | null; success: string | null };
 
@@ -278,7 +282,7 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
             onPoSend={(to) => run(() => issuePurchaseOrder(po!.id, to))}
             goTo={goTo}
             expiredChosen={Boolean(chosen && quoteExpired(chosen.validUntil, data.todayIso))}
-            payments={{ mine: myPayments.map((p) => ({ id: p.id, code: p.code, label: `${p.partLabel} · ${money(p.amount)}` })), toPay: toPay.map((p) => ({ id: p.id, code: p.code, label: `${p.partLabel} · ${money(p.amount - p.paid)}` })) }}
+            onNotice={setNotice}
           />
         )}
       />
@@ -547,19 +551,13 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
               onToggle={toggle}
               summary={`${money(payments.reduce((n, p) => n + p.paid, 0))} of ${money(po.total)} paid`}
             >
-              <PaymentSection key={po.id} po={po} schedule={schedule} payments={payments} plans={plans} isPm={roles.isPm} currency={currency} today={data.todayIso} onNotice={setNotice} />
-              {payments.length > 0 && (
-                <p className="text-small text-text-2">
-                  To approve or record a payment, open it:{" "}
-                  {payments.map((p, i) => (
-                    <span key={p.id}>
-                      {i > 0 ? ", " : ""}
-                      <Link href={`/admin/procurement/payments?open=${p.id}`} className="id">
-                        {p.code}
-                      </Link>
-                    </span>
+              <PaymentSection key={po.id} po={po} schedule={schedule} payments={payments} plans={plans} isPm={roles.isPm} currency={currency} today={data.todayIso} listPayments={false} onNotice={setNotice} />
+              {data.paymentDetails.length > 0 && (
+                <Sub title={`Payment requests (${data.paymentDetails.length})`}>
+                  {data.paymentDetails.map((p) => (
+                    <PaymentCard key={p.id} p={p} who={{ isPm: roles.isPm, isAccounts: roles.isAccounts }} currency={currency} timeZone={timeZone} today={data.today} onNotice={setNotice} />
                   ))}
-                </p>
+                </Sub>
               )}
             </Section>
           )}
@@ -778,7 +776,6 @@ function NextStepPanel({
   );
 }
 
-type Decision = "approve" | "send_back" | "reject";
 
 function TaskBody({
   task,
@@ -786,7 +783,7 @@ function TaskBody({
   busy,
   chosenText,
   expiredChosen,
-  payments,
+  onNotice,
   onDecide,
   onPoDecide,
   onSubmit,
@@ -803,7 +800,7 @@ function TaskBody({
   busy: boolean;
   chosenText: string | null;
   expiredChosen: boolean;
-  payments: { mine: { id: string; code: string; label: string }[]; toPay: { id: string; code: string; label: string }[] };
+  onNotice: (n: Notice) => void;
   onDecide: (d: Decision, remarks: string) => void;
   onPoDecide: (d: "approve" | "send_back", remarks: string) => void;
   onSubmit: () => void;
@@ -819,12 +816,16 @@ function TaskBody({
   switch (task.key) {
     case "decide_need":
       return (
-        <Decide
-          busy={busy}
-          intro={`${req.requesterName} asks for ${req.items.length} item${req.items.length === 1 ? "" : "s"}${req.justification ? `: “${req.justification}”` : "."}`}
-          sendBackLabel={`Send back to ${req.requesterName}`}
+        <NeedDecision
+          approvalId={req.myApprovalId!}
+          items={req.items}
+          requesterName={req.requesterName}
+          justification={req.justification}
+          currency={data.currency}
           sendBackHint={sendBackText("need", req.urgent)}
+          busy={busy}
           onDecide={onDecide}
+          onNotice={onNotice}
         />
       );
     case "decide_spend":
@@ -908,18 +909,31 @@ function TaskBody({
         </div>
       );
     case "approve_payment":
-    case "pay":
+    case "pay": {
+      const who = { isPm: data.roles.isPm, isAccounts: data.roles.isAccounts };
+      const list = data.paymentDetails.filter((p) => (task.key === "approve_payment" ? Boolean(p.myApprovalId) : canPay(p, who)));
       return (
-        <div className="flex flex-wrap items-center gap-2">
-          {(task.key === "approve_payment" ? payments.mine : payments.toPay).map((p) => (
-            <Button key={p.id} asChild variant="secondary">
-              <Link href={`/admin/procurement/payments?open=${p.id}`}>
-                <span className="id">{p.code}</span> {p.label} <ArrowRight aria-hidden />
-              </Link>
-            </Button>
+        <div className="flex flex-col gap-3">
+          {list.slice(0, 1).map((p) => (
+            <PaymentCard key={p.id} p={p} who={who} focus currency={data.currency} timeZone={data.timeZone} today={data.today} onNotice={onNotice} />
           ))}
+          {list.length > 1 && <p className="text-small text-text-2">{list.length - 1} more under Payments, below.</p>}
         </div>
       );
+    }
+    case "ask_payment": {
+      const due = data.schedule.filter((p) => isDue(p, data.todayIso) && leftToRequest(p) > 0);
+      const part = due[0];
+      return part && po ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-cell font-medium">
+            {part.label} · {dueText(part, req.kind === "service")}
+          </p>
+          <RequestPaymentDialog key={part.id} inline title={part.label} left={leftToRequest(part)} currency={data.currency} target={{ poId: po.id, partId: part.id }} onClose={() => goTo("payments")} onDone={onNotice} />
+          {due.length > 1 && <p className="text-small text-text-2">{due.length - 1} more part{due.length === 2 ? "" : "s"} due, under Payments.</p>}
+        </div>
+      ) : null;
+    }
     default:
       return (
         <div className="flex flex-wrap items-center gap-2">
@@ -941,66 +955,6 @@ const GO_LABEL: Record<SectionKey, string> = {
   payments: "Go to the payments",
   rating: "Rate the vendor",
 };
-
-function Decide({
-  busy,
-  intro,
-  sendBackLabel,
-  sendBackHint,
-  noApprove = false,
-  onDecide,
-}: {
-  busy: boolean;
-  intro?: string;
-  sendBackLabel: string;
-  sendBackHint: string;
-  noApprove?: boolean;
-  onDecide: (d: Decision, remarks: string) => void;
-}) {
-  const [remarks, setRemarks] = useState("");
-  const [tried, setTried] = useState<Decision | null>(null);
-  const needs = (d: Decision) => d !== "approve" && !remarks.trim();
-  const go = (d: Decision) => {
-    setTried(d);
-    if (!needs(d)) onDecide(d, remarks);
-  };
-  return (
-    <div className="flex flex-wrap gap-4">
-      {intro && <p className="flex-[1_1_320px] text-cell text-text-2">{intro}</p>}
-      <div className="flex flex-[1_1_340px] flex-col gap-2">
-        <label htmlFor="decide-remarks" className="text-[13px] font-medium">
-          Remarks <span className="font-normal text-text-3">(needed to {noApprove ? "ask for more or reject" : "send back or reject"})</span>
-        </label>
-        <textarea
-          id="decide-remarks"
-          rows={2}
-          maxLength={1000}
-          value={remarks}
-          onChange={(e) => setRemarks(e.target.value)}
-          aria-invalid={tried && needs(tried) ? true : undefined}
-          aria-describedby="decide-hint"
-          className={cn(inputClass, "h-auto min-h-16 py-2")}
-        />
-        <p id="decide-hint" className={cn("text-xs", tried && needs(tried) ? "font-medium text-danger" : "text-text-3")}>
-          {tried && needs(tried) ? "Say why, so they know what to change." : sendBackHint}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {!noApprove && (
-            <Button loading={busy && tried === "approve"} disabled={busy} onClick={() => go("approve")}>
-              <Check aria-hidden /> Approve
-            </Button>
-          )}
-          <Button variant="secondary" disabled={busy} onClick={() => go("send_back")}>
-            <Undo2 aria-hidden /> {sendBackLabel}
-          </Button>
-          <Button variant="ghost" className="ml-auto text-danger" disabled={busy} onClick={() => go("reject")}>
-            <X aria-hidden /> Reject
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function PoDecide({ busy, intro, pdf, onDecide }: { busy: boolean; intro: string; pdf: string; onDecide: (d: "approve" | "send_back", remarks: string) => void }) {
   const [remarks, setRemarks] = useState("");
