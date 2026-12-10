@@ -1,4 +1,15 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+
+/** "‹ Assets" above a page reached from a list or another page. */
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="flex w-fit items-center gap-1 text-small text-text-2 hover:text-text print:hidden">
+      <ChevronLeft aria-hidden className="size-3.5" /> {children}
+    </Link>
+  );
+}
 
 // Canvas · App shell: one page title under the header, actions on the right.
 export function PageHeader({

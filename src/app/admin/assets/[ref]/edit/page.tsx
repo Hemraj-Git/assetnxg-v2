@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { BackLink, PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireAdmin } from "@/lib/auth";
 import { formatDate, todayIso } from "@/lib/dates";
 import { AssetForm } from "../../asset-form";
@@ -18,6 +18,7 @@ export default async function EditAssetPage({ params }: PageProps<"/admin/assets
 
   return (
     <PageBody>
+      <BackLink href={`/admin/assets/${encodeURIComponent(asset.code)}`}>{asset.code}</BackLink>
       <PageHeader title={`Edit ${asset.name}`} description={`${asset.code} · the number and QR code stay the same`} />
       <AssetForm
         refs={refs}

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight, Download, MapPin, Printer } from "lucide-react";
 import { QrSvg } from "@/components/qr/labels";
-import { PageBody } from "@/components/shell/page-header";
+import { BackLink, PageBody } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/field";
 import { FlagToast } from "@/components/ui/notice-toast";
@@ -117,6 +117,7 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
 
   return (
     <PageBody>
+      <BackLink href="/admin/assets">Assets</BackLink>
       {query.added === "1" && <FlagToast flag="added" message={`${asset.code} created.`} />}
       {notDone.length > 0 && (
         <FormMessage tone="error">
