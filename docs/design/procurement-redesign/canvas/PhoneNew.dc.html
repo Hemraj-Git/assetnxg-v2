@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone: new purchase request</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}
+.mono{font-family:'IBM Plex Mono',monospace}
+.lbl{font-size:12px;color:#5F6B7E;font-weight:500}
+.fld{font:inherit;border:1px solid #7A8597;border-radius:6px;padding:9px 10px;width:100%;box-sizing:border-box;background:#fff;min-height:44px}
+.pb{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:6px;font:500 14px 'IBM Plex Sans',sans-serif;border:1px solid #7A8597;background:#fff;color:#0F172A;cursor:pointer;flex:1}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; overflow: hidden">
+  <header style="background: #fff; border-bottom: 1px solid #DCE1E8; padding: 10px 12px; display: flex; align-items: center; gap: 6px">
+    <a href="PhoneHome.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #0F172A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a>
+    <div style="flex: 1; min-width: 0"><div class="mono" style="font-size: 12px; color: #5F6B7E">Marine Engineering</div><div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">New purchase request</div></div>
+  </header>
+  <div style="flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px">
+    <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Title</span><input class="fld" placeholder="e.g. Two digital multimeters for the electrical lab"></label>
+    <fieldset style="border: 0; margin: 0; padding: 0"><legend style="font-size: 13px; font-weight: 500; margin-bottom: 6px">What is it for?</legend>
+      <div style="display: flex; gap: 6px"><label style="flex: 1; display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 44px; border: 1.5px solid #1D4ED8; background: #F3F6FE; border-radius: 6px; font-weight: 500"><input type="radio" name="k" checked>Goods</label><label style="flex: 1; display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 44px; border: 1px solid #DCE1E8; background: #fff; border-radius: 6px"><input type="radio" name="k">A service</label></div>
+    </fieldset>
+    <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Needed by</span><input class="fld" placeholder="DD-MM-YYYY"></label>
+    <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Why it is needed</span><textarea class="fld" rows="2"></textarea></label>
+    <div style="display: flex; align-items: center"><span style="font-size: 13px; font-weight: 600; flex: 1">Items</span><span style="font-size: 12.5px; color: #475569">Estimate <b class="mono" style="color: #0F172A">₹9,600.00</b></span></div>
+    <section class="card" style="padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center"><span class="lbl" style="flex: 1">ITEM 1</span><a href="#" style="font-size: 13px; color: #B91C1C">Remove</a></div>
+      <input class="fld" aria-label="What is needed" value="Safety goggles, anti-fog">
+      <input class="fld" aria-label="Specification" value="EN166, clear lens">
+      <div style="display: grid; grid-template-columns: 1.3fr 0.8fr 0.9fr; gap: 6px"><select class="fld" aria-label="Asset or consumable"><option>Consumable</option><option>Asset</option></select><input class="fld mono" aria-label="Quantity" value="40"><input class="fld" aria-label="Unit" value="Nos"></div>
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="white-space: nowrap">Est. cost each</span><input class="fld mono" value="240.00" style="text-align: right"></label>
+    </section>
+    <button class="pb" style="flex: none; border-style: dashed">+ Add item</button>
+    <label style="display: flex; gap: 10px; align-items: flex-start; font-size: 13px"><input type="checkbox" style="margin-top: 3px"><span><b style="font-weight: 600">Urgent</b><br><span style="color: #475569">Asks why (a critical item, or asked for by the Dean or Director) and what happens if it isn't bought now.</span></span></label>
+  </div>
+  <div style="background: #fff; border-top: 1px solid #DCE1E8; padding: 10px 12px 14px; display: flex; gap: 8px">
+    <button class="pb">Save draft</button>
+    <button class="pb" style="background: #1D4ED8; border-color: #1D4ED8; color: #fff; flex: 1.4">Send for approval</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

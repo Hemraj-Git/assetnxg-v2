@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payment states and actions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}
+.mono{font-family:'IBM Plex Mono',monospace}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px;overflow:hidden}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:6px;font:500 13px 'IBM Plex Sans',sans-serif;border:1px solid #7A8597;background:#fff;color:#0F172A;cursor:pointer}
+.btn-p{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
+.fld{font:inherit;border:1px solid #7A8597;border-radius:6px;padding:7px 10px;width:100%;box-sizing:border-box}
+.hd{padding:10px 16px;font-weight:600}
+.bd{padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.who{font-size:12px;font-weight:600;letter-spacing:.06em;color:#5F6B7E}
+</style>
+</helmet>
+<div style="width: 1440px; box-sizing: border-box; padding: 40px 48px; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 20px">
+  <div><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Payments: every state and action</h1><div style="color: #475569; font-size: 13.5px">Each appears in the purchase file's Next step panel or its Payments section, for the person it concerns. Statuses: Due · Waiting for approval · Sent back · To pay · Part paid · Paid · Rejected · Cancelled.</div></div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start">
+    <section class="card" style="border-color: #E5B87E">
+      <div class="hd" style="background: #FCF1E3; color: #7C2D12">Sent back to you by the Dean, 20-12-2026</div>
+      <div class="bd">
+        <div class="who">MANAGER</div>
+        <div style="color: #334155">“Attach the invoice before asking for the balance.”</div>
+        <div style="font-size: 12.5px; color: #475569">PAY-2026-0013 · Fire Safe Services · ₹14,160.00</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn btn-p">Change and send again</button><button class="btn" style="color: #B91C1C; border-color: #DCE1E8">Cancel the request…</button></div>
+      </div>
+    </section>
+    <section class="card" style="border-color: #E8B4B4">
+      <div class="hd" style="background: #FCEBEB; color: #7F1D1D">Rejected by the Director, 26-11-2026</div>
+      <div class="bd">
+        <div class="who">EVERYONE WHO SEES PAYMENTS</div>
+        <div style="color: #334155">“No advance to a new vendor; pay on delivery.”</div>
+        <div style="font-size: 12.5px; color: #475569">PAY-2026-0009 is closed. The part stays due and can be asked for again.</div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd" style="background: #EEF1F5; color: #334155">Cancel this request?</div>
+      <div class="bd">
+        <div class="who">MANAGER · BEFORE ANYTHING IS PAID</div>
+        <div style="color: #334155">Nothing has been paid on it. The amount can be asked for again.</div>
+        <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Why?</span><input class="fld" value="Asked for the wrong part"></label>
+        <div style="display: flex; gap: 8px; justify-content: flex-end"><button class="btn">Keep it</button><button class="btn" style="background: #B91C1C; border-color: #B91C1C; color: #fff">Cancel the request</button></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="hd" style="display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #DCE1E8">Part paid: payments made on PAY-2026-0015<span style="margin-left: auto; font-size: 12.5px; font-weight: 500; color: #1E3A8A; background: #EAF0FE; border-radius: 4px; padding: 1px 6px">Part paid · ₹11,500.00 still to pay</span></div>
+    <div class="bd">
+      <div class="who">ACCOUNTS</div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 13.5px">
+        <thead><tr style="text-align: left; color: #5F6B7E; font-size: 12px"><th style="padding: 6px 8px; font-weight: 500">Paid on</th><th style="padding: 6px 8px; font-weight: 500">How</th><th style="padding: 6px 8px; font-weight: 500">Reference</th><th style="padding: 6px 8px; font-weight: 500; text-align: right">Paid</th><th style="padding: 6px 8px; font-weight: 500; text-align: right">TDS</th><th style="padding: 6px 8px; font-weight: 500">Invoice</th><th style="padding: 6px 8px; font-weight: 500">Recorded by</th><th style="padding: 6px 8px" aria-label="Actions"></th></tr></thead>
+        <tbody>
+          <tr style="border-top: 1px solid #E6EAF0"><td style="padding: 9px 8px">20-12-2026</td><td style="padding: 9px 8px">NEFT / RTGS</td><td class="mono" style="padding: 9px 8px">SBIN26354882101</td><td class="mono" style="padding: 9px 8px; text-align: right">₹19,600.00</td><td class="mono" style="padding: 9px 8px; text-align: right">₹400.00</td><td style="padding: 9px 8px">MS/889</td><td style="padding: 9px 8px">S. Fernandes</td><td style="padding: 9px 8px; text-align: right"><a href="#">Reverse…</a></td></tr>
+          <tr style="border-top: 1px solid #E6EAF0; color: #5F6B7E"><td style="padding: 9px 8px">18-12-2026</td><td style="padding: 9px 8px">Cheque</td><td class="mono" style="padding: 9px 8px">004512</td><td class="mono" style="padding: 9px 8px; text-align: right">−₹19,600.00</td><td class="mono" style="padding: 9px 8px; text-align: right">−₹400.00</td><td style="padding: 9px 8px">MS/889</td><td style="padding: 9px 8px">Reversed by S. Fernandes: “Cheque returned unpaid”</td><td style="padding: 9px 8px"></td></tr>
+        </tbody>
+      </table>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center"><span style="font-size: 12.5px; color: #475569; flex: 1 1 400px">A mistake is reversed with a reason, never deleted. Never more than the part is paid (paid + TDS).</span><button class="btn btn-p">Record another payment</button></div>
+    </div>
+  </section>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start">
+    <section class="card">
+      <div class="hd" style="background: #EEF1F5; color: #334155">Reverse this payment?</div>
+      <div class="bd">
+        <div class="who">ACCOUNTS</div>
+        <div style="color: #334155">₹19,600.00 paid on 20-12-2026 · ref SBIN26354882101. The part goes back to “To pay” for that amount.</div>
+        <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Why?</span><input class="fld" placeholder="e.g. Entered against the wrong order"></label>
+        <div style="display: flex; gap: 8px; justify-content: flex-end"><button class="btn">Keep it</button><button class="btn" style="background: #B91C1C; border-color: #B91C1C; color: #fff">Reverse</button></div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd" style="background: #EEF1F5; color: #334155">Someone else records it</div>
+      <div class="bd">
+        <div class="who">ACCOUNTS, WHEN THEY ASKED FOR OR APPROVED IT</div>
+        <div style="color: #334155">You asked for or approved this payment, so someone else in Accounts records it.</div>
+        <div style="font-size: 12.5px; color: #475569">The Record the payment form is not shown. Likewise nobody approves a payment they asked for, or one on a request they raised.</div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd" style="background: #EEF1F5; color: #334155">No approval was needed</div>
+      <div class="bd">
+        <div class="who">WHEN NO PAYMENT STEP IS ON</div>
+        <div style="color: #334155">If Who approves what has no payment step switched on, a request goes straight to Accounts, “To pay”.</div>
+        <div style="font-size: 12.5px; color: #475569">The approvals list then reads “No approval was needed.”</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="hd" style="background: #FCF1E3; color: #7C2D12">This PO has no payment schedule yet</div>
+    <div class="bd">
+      <div class="who">MANAGER · AN OLDER PO, BEFORE ACCOUNTS APPROVES IT</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center"><span style="flex: 1 1 500px; color: #334155">Say how it is paid, in 1 to 10 parts adding up to 100%. It's printed on the PO, and Accounts approves it with the PO. After that it can't change.</span><label style="display: flex; align-items: center; gap: 8px; font-size: 13px">Start from a plan<select class="fld" style="width: 260px"><option>Choose…</option><option>100% after receipt</option><option>30% advance, 70% after receipt</option></select></label><button class="btn btn-p">Save the schedule</button></div>
+      <div style="font-size: 12.5px; color: #475569">The parts editor is the same as on <a href="WritePO.dc.html">Write the purchase order</a>: percent, when it is due (in advance, on dispatch, on delivery, after everything is received or the work is accepted, on a date), date, within (days).</div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1220}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

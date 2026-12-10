@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone: check the vendor's work</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}
+.mono{font-family:'IBM Plex Mono',monospace}
+.lbl{font-size:12px;color:#5F6B7E;font-weight:500}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; overflow: hidden">
+  <header style="background: #fff; border-bottom: 1px solid #DCE1E8; padding: 10px 12px; display: flex; align-items: center; gap: 6px">
+    <a href="PhoneRequests.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #0F172A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a>
+    <div style="flex: 1; min-width: 0"><div class="mono" style="font-size: 12px; color: #5F6B7E">REQ-2026-0018 · Service</div><div style="font-weight: 600">GMDSS radio trainer servicing</div></div>
+  </header>
+  <div style="flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px">
+    <section style="background: #fff; border: 1.5px solid #1D4ED8; border-radius: 8px; overflow: hidden">
+      <div style="background: #EAF0FE; padding: 9px 12px; font-weight: 600; color: #1E3A8A">Your turn: check the work</div>
+      <div style="padding: 10px 12px; font-size: 13.5px; color: #334155">Seaway Marine Electronics says the work was done on 15-12-2026: “Both trainers serviced, VHF module replaced, test report attached.”</div>
+    </section>
+    <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <legend style="font-size: 13px; font-weight: 500; margin-bottom: 8px">Is the work done as asked?</legend>
+      <sc-for list="{{ choices }}" as="c" hint-placeholder-count="2">
+        <button onClick="{{ c.pick }}" aria-pressed="{{ c.pressed }}" style="text-align: left; font: inherit; cursor: pointer; background: {{ c.bg }}; border: 1.5px solid {{ c.line }}; border-radius: 8px; padding: 12px; min-height: 44px; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; color: {{ c.ink }}">{{ c.title }}</span><span style="font-size: 12.5px; color: #475569">{{ c.hint }}</span></button>
+      </sc-for>
+    </fieldset>
+    <sc-if value="{{ done }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; font-weight: 500">How was the work?</span>
+        <div style="display: flex; gap: 6px"><sc-for list="{{ stars }}" as="s" hint-placeholder-count="5"><button onClick="{{ s.pick }}" aria-label="{{ s.label }}" aria-pressed="{{ s.pressed }}" style="width: 52px; height: 44px; border-radius: 6px; font: 600 15px 'IBM Plex Sans', sans-serif; cursor: pointer; border: 1px solid {{ s.line }}; background: {{ s.bg }}; color: {{ s.ink }}">{{ s.n }}</button></sc-for></div>
+        <span style="font-size: 12px; color: #5F6B7E">1 poor · 5 excellent</span>
+      </div>
+    </sc-if>
+    <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">{{ noteLabel }}</span><textarea rows="3" placeholder="{{ notePh }}" style="font: inherit; border: 1px solid #7A8597; border-radius: 6px; padding: 8px 10px"></textarea></label>
+    <button style="height: 44px; border: 1px dashed #7A8597; border-radius: 6px; background: #fff; font: 500 13.5px 'IBM Plex Sans', sans-serif; color: #334155; cursor: pointer">+ Add photos</button>
+  </div>
+  <div style="background: #fff; border-top: 1px solid #DCE1E8; padding: 10px 12px 14px">
+    <button style="width: 100%; height: 44px; border-radius: 6px; border: 1px solid #1D4ED8; background: #1D4ED8; color: #fff; font: 500 14px 'IBM Plex Sans', sans-serif; cursor: pointer">{{ cta }}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = (this.state && this.state.v) || 'done';
+    const r = (this.state && this.state.r) || 4;
+    const ch = (id, title, hint) => {
+      const on = v === id;
+      return { title, hint, pressed: on ? 'true' : 'false', bg: on ? '#F3F6FE' : '#FFFFFF', line: on ? '#1D4ED8' : '#DCE1E8', ink: on ? '#1E3A8A' : '#0F172A', pick: () => this.setState({ v: id }) };
+    };
+    return {
+      choices: [ch('done', 'Work done', 'The Executive then marks it received'), ch('bad', 'Not satisfactory', 'It goes back to the Executive to get it fixed')],
+      done: v === 'done',
+      stars: [1, 2, 3, 4, 5].map((n) => ({ n: String(n), label: n + ' of 5', pressed: n === r ? 'true' : 'false', bg: n <= r ? '#EAF0FE' : '#FFFFFF', line: n <= r ? '#1D4ED8' : '#DCE1E8', ink: n <= r ? '#1E3A8A' : '#475569', pick: () => this.setState({ r: n }) })),
+      noteLabel: v === 'done' ? 'Remarks (optional)' : 'What is wrong? (needed)',
+      notePh: v === 'done' ? 'e.g. Tested both sets with the class' : 'e.g. Set 2 still loses the DSC signal',
+      cta: v === 'done' ? 'Confirm the work is done' : 'Send it back to be fixed'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Every Next step, by role and stage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:6px;font:500 13px 'IBM Plex Sans',sans-serif;border:1px solid #7A8597;background:#fff;color:#0F172A;cursor:pointer}
+.fld{font:inherit;font-size:13px;border:1px solid #7A8597;border-radius:6px;padding:6px 9px;width:100%;box-sizing:border-box;background:#fff}
+.who{font-size:11.5px;font-weight:600;letter-spacing:.06em}
+</style>
+</helmet>
+<div style="width: 1440px; box-sizing: border-box; padding: 40px 48px; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 20px">
+  <div><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Every Next step, by role and stage</h1><div style="color: #475569; font-size: 13.5px">The panel at the top of the purchase file. Only the person whose turn it is sees the buttons; everyone else sees “Waiting for … since …”. Reasons are needed to send back, reject, cancel or waive.</div></div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start">
+    <sc-for list="{{ panels }}" as="c" hint-placeholder-count="18">
+      <section class="card" style="border-color: {{ c.line }}">
+        <div style="background: {{ c.head }}; padding: 9px 14px; display: flex; flex-direction: column; gap: 2px">
+          <span class="who" style="color: {{ c.whoInk }}">{{ c.n }} · {{ c.who }}</span>
+          <span style="font-weight: 600; color: {{ c.titleInk }}">{{ c.title }}</span>
+        </div>
+        <div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+          <div style="font-size: 13px; color: #334155">{{ c.text }}</div>
+          <sc-for list="{{ c.fields }}" as="f" hint-placeholder-count="1">
+            <label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12.5px; font-weight: 500">{{ f.label }}</span><input class="fld" placeholder="{{ f.ph }}"></label>
+          </sc-for>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px">
+            <sc-for list="{{ c.buttons }}" as="b" hint-placeholder-count="2"><button class="btn" style="background: {{ b.bg }}; border-color: {{ b.line }}; color: {{ b.ink }}">{{ b.t }}</button></sc-for>
+          </div>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+
+  <section class="card" style="border-color: #1D4ED8">
+    <div style="background: #EAF0FE; padding: 9px 16px; display: flex; flex-direction: column; gap: 2px"><span class="who" style="color: #1E3A8A">19 · EXECUTIVE OR MANAGER · AFTER THE REQUEST COMPLETES</span><span style="font-weight: 600; color: #1E3A8A">Rate the vendor: Coolserve Engineers</span></div>
+    <div style="padding: 14px 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 24px">
+      <sc-for list="{{ criteria }}" as="k" hint-placeholder-count="6">
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: {{ k.ink }}">{{ k.name }}</span>
+          <div style="display: flex; gap: 4px"><sc-for list="{{ k.dots }}" as="d" hint-placeholder-count="5"><span style="width: 36px; height: 30px; border-radius: 5px; border: 1px solid {{ d.line }}; background: {{ d.bg }}; color: {{ d.ink }}; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{ d.n }}</span></sc-for></div>
+          <span style="font-size: 12px; color: #5F6B7E">{{ k.note }}</span></div>
+      </sc-for>
+      <label style="grid-column: span 2; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12.5px; font-weight: 500">Remarks</span><input class="fld" placeholder="Write your remarks."></label>
+      <div style="display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px"><span style="font-size: 12.5px; color: #475569">Average 4.4 of 5</span><button class="btn" style="background: #1D4ED8; border-color: #1D4ED8; color: #fff">Save the evaluation</button></div>
+    </div>
+    <div style="padding: 0 16px 14px; font-size: 12.5px; color: #5F6B7E">It blocks nothing. The average shows on the vendor and in the quotation comparison (the HOD sees the average only). The Manager can correct an evaluation; the requester never rates.</div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const B = (t, k) => ({ t, bg: k === 'p' ? '#1D4ED8' : '#FFFFFF', line: k === 'p' ? '#1D4ED8' : k === 'd' ? '#DCE1E8' : '#7A8597', ink: k === 'p' ? '#FFFFFF' : k === 'd' ? '#B91C1C' : '#0F172A' });
+    const F = (label, ph) => ({ label, ph });
+    const tone = { turn: ['#EAF0FE', '#1E3A8A', '#1E3A8A', '#1D4ED8'], back: ['#FCF1E3', '#7C2D12', '#7C2D12', '#E5B87E'], urgent: ['#FCEBEB', '#7F1D1D', '#7F1D1D', '#E8B4B4'], info: ['#EEF1F5', '#475569', '#0F172A', '#DCE1E8'], done: ['#E7F4EB', '#14532D', '#14532D', '#A7D3B5'] };
+    const P = (n, who, t, title, text, fields, buttons) => ({ n, who, title, text, fields, buttons, head: tone[t][0], whoInk: tone[t][1], titleInk: tone[t][2], line: tone[t][3] });
+    const dots = (v, off) => [1, 2, 3, 4, 5].map((n) => ({ n: String(n), bg: off ? '#F6F7F9' : n === v ? '#1D4ED8' : '#FFFFFF', ink: off ? '#9AA4B2' : n === v ? '#FFFFFF' : '#334155', line: off ? '#E6EAF0' : n === v ? '#1D4ED8' : '#DCE1E8' }));
+    return {
+      panels: [
+        P('1', 'REQUESTER · DRAFT', 'turn', 'Your draft: send it for approval', 'Nothing moves until it is sent. It goes to your HOD first.', [], [B('Send for approval', 'p'), B('Change'), B('Withdraw', 'd')]),
+        P('2', 'REQUESTER · SENT BACK', 'back', 'Sent back to you by your HOD', '“Split the stabiliser into its own request; it is estate stock.” Change it and send it again, or withdraw it.', [], [B('Change and send again', 'p'), B('Withdraw…', 'd')]),
+        P('3', 'HOD · THE NEED', 'turn', 'Your turn: approve the need', 'Arjun Nair asks for 3 items, estimate ₹1,13,000.00. You may change a quantity, description or specification first; then a reason is needed and Arjun is told (see “HOD changes items”).', [F('Remarks', 'Needed to send back, reject, or approve with changes')], [B('Approve', 'p'), B('Change items'), B('Send back to Arjun'), B('Reject', 'd')]),
+        P('4', 'EXECUTIVE · QUOTATIONS', 'back', 'The HOD asked for more quotations', '“Add one more vendor from Kochi; both are from Chennai.” Add it, then send them again.', [], [B('Add a quotation', 'p'), B('Send 3 quotations to the HOD')]),
+        P('5', 'HOD · SELECTION', 'turn', 'Your turn: compare and select a quotation', '3 quotations from M. Thomas, 09-12-2026. Lowest that meets the spec: Rigel Electronics, ₹2,36,472.00.', [], [B('Compare and select', 'p'), B('Ask for more quotations…'), B('Reject', 'd')]),
+        P('6', 'MANAGER · URGENT', 'urgent', 'Urgent: choose the vendor · 31 h of 48 left', 'No quotation round. Enter the vendor’s prices (one quotation is enough), then select it; that is also your approval. Then the Dean and Director.', [], [B('Add the vendor’s prices', 'p')]),
+        P('7', 'MANAGER, DEAN, DIRECTOR · THE PURCHASE', 'turn', 'Your turn: approve this purchase', 'Coolserve Engineers, ₹1,42,760.00, selected by the HOD because… Send back goes to the HOD to select again (urgent: to the Manager).', [F('Remarks', 'Needed to send back or reject')], [B('Approve', 'p'), B('Send back to the HOD'), B('Reject', 'd')]),
+        P('8', 'MANAGER · ALL APPROVED', 'turn', 'Every approval is in: generate the purchase order', 'From the selected quotation. You set delivery, terms, documents and the payment schedule; Accounts approves it next.', [], [B('Generate the purchase order', 'p')]),
+        P('9', 'MANAGER · PO DRAFT', 'turn', 'PO-2026-0012 is a draft', 'Items and prices come from the quotation and don’t change. The PDF says “Draft, not approved”.', [], [B('Send to Accounts', 'p'), B('Change'), B('PDF'), B('Cancel the PO…', 'd')]),
+        P('10', 'MANAGER · PO SENT BACK', 'back', 'Accounts sent PO-2026-0011 back', '“The delivery address should be the Estate store, not the main office.”', [], [B('Change', 'p'), B('Send to Accounts again')]),
+        P('11', 'ACCOUNTS · THE PO', 'turn', 'Your turn: approve PO-2026-0011', '₹55,260.00 to Fuel Point Agencies · paid 100% after receipt, within 15 days · NEFT / RTGS. Approving fixes the payment schedule.', [F('Remarks', 'Needed to send back')], [B('Approve', 'p'), B('Send back to the Manager'), B('PDF')]),
+        P('12', 'MANAGER OR EXECUTIVE · TO THE VENDOR', 'turn', 'Send PO-2026-0010 to the vendor', 'Download the PDF and email it, then record who it went to. The copy recipients set in Who approves what are told.', [F('Sent to', 'The vendor’s email')], [B('Mark as sent', 'p'), B('Download the PDF')]),
+        P('13', 'EXECUTIVE · WITH THE VENDOR', 'info', 'Waiting for the goods · deliver by 08-01-2027', 'Record what the vendor says; a new date becomes the expected date, and the 09:00 overdue reminder follows it.', [F('What did the vendor say?', 'Confirmed · Dispatched · Partly dispatched · Delayed · New delivery date · Work started · Work done · Note'), F('Their reference or the new date', 'e.g. KF/SO/411')], [B('Record goods received', 'p'), B('Record the update')]),
+        P('14', 'MANAGER · CANCEL THE PO', 'back', 'Cancel PO-2026-0008?', 'Only before anything is received or paid. The request goes back to “Approved, PO next”, so a new PO can be generated. The requester (and Accounts, if it was with them) are told.', [F('Why?', 'Needed')], [B('Keep it'), B('Cancel the purchase order', 'd')]),
+        P('15', 'EXECUTIVE · SERVICE', 'turn', 'The vendor says the work is done', 'Seaway Marine Electronics, 15-12-2026. Ask Capt. A. Dsouza to check it: Work done or Not satisfactory.', [], [B('Ask the requester to check', 'p'), B('Add a vendor update')]),
+        P('16', 'EXECUTIVE · SERVICE', 'back', 'Not satisfactory', '“Set 2 still loses the DSC signal.” 2 photos. Get it fixed, then ask again.', [], [B('Ask the requester again', 'p'), B('Add a vendor update')]),
+        P('17', 'EXECUTIVE · SERVICE', 'done', 'Work done, rated 4 of 5', '“Tested both sets with the class.” Mark it received: the PO is received; nothing is stocked; the request completes when the documents are in.', [], [B('Mark as received', 'p')]),
+        P('18', 'EXECUTIVE · DOCUMENTS', 'info', '1 document still to receive', 'Installation report, asked for on the PO. Mark it received with its file, or (Manager only) mark it not needed with a reason, shown to the requester.', [F('Note', 'Optional')], [B('Mark received', 'p'), B('Attach'), B('Not needed…', 'd')])
+      ],
+      criteria: [
+        { name: 'Product / Service Quality', note: '', ink: '#0F172A', dots: dots(5) },
+        { name: 'Price Competitiveness', note: '', ink: '#0F172A', dots: dots(4) },
+        { name: 'Delivery Capability', note: '', ink: '#0F172A', dots: dots(4) },
+        { name: 'Technical Support', note: '', ink: '#0F172A', dots: dots(5) },
+        { name: 'Compliance with Terms / Documentation', note: '', ink: '#0F172A', dots: dots(4) },
+        { name: 'Past Performance', note: 'Not asked: this is the vendor’s first evaluation here.', ink: '#5F6B7E', dots: dots(0, true) }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

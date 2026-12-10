@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home: tasks by role, and the figures</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px}
+.mono{font-family:'IBM Plex Mono',monospace}
+</style>
+</helmet>
+<div style="width: 1440px; box-sizing: border-box; padding: 40px 48px; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 20px">
+  <div><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Home: the tasks each role sees</h1><div style="color: #475569; font-size: 13.5px">Home lists only the groups that have something in them, largest first; each opens the list behind it. The number in the menu counts all of them. Notifications and phone pop-ups point to the same tasks.</div></div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start">
+    <sc-for list="{{ roles }}" as="r" hint-placeholder-count="6">
+      <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+        <h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 600">{{ r.role }}</h2>
+        <sc-for list="{{ r.tiles }}" as="t" hint-placeholder-count="5">
+          <div style="display: flex; gap: 10px; align-items: baseline; font-size: 13.5px; border-top: 1px solid #EEF1F5; padding-top: 6px"><span style="flex: 1">{{ t.label }}</span><span class="mono" style="font-size: 12.5px; color: #475569">{{ t.n }}</span></div>
+        </sc-for>
+      </section>
+    </sc-for>
+  </div>
+  <section class="card" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Ordered since 01-04-2026, by department</h2><span style="font-size: 12.5px; color: #5F6B7E">Manager, Dean, Director, Accounts and Admins · on Home under the figures</span>
+      <span style="margin-left: auto; display: flex; gap: 14px; font-size: 12.5px; color: #475569"><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #1D4ED8"></span> Assets</span><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #B45309"></span> Consumables</span><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #6D28D9"></span> Services</span></span></div>
+    <sc-for list="{{ depts }}" as="d" hint-placeholder-count="5">
+      <div style="display: grid; grid-template-columns: 200px minmax(0, 1fr) 130px; gap: 12px; align-items: center; font-size: 13px">
+        <span>{{ d.name }}</span>
+        <div style="display: flex; gap: 2px; height: 14px" role="img" aria-label="{{ d.aria }}"><div style="width: {{ d.a }}; background: #1D4ED8; border-radius: 3px 0 0 3px"></div><div style="width: {{ d.c }}; background: #B45309"></div><div style="width: {{ d.s }}; background: #6D28D9; border-radius: 0 3px 3px 0"></div></div>
+        <span class="mono" style="text-align: right">{{ d.total }}</span>
+      </div>
+    </sc-for>
+    <div style="font-size: 12.5px; color: #5F6B7E">Reports keep the full detail: Procurement by department, Purchase register, Department spend by month, Payments, Vendor performance.</div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1220}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = (label, n) => ({ label, n });
+    const max = 520000;
+    const d = (name, a, c, s) => ({ name, a: (a / max * 100) + '%', c: (c / max * 100) + '%', s: (s / max * 100) + '%', total: '₹' + (a + c + s).toLocaleString('en-IN') + '.00', aria: name + ': assets ' + a + ', consumables ' + c + ', services ' + s });
+    return {
+      roles: [
+        { role: 'Procurement Executive', tiles: [T('Quotations to collect', '3'), T('Ready to send to the HOD', '1'), T('Purchase orders to send to the vendor', '1'), T('Deliveries due', '4'), T('Deliveries to mark received', '1'), T('Items to add to the inventory', '2'), T('Requests to issue to the requester', '1'), T('Services: ask the requester to check', '1'), T('Services not satisfactory', '0'), T('Services to mark received', '1'), T('Documents to check (on orders with a vendor)', '3'), T('Vendors to evaluate', '2')] },
+        { role: 'Procurement Manager', tiles: [T('Waiting for your approval', '2'), T('Urgent: select the vendor', '1'), T('Purchase orders to generate', '2'), T('Purchase orders sent back by Accounts', '1'), T('Payments to ask for · ₹1,45,592', '3'), T('Payments sent back', '1'), T('Urgent, past 48 hours', '0'), T('Everything the Executive sees (fallback)', '—')] },
+        { role: 'Accounts', tiles: [T('Purchase orders to approve', '1'), T('Payments to make · ₹1,31,432', '2'), T('Waiting for your approval (if a step)', '0')] },
+        { role: 'Dean and Director', tiles: [T('Waiting for your approval', '3'), T('Payments for you to approve · ₹46,860', '2'), T('Urgent, past 48 hours', '0')] },
+        { role: 'HOD', tiles: [T('Waiting for your approval (the need)', '1'), T('Quotations for you to select', '1'), T('My department: in progress', '6'), T('Assets for you to register', '0')] },
+        { role: 'Requester, and Admins', tiles: [T('Requester: work for you to check', '1'), T('Requester: assets for you to register', '4'), T('Requester: sent back to you', '0'), T('Admin: assets waiting to be registered (all)', '7'), T('Admin: requisitions in progress', '24'), T('Admin: purchase orders going ahead', '12')] }
+      ],
+      depts: [d('Marine Engineering', 412000, 38000, 0), d('Navigation', 96000, 21000, 118000), d('Administration', 86000, 64000, 12000), d('Estate', 0, 120000, 94000), d('Basic Sciences', 63720, 33600, 0)]
+    };
+  }
+}
+</script>
+</body>
+</html>
