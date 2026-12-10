@@ -14,8 +14,8 @@ import { refMaps, toAssetRow } from "./rows";
 
 export const metadata: Metadata = { title: "Assets" };
 
-// Every asset of this client: search, filters, status tabs, bulk status
-// change (02 "Assets"; canvas 1a).
+// Every asset of this client: search, filters, status tabs; status is
+// changed one asset at a time (02 "Assets"; canvas 1a).
 export default async function AssetsPage({ searchParams }: PageProps<"/admin/assets">) {
   // Admins, and read only for the people in the procurement flow (owner, 10-12-2026).
   const { ctx, supabase, canEdit } = await requireAssetsView();

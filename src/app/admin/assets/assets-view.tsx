@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpDown, Box, Eye, Pencil, Plus, RotateCcw } from "lucide-react";
-import { BulkButton, DataTable } from "@/components/data-table/data-table";
+import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -51,7 +51,7 @@ export function AssetsView({
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
-  const [statusFor, setStatusFor] = useState<{ ids: string[]; clear?: () => void } | null>(null);
+  const [statusFor, setStatusFor] = useState<{ ids: string[] } | null>(null);
   const [notice, setNotice] = useState<ActionState>(initialActionState);
 
   /** Change filters in the address; narrower filters reset when a wider one changes. */
@@ -239,15 +239,6 @@ export function AssetsView({
             )}
           </>
         )}
-        bulkActions={
-          canEdit
-            ? (ids, clear) => (
-                <BulkButton onClick={() => setStatusFor({ ids, clear })}>
-                  <ArrowUpDown aria-hidden /> Change status
-                </BulkButton>
-              )
-            : undefined
-        }
         renderCard={(r) => (
           <span className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1">
             <span className="id text-text-3">{r.code}</span>
@@ -264,10 +255,7 @@ export function AssetsView({
           onClose={() => setStatusFor(null)}
           onDone={(result) => {
             setNotice(result);
-            if (!result.error) {
-              statusFor.clear?.();
-              setStatusFor(null);
-            }
+            if (!result.error) setStatusFor(null);
           }}
         />
       )}
