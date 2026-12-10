@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FreshOnVisit } from "@/components/fresh-on-visit";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { BackLink, PageBody, PageHeader } from "@/components/shell/page-header";
 import { FormMessage } from "@/components/ui/field";
 import { requireAdmin } from "@/lib/auth";
 import { formatDate, todayIso } from "@/lib/dates";
@@ -57,6 +57,7 @@ export default async function NewAssetPage({ searchParams }: PageProps<"/admin/a
 
   return (
     <PageBody>
+      <BackLink href="/admin/assets">Assets</BackLink>
       <PageHeader title="Add asset" description="Short steps: what, where, specifications, then its warranty, maintenance and documents. Nothing is saved until you create it." />
       {lineId && !received && (
         <FormMessage tone="error">That received item can&apos;t be registered from here (it may already be done). You can still add the asset by hand.</FormMessage>

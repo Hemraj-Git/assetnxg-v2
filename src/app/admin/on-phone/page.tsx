@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Smartphone } from "lucide-react";
+import { HistoryBack } from "@/components/shell/history-back";
 import { PageBody } from "@/components/shell/page-header";
 import { QrSvg } from "@/components/qr/labels";
 import { isAdmin, requireMember } from "@/lib/auth";
@@ -34,7 +35,8 @@ export default async function OnPhonePage({ searchParams }: PageProps<"/admin/on
   const link = `${(await requestOrigin()).replace(/\/+$/, "")}${to}`;
   return (
     <PageBody>
-      <section className="mx-auto mt-8 flex w-full max-w-md flex-col items-start gap-4 rounded-lg border border-border bg-surface p-8">
+      <HistoryBack fallback="/admin" />
+      <section className="mx-auto mt-4 flex w-full max-w-md flex-col items-start gap-4 rounded-lg border border-border bg-surface p-8">
         <Smartphone aria-hidden className="size-8 text-primary" />
         <div className="flex flex-col gap-2">
           <h1 className="text-page">{text.title}</h1>

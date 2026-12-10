@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FreshOnVisit } from "@/components/fresh-on-visit";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { BackLink, PageBody, PageHeader } from "@/components/shell/page-header";
 import { FormMessage } from "@/components/ui/field";
 import { requireInventory } from "@/lib/auth";
 import { loadAssetRefs } from "../../assets/data";
@@ -15,6 +15,7 @@ export default async function NewSparePage() {
 
   return (
     <PageBody>
+      <BackLink href="/admin/spares">Spares & inventory</BackLink>
       <PageHeader title="Add spare" description="What it is, how many you have and where they're kept." />
       {refs.subCategories.length > 0 ? (
         <FreshOnVisit>

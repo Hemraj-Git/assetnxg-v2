@@ -2,7 +2,7 @@ import "server-only";
 
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { BackLink, PageBody, PageHeader } from "@/components/shell/page-header";
 import type { requireProcurementStaff } from "@/lib/auth";
 import { isId } from "@/lib/form-actions";
 import { nextStep } from "@/lib/next-step";
@@ -34,6 +34,7 @@ export async function RequisitionsList({
   describe,
   only,
   above,
+  back,
 }: {
   member: Member;
   query: Query;
@@ -47,6 +48,8 @@ export async function RequisitionsList({
     waiting?: boolean;
   };
   above?: ReactNode;
+  /** A link back, above the title, for a list opened from another page. */
+  back?: { href: string; label: string };
 }) {
   const { ctx, supabase, access } = member;
   const [loaded, org, settings] = await Promise.all([
@@ -75,6 +78,7 @@ export async function RequisitionsList({
 
   return (
     <PageBody>
+      {back && <BackLink href={back.href}>{back.label}</BackLink>}
       <PageHeader title={title} description={describe(counts, all, filtered.length)} />
       {above}
       <RequisitionsView

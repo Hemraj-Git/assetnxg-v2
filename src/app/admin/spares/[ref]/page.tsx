@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { PageBody } from "@/components/shell/page-header";
+import { BackLink, PageBody } from "@/components/shell/page-header";
 import { FlagToast } from "@/components/ui/notice-toast";
 import { specDisplay } from "@/lib/assets";
 import { requireInventory } from "@/lib/auth";
@@ -54,6 +54,7 @@ export default async function SparePage({ params, searchParams }: PageProps<"/ad
 
   return (
     <PageBody>
+      <BackLink href="/admin/spares">Spares & inventory</BackLink>
       {query.added === "1" && <FlagToast flag="added" message={`${spare.code} added.`} />}
       {query.saved === "1" && <FlagToast flag="saved" message="Saved." />}
 

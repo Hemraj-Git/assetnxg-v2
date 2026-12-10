@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PageBody, PageHeader } from "@/components/shell/page-header";
+import { BackLink, PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireInventory } from "@/lib/auth";
 import { loadAssetRefs } from "../../../assets/data";
 import { loadSpare } from "../../data";
@@ -17,6 +17,7 @@ export default async function EditSparePage({ params }: PageProps<"/admin/spares
 
   return (
     <PageBody>
+      <BackLink href={`/admin/spares/${encodeURIComponent(spare.code)}`}>{spare.code}</BackLink>
       <PageHeader title={`Edit ${spare.name}`} description={`${spare.code} · the number stays the same; stock changes go through Adjust stock`} />
       <SpareForm refs={refs} spare={spare} canAddCategories={ctx.modules.includes("procurement")} />
     </PageBody>

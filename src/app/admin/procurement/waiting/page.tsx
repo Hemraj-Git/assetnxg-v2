@@ -33,6 +33,7 @@ export default async function WaitingPage({ searchParams }: PageProps<"/admin/pr
       member={member}
       query={await searchParams}
       title="Waiting for me"
+      back={{ href: "/admin/procurement", label: "Procurement" }}
       describe={(counts) =>
         counts.waiting ? `${formatCount(counts.waiting)} ${counts.waiting === 1 ? "requisition waits" : "requisitions wait"} for you` : none
       }
