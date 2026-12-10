@@ -45,7 +45,8 @@ function FieldShell({ label, required, error, hint, id, children }: FieldShellPr
 
 const boxClass = (error: string | undefined, readOnly: boolean | undefined, withIcon: boolean) =>
   cn(
-    'w-full rounded-[10px] text-[17px] text-text placeholder:text-text-3 focus:outline-none focus:ring-3 focus:ring-primary/25',
+    // field-box: already 17px, so the touch-screen 16px rule in globals.css skips it.
+    'field-box w-full rounded-[10px] text-[17px] text-text placeholder:text-text-3 focus:outline-none focus:ring-3 focus:ring-primary/25',
     error ? 'border-2 border-danger' : 'border-[1.5px] border-border-strong focus:border-primary',
     readOnly ? 'bg-sunken' : 'bg-surface',
     withIcon ? 'pl-11 pr-3.5' : 'px-3.5',
