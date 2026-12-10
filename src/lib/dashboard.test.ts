@@ -116,7 +116,6 @@ describe("rates", () => {
     expect(assetMix([{ status: "operational" }, { status: "operational" }, { status: "retired" }])).toEqual({
       operational: 2,
       under_maintenance: 0,
-      in_storage: 0,
       retired: 1,
     });
     expect(parsePeriod("90")).toBe(90);

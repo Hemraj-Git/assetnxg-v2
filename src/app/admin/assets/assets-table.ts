@@ -98,7 +98,7 @@ export function applyAssetFilters(rows: readonly AssetRow[], f: AssetFilters): A
 
 /** Counts per status for the list's status tabs. */
 export function statusCounts(rows: readonly AssetRow[]): Record<AssetStatus, number> {
-  const out = { operational: 0, under_maintenance: 0, in_storage: 0, retired: 0 } as Record<AssetStatus, number>;
+  const out = { operational: 0, under_maintenance: 0, retired: 0 } as Record<AssetStatus, number>;
   for (const a of rows) out[a.status] += 1;
   return out;
 }

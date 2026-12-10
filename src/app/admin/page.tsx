@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Archive, Ban, CircleAlert, CircleCheck, TriangleAlert, Wrench } from "lucide-react";
+import { Ban, CircleAlert, CircleCheck, TriangleAlert, Wrench } from "lucide-react";
 import { KpiTile, Meter, SegmentedBar } from "@/components/charts/figures";
 import type { Series } from "@/components/charts/charts";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
@@ -244,7 +244,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
                 parts={[
                   { label: ASSET_STATUS_LABEL.operational, value: mix.operational, tone: "success", icon: CircleCheck },
                   { label: ASSET_STATUS_LABEL.under_maintenance, value: mix.under_maintenance, tone: "warning", icon: Wrench },
-                  { label: ASSET_STATUS_LABEL.in_storage, value: mix.in_storage, tone: "info", icon: Archive },
                   { label: ASSET_STATUS_LABEL.retired, value: mix.retired, tone: "neutral", icon: Ban },
                 ]}
               />

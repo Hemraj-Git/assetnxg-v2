@@ -30,7 +30,7 @@ const base: AssetRow = {
 const rows: AssetRow[] = [
   base,
   { ...base, id: "a2", code: "AST-0002", name: "Fume hood", status: "under_maintenance", category: "HVAC › Ventilation", subCategoryId: "vent", buildingId: "bC", roomId: "r9", serialNo: null, assignedName: null },
-  { ...base, id: "a3", code: "AST-0100", name: "Ceiling fan", status: "in_storage", campusId: "c2", categoryId: "elec", subCategoryId: "fan", installationDate: null },
+  { ...base, id: "a3", code: "AST-0100", name: "Ceiling fan", status: "retired", campusId: "c2", categoryId: "elec", subCategoryId: "fan", installationDate: null },
 ];
 
 const run = (q: Record<string, string>) =>
@@ -81,6 +81,6 @@ describe("filters", () => {
   });
 
   it("counts by status", () => {
-    expect(statusCounts(rows)).toEqual({ operational: 1, under_maintenance: 1, in_storage: 1, retired: 0 });
+    expect(statusCounts(rows)).toEqual({ operational: 1, under_maintenance: 1, retired: 1 });
   });
 });

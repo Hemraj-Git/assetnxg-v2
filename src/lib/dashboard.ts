@@ -156,7 +156,7 @@ export function pmOnTime(jobs: JobFact[], period: Period, today: string, timeZon
 }
 
 export function assetMix(assets: { status: AssetStatus }[]): Record<AssetStatus, number> {
-  const out: Record<AssetStatus, number> = { operational: 0, under_maintenance: 0, in_storage: 0, retired: 0 };
+  const out: Record<AssetStatus, number> = { operational: 0, under_maintenance: 0, retired: 0 };
   for (const a of assets) out[a.status] += 1;
   return out;
 }

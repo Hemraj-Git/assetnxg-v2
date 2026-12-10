@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Archive, Ban, CircleCheck, Wrench, type LucideIcon } from "lucide-react";
+import { Ban, CircleCheck, Wrench, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,7 +20,6 @@ import { setAssetStatus } from "./actions";
 const STYLE: Record<AssetStatus, { tone: ChipTone; icon: LucideIcon }> = {
   operational: { tone: "success", icon: CircleCheck },
   under_maintenance: { tone: "warning", icon: Wrench },
-  in_storage: { tone: "neutral", icon: Archive },
   retired: { tone: "neutral", icon: Ban },
 };
 
@@ -68,7 +67,7 @@ export function StatusDialog({
           <DialogHeader>
             <DialogTitle className="text-card-title">{many ? `Change status of ${ids.length} assets` : "Change status"}</DialogTitle>
             <DialogDescription>
-              Work orders will also set this when jobs start and finish (they never change Retired or In storage assets).
+              Work orders will also set this when jobs start and finish (they never change Retired assets).
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">

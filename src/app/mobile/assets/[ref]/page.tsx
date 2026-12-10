@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Archive, Ban, Boxes, ChevronRight, CircleCheck, MapPin, SearchX, Wrench } from "lucide-react";
+import { Ban, Boxes, ChevronRight, CircleCheck, MapPin, SearchX, Wrench } from "lucide-react";
 import { ButtonLink, Card, CardTitle, EmptyState, IdText, Pill, ScreenHeader, WorkStatusPill, type PillTone } from "@/components/field";
 import { ASSET_STATUS_LABEL } from "@/lib/assets";
 import { PRIORITY_LABEL } from "@/lib/categories";
@@ -14,7 +14,6 @@ export const metadata: Metadata = { title: "Asset" };
 const STATUS: Record<FieldAsset["status"], { tone: PillTone; icon: typeof Wrench }> = {
   operational: { tone: "success", icon: CircleCheck },
   under_maintenance: { tone: "warning", icon: Wrench },
-  in_storage: { tone: "neutral", icon: Archive },
   retired: { tone: "muted", icon: Ban },
 };
 
