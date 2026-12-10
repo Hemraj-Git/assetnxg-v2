@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itemChange, itemProblemText, journeyAt, myTasks, purchaseJourney, startSection, whoIsNext, type TaskInput, type WhoInput } from "./purchase-file";
+import { itemChange, itemProblemText, journeyAt, myTasks, purchaseJourney, startSection, stoppedAtOf, whoIsNext, type TaskInput, type WhoInput } from "./purchase-file";
 
 const states = (i: Parameters<typeof purchaseJourney>[0]) => purchaseJourney(i).map((s) => `${s.key}:${s.state}`).join(" ");
 
@@ -153,5 +153,34 @@ describe("the HOD changes items", () => {
     expect(itemProblemText({ itemType: "consumable" }, d({ quantity: "4.5" }))).toBeNull();
     expect(itemProblemText(item, d({ quantity: "0" }))).toBe("Enter how many (up to 2 decimals).");
     expect(itemProblemText(item, d({ description: " " }))).toBe("Say what is needed.");
+  });
+});
+
+describe("where a stopped request stopped", () => {
+  const step = (stage: "need" | "selection" | "spend", status: string, round = 1) => ({ stage, status, round });
+
+  it("is nothing while the request is alive", () => {
+    expect(stoppedAtOf({ status: "submitted", steps: [step("need", "pending")], liveQuotations: 0 })).toBeUndefined();
+  });
+
+  it("stops at Request when the HOD rejects", () => {
+    expect(stoppedAtOf({ status: "rejected", steps: [step("need", "rejected")], liveQuotations: 0 })).toBe("request");
+  });
+
+  it("stops at Quotations when the selection is refused, or once quotations came in", () => {
+    expect(stoppedAtOf({ status: "rejected", steps: [step("need", "approved"), step("selection", "rejected")], liveQuotations: 2 })).toBe("quotations");
+    expect(stoppedAtOf({ status: "cancelled", steps: [step("need", "approved")], liveQuotations: 0 })).toBe("quotations");
+    expect(stoppedAtOf({ status: "cancelled", steps: [step("need", "pending")], liveQuotations: 1 })).toBe("quotations");
+  });
+
+  it("stops at Approval when a spend approver refuses, or it is withdrawn during spend", () => {
+    expect(stoppedAtOf({ status: "rejected", steps: [step("need", "approved"), step("spend", "rejected")], liveQuotations: 2 })).toBe("approval");
+    expect(stoppedAtOf({ status: "cancelled", steps: [step("need", "approved"), step("spend", "pending")], liveQuotations: 2 })).toBe("approval");
+  });
+
+  it("reads only the latest round for a withdrawal", () => {
+    // Sent back after spend, then withdrawn at the HOD in round 2.
+    const steps = [step("need", "approved", 1), step("spend", "sent_back", 1), step("need", "pending", 2)];
+    expect(stoppedAtOf({ status: "cancelled", steps, liveQuotations: 0 })).toBe("request");
   });
 });

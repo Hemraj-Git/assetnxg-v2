@@ -14,6 +14,8 @@ import { LiveRefresh } from "../../live-refresh";
 import { PurchaseActions } from "./purchase-actions";
 import { CheckWork } from "@/components/procurement/check-work";
 import { RegisterAssets } from "./register-assets";
+import { JourneyBar } from "@/components/procurement/journey-bar";
+import { purchaseJourney, stoppedAtOf } from "@/lib/purchase-file";
 
 export const metadata: Metadata = { title: "Purchase request" };
 
@@ -63,6 +65,15 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
     }));
   const live = r.quotations.filter((q) => q.status === "received");
   const chosen = live.find((q) => q.id === r.chosenQuotationId) ?? null;
+  // Where it stands, the same steps as the desk's purchase file (owner, 10-12-2026).
+  const journey = purchaseJourney({
+    status: r.status,
+    poStatus: r.poStatus === "cancelled" ? null : r.poStatus,
+    kind: r.kind,
+    urgent: r.urgent,
+    showPayments: false,
+    stoppedAt: stoppedAtOf({ status: r.status, steps: r.steps, liveQuotations: live.length }),
+  });
   const done = typeof query.done === "string" ? query.done.slice(0, 200) : null;
   const mine = r.requesterId === ctx.user.id;
   const selecting = r.myStage === "selection" && r.status === "selection_pending";
@@ -87,6 +98,8 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                 <p className="m-0 text-[15px] font-medium text-success">{done}</p>
               </Card>
             ) : null}
+
+            <JourneyBar steps={journey} />
 
             <Card>
               <div className="flex flex-wrap items-center gap-2">

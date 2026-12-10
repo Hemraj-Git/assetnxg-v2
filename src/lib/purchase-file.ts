@@ -75,6 +75,25 @@ export function purchaseJourney(i: JourneyInput): JourneyStep[] {
   }));
 }
 
+/** Where a rejected or withdrawn request stopped, from its latest round of
+ *  approvals: a spend refusal stops at Approval, a selection refusal (or one
+ *  after quotations came in) at Quotations, anything earlier at Request. */
+export function stoppedAtOf(r: {
+  status: RequisitionStatus;
+  steps: readonly { stage: ApprovalStage; status: string; round: number }[];
+  liveQuotations: number;
+}): JourneyKey | undefined {
+  if (r.status !== "rejected" && r.status !== "cancelled") return undefined;
+  const round = Math.max(0, ...r.steps.map((s) => s.round));
+  const latest = r.steps.filter((s) => s.round === round);
+  const needDone = latest.some((s) => s.stage === "need" && s.status === "approved");
+  const hasSpend = latest.some((s) => s.stage === "spend");
+  const rejected = r.steps.find((s) => s.status === "rejected")?.stage;
+  if (rejected === "spend" || (rejected === undefined && hasSpend)) return "approval";
+  if (rejected === "selection" || (rejected === undefined && (r.liveQuotations > 0 || needDone))) return "quotations";
+  return "request";
+}
+
 const LABEL: Record<JourneyKey, string> = {
   request: "Request",
   quotations: "Quotations",

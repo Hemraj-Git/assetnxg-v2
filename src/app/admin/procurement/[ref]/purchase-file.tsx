@@ -13,7 +13,7 @@ import { formatDate, formatTime } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { DOCUMENT_STATUS_LABEL, documentsText, dueText, isDue, leftToRequest } from "@/lib/payments";
 import { ITEM_TYPE_LABEL, PO_STATUS_LABEL, URGENT_BASIS_LABEL, isWithdrawable, quoteExpired, sendBackText, urgentClock } from "@/lib/procurement";
-import { journeyAt, myTasks, purchaseJourney, startSection, whoIsNext, WAITING_ON_VENDOR, type JourneyKey, type MyTask, type SectionKey } from "@/lib/purchase-file";
+import { journeyAt, myTasks, purchaseJourney, startSection, stoppedAtOf, whoIsNext, WAITING_ON_VENDOR, type JourneyKey, type MyTask, type SectionKey } from "@/lib/purchase-file";
 import type { PurchaseFileData } from "@/lib/purchase-file-server";
 import { cancelPurchaseOrder, createPurchaseOrder, decidePurchaseOrder, issuePurchaseOrder, submitPurchaseOrder } from "@/lib/po-actions";
 import { decideApproval, submitRequisition, withdrawRequisition } from "@/lib/requisition-actions";
@@ -32,7 +32,7 @@ import { ServiceSection } from "../purchase-orders/service-section";
 import { VendorUpdates } from "../purchase-orders/vendor-updates";
 import { QuotationsSection } from "../requisitions/quotations-section";
 import { DecideDialog, Steps } from "../requisitions/requisitions-view";
-import { JourneyBar } from "./journey-bar";
+import { JourneyBar } from "@/components/procurement/journey-bar";
 import { Decide, type Decision } from "./decide";
 import { NeedDecision } from "./change-items";
 import { PaymentCard, canPay } from "./payment-requests";
@@ -85,15 +85,7 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
   const myPayments = payments.filter((p) => p.myApprovalId);
   const toPay = roles.isAccounts ? payments.filter((p) => p.status === "approved" || p.status === "part_paid") : [];
   const rateDue = roles.canAct && req.status === "completed" && !evaluation && po !== null && po.status !== "cancelled" && req.requesterId !== me;
-  const rejectedStage = req.steps.find((s) => s.status === "rejected")?.stage;
-  const stoppedAt: JourneyKey | undefined =
-    req.status === "rejected" || req.status === "cancelled"
-      ? rejectedStage === "spend" || (rejectedStage === undefined && spendSteps.length > 0)
-        ? "approval"
-        : rejectedStage === "selection" || (rejectedStage === undefined && (live > 0 || needDone))
-          ? "quotations"
-          : "request"
-      : undefined;
+  const stoppedAt = stoppedAtOf({ status: req.status, steps: req.steps, liveQuotations: live });
   const paidParts = schedule.filter((p) => p.paid >= p.amount && p.amount > 0).length;
 
   const journeyInput = { status: req.status, poStatus: po?.status === "cancelled" ? null : (po?.status ?? req.purchaseOrder?.status ?? null), kind: req.kind, urgent: req.urgent, showPayments: roles.showPayments, stoppedAt };

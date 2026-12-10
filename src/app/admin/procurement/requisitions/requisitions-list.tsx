@@ -7,7 +7,7 @@ import type { requireProcurementStaff } from "@/lib/auth";
 import { isId } from "@/lib/form-actions";
 import { nextStep } from "@/lib/next-step";
 import { currencySymbol } from "@/lib/money";
-import { loadRequisition, loadRequisitions } from "@/lib/requisitions-server";
+import { loadRequisitions } from "@/lib/requisitions-server";
 import { applyTableParams, pageContaining, parseTableParams } from "@/lib/table-params";
 import { RequisitionsView, type ListedRow } from "./requisitions-view";
 import {
@@ -49,11 +49,9 @@ export async function RequisitionsList({
   above?: ReactNode;
 }) {
   const { ctx, supabase, access } = member;
-  const handlesQuotations = ctx.roles.includes("procurement_executive") || ctx.roles.includes("procurement_manager");
-  const [loaded, org, vendors, settings] = await Promise.all([
+  const [loaded, org, settings] = await Promise.all([
     loadRequisitions(supabase, ctx.brand.id),
     supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
-    handlesQuotations ? supabase.from("vendors").select("id, name").eq("organization_id", ctx.brand.id).order("name") : Promise.resolve({ data: [] }),
     supabase.from("procurement_settings").select("min_quotes").eq("organization_id", ctx.brand.id).maybeSingle(),
   ]);
   const me = ctx.user.id;
@@ -73,8 +71,6 @@ export async function RequisitionsList({
   const page = wanted ? pageContaining(filtered, params, fns, (r) => r.id === wanted) : null;
   if (page) params = { ...params, page };
   const result = applyTableParams(filtered, params, fns);
-  // An alert can open one that isn't in this view: it still opens.
-  const open = wanted ? await loadRequisition(supabase, ctx.brand.id, wanted) : null;
   const counts = requisitionViewCounts(all, me);
 
   return (
@@ -90,16 +86,8 @@ export async function RequisitionsList({
         defaultView={defaultView}
         counts={counts}
         waiting={waiting}
-        open={open}
-        openNext={open ? nextStep(open, who) : null}
-        create={query.create === "1"}
-        me={me}
         currency={currencySymbol(org.data?.currency ?? "INR")}
         timeZone={ctx.timeZone}
-        vendors={vendors.data ?? []}
-        handlesQuotations={handlesQuotations}
-        isPm={ctx.roles.includes("procurement_manager")}
-        poDesk={access.procurement}
         now={new Date().toISOString()}
       />
     </PageBody>
