@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { PageBody } from "@/components/shell/page-header";
 import { FlagToast } from "@/components/ui/notice-toast";
 import { specDisplay } from "@/lib/assets";
-import { requireAdminModule } from "@/lib/auth";
+import { requireInventory } from "@/lib/auth";
 import { daysBetween, formatDate, formatTime, todayIso } from "@/lib/dates";
 import { currencySymbol, formatAmount } from "@/lib/money";
 import { DEFAULT_MIN_STOCK, STOCK_REASON_LABEL, formatChange, stockState, stockValue } from "@/lib/spares";
@@ -25,7 +25,9 @@ export const metadata: Metadata = { title: "Spare" };
 // at request time, inside the admin layout's <Suspense>.
 export default async function SparePage({ params, searchParams }: PageProps<"/admin/spares/[ref]">) {
   const [{ ref }, query] = await Promise.all([params, searchParams]);
-  const { ctx, supabase } = await requireAdminModule("spares");
+  // Admins and the people in the procurement flow keep the inventory (owner,
+  // 10-12-2026); deploying as an asset and documents stay with Admins.
+  const { ctx, supabase, canDeploy } = await requireInventory();
   const [spare, refs] = await Promise.all([loadSpare(supabase, ctx.brand.id, ref), loadAssetRefs(supabase, ctx.brand.id)]);
   if (!spare) notFound();
 
@@ -75,6 +77,7 @@ export default async function SparePage({ params, searchParams }: PageProps<"/ad
           }}
           today={today}
           hasHistory={hasHistory}
+          canDeploy={canDeploy}
         />
       </div>
 
@@ -179,6 +182,7 @@ export default async function SparePage({ params, searchParams }: PageProps<"/ad
               target={{ kind: "spare", id: spare.id, label: `${spare.code} · ${spare.name}` }}
               documents={documents}
               library={library}
+              readOnly={!canDeploy}
             />
             <p className="text-small text-text-3">Deploying the spare gives the new asset these documents too.</p>
           </Panel>

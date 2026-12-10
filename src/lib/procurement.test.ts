@@ -42,17 +42,20 @@ const SOMS = [
 
 describe("desk access", () => {
   it("gives Admins the desk, and procurement roles the procurement pages when the module is on", () => {
-    expect(deskAccess(["admin"], [])).toEqual({ admin: true, procurement: false, reports: true, staff: false });
-    expect(deskAccess(["accounts"], ["procurement"])).toEqual({ admin: false, procurement: true, reports: true, staff: true });
-    expect(deskAccess(["accounts"], [])).toEqual({ admin: false, procurement: false, reports: false, staff: false });
-    expect(deskAccess(["procurement_executive"], ["procurement"])).toEqual({ admin: false, procurement: true, reports: false, staff: true });
+    expect(deskAccess(["admin"], [])).toEqual({ admin: true, procurement: false, reports: true, inventory: true, staff: false });
+    expect(deskAccess(["accounts"], ["procurement"])).toEqual({ admin: false, procurement: true, reports: true, inventory: true, staff: true });
+    expect(deskAccess(["accounts"], [])).toEqual({ admin: false, procurement: false, reports: false, inventory: true, staff: false });
+    expect(deskAccess(["procurement_executive"], ["procurement"])).toEqual({ admin: false, procurement: true, reports: false, inventory: true, staff: true });
     // Every staff member has the desk for procurement (owner, 02-12-2026), never a guest.
     for (const r of ["faculty", "technician", "housekeeping"] as const) {
       const a = deskAccess([r], ["procurement"]);
-      expect(a).toEqual({ admin: false, procurement: false, reports: false, staff: true });
+      // …but not the assets or the inventory (owner, 10-12-2026).
+      expect(a).toEqual({ admin: false, procurement: false, reports: false, inventory: false, staff: true });
       expect([canUseDesk(a), canUseAssistant(a)]).toEqual([true, false]);
     }
     expect(canUseDesk(deskAccess(["guest"], ["procurement"]))).toBe(false);
+    // The rest of the procurement flow keeps the inventory (owner, 10-12-2026).
+    for (const r of ["procurement_manager", "hod", "dean", "director"] as const) expect(deskAccess([r], ["procurement"]).inventory).toBe(true);
     expect(canUseDesk(deskAccess(["faculty"], ["maintenance"]))).toBe(false);
     expect(canUseAssistant(deskAccess(["faculty", "dean"], ["procurement"]))).toBe(true);
   });

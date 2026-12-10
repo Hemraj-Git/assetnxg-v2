@@ -19,11 +19,14 @@ export function AssetCoverPanel({
   contracts,
   refs,
   today,
+  readOnly = false,
 }: {
   assetId: string;
   contracts: ContractRow[];
   refs: ContractRefs;
   today: string;
+  /** No Add, Renew or Not renewing (owner, 10-12-2026: assets read only for the inventory keepers). */
+  readOnly?: boolean;
 }) {
   const [dialog, setDialog] = useState<ContractDialogMode | null>(null);
   const [busy, startTransition] = useTransition();
@@ -45,16 +48,22 @@ export function AssetCoverPanel({
     <section className="flex flex-col gap-3 rounded-md border border-border bg-surface p-5 max-sm:p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-card-title">Warranty and AMC</h2>
-        <Button variant="secondary" size="sm" onClick={() => setDialog({ mode: "new", assetIds: [assetId] })}>
-          <Plus aria-hidden /> Add
-        </Button>
+        {!readOnly && (
+          <Button variant="secondary" size="sm" onClick={() => setDialog({ mode: "new", assetIds: [assetId] })}>
+            <Plus aria-hidden /> Add
+          </Button>
+        )}
       </div>
 
       {current.length === 0 ? (
-        <p className="text-small text-text-2">
-          No warranty or AMC recorded. Add one here, or on <Link href="/admin/contracts">Warranty &amp; AMC</Link> to cover
-          several assets at once.
-        </p>
+        readOnly ? (
+          <p className="text-small text-text-2">No warranty or AMC recorded.</p>
+        ) : (
+          <p className="text-small text-text-2">
+            No warranty or AMC recorded. Add one here, or on <Link href="/admin/contracts">Warranty &amp; AMC</Link> to
+            cover several assets at once.
+          </p>
+        )
       ) : (
         <ul className="flex flex-col gap-3">
           {current.map((c) => (
@@ -76,7 +85,7 @@ export function AssetCoverPanel({
                   .filter(Boolean)
                   .join(" · ")}
               </span>
-              {!c.renewedById && (c.state === "ends_soon" || c.state === "ended" || c.state === "not_renewing") && (
+              {!readOnly && !c.renewedById && (c.state === "ends_soon" || c.state === "ended" || c.state === "not_renewing") && (
                 <span className="flex flex-wrap gap-2">
                   {c.state !== "not_renewing" && (
                     <Button variant="secondary" size="sm" onClick={() => setDialog({ mode: "renew", contract: c })}>

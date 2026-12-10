@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useActionState, useState, type ReactNode } from "react";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, Plus } from "lucide-react";
+import { CategoryDialog, SubCategoryDialog } from "@/components/categories/taxonomy-dialogs";
+import { addInventoryCategory, addInventorySubCategory } from "@/lib/receipt-actions";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { SelectField, TextField } from "@/components/ui/field";
@@ -20,7 +22,21 @@ import type { SpareRecord } from "./data";
 // one save; the database checks everything again. Documents are attached on
 // the spare's page once it exists.
 
-export function SpareForm({ refs, spare }: { refs: AssetRefs; spare: SpareRecord | null }) {
+export function SpareForm({
+  refs: start,
+  spare,
+  canAddCategories = false,
+}: {
+  refs: AssetRefs;
+  spare: SpareRecord | null;
+  /** Add a category or sub-category here (owner, 10-12-2026: the inventory
+   *  keepers do everything an Admin does in the inventory). */
+  canAddCategories?: boolean;
+}) {
+  // Categories and sub-categories added here join the lists at once.
+  const [added, setAdded] = useState<{ categories: AssetRefs["categories"]; subCategories: AssetRefs["subCategories"] }>({ categories: [], subCategories: [] });
+  const [adding, setAdding] = useState<"category" | "sub" | null>(null);
+  const refs = { ...start, categories: [...start.categories, ...added.categories], subCategories: [...start.subCategories, ...added.subCategories] };
   const startSub = spare ? refs.subCategories.find((s) => s.id === spare.subCategoryId) : undefined;
   const startRoom = spare?.roomId ? refs.rooms.find((r) => r.id === spare.roomId) : undefined;
 
@@ -70,6 +86,54 @@ export function SpareForm({ refs, spare }: { refs: AssetRefs; spare: SpareRecord
             help="It decides the specifications, and the asset's kind when deployed."
           />
         </div>
+        {canAddCategories && (
+          <div className="-mt-2 flex flex-wrap gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding("category")}>
+              <Plus aria-hidden /> Add a category
+            </Button>
+            {categoryId && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAdding("sub")}>
+                <Plus aria-hidden /> Add a sub-category
+              </Button>
+            )}
+          </div>
+        )}
+        {adding === "category" && (
+          <CategoryDialog
+            category={null}
+            save={addInventoryCategory}
+            note="It is added to the categories and chosen for this item. Add its sub-category next."
+            onClose={() => setAdding(null)}
+            onDone={(r) => {
+              setAdding(null);
+              if (!r.id || !r.name) return;
+              setAdded((a) => ({ ...a, categories: [...a.categories, { id: r.id!, name: r.name!, code: "" }] }));
+              setCategoryId(r.id);
+              setSubId("");
+            }}
+          />
+        )}
+        {adding === "sub" && categoryId && (
+          <SubCategoryDialog
+            sub={null}
+            category={refs.categories.find((c) => c.id === categoryId) ?? { id: categoryId, name: "this category" }}
+            mode="procurement"
+            save={(prev, fd) => addInventorySubCategory(categoryId, prev, fd)}
+            onClose={() => setAdding(null)}
+            onDone={(r) => {
+              setAdding(null);
+              if (!r.id || !r.name) return;
+              setAdded((a) => ({
+                ...a,
+                subCategories: [
+                  ...a.subCategories,
+                  { id: r.id!, name: r.name!, code: "", categoryId, slaPriority: null, fields: r.fields ?? [], templateIds: [] },
+                ],
+              }));
+              setSubId(r.id);
+            }}
+          />
+        )}
         <div className="grid gap-4 sm:grid-cols-4">
           <TextField label="Manufacturer" name="manufacturer" optional maxLength={80} defaultValue={spare?.manufacturer ?? ""} />
           <TextField label="Model" name="model" optional maxLength={80} defaultValue={spare?.model ?? ""} />

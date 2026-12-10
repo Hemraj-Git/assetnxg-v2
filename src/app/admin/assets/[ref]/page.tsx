@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/field";
 import { FlagToast } from "@/components/ui/notice-toast";
 import { ASSET_STATUS_LABEL, assetAge, specDisplay } from "@/lib/assets";
-import { requireAdmin } from "@/lib/auth";
+import { requireAssetsView } from "@/lib/auth";
 import { PRIORITY_LABEL } from "@/lib/categories";
 import { formatDate, formatTime, todayIso } from "@/lib/dates";
 import { currencySymbol, formatAmount } from "@/lib/money";
@@ -55,11 +55,12 @@ const FIELD_NAMES: Record<string, string> = {
 // layout's <Suspense>.
 export default async function AssetPage({ params, searchParams }: PageProps<"/admin/assets/[ref]">) {
   const [{ ref }, query] = await Promise.all([params, searchParams]);
-  const { ctx, supabase } = await requireAdmin();
+  // Admins; read only for the people in the procurement flow (owner, 10-12-2026).
+  const { ctx, supabase, canEdit } = await requireAssetsView();
   const [asset, refs] = await Promise.all([loadAsset(supabase, ctx.brand.id, ref), loadAssetRefs(supabase, ctx.brand.id)]);
   if (!asset) notFound();
   const [activity, contractRefs] = await Promise.all([
-    loadAssetActivity(supabase, ctx.brand.id, asset.id),
+    canEdit ? loadAssetActivity(supabase, ctx.brand.id, asset.id) : Promise.resolve([] as ActivityEntry[]),
     loadContractRefs(supabase, ctx.brand.id),
   ]);
   const [contracts, contractOptions, library, qr, origin] = await Promise.all([
@@ -153,7 +154,7 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
             <span className="text-text-3">· {[category?.name, sub?.name].filter(Boolean).join(" › ")}</span>
           </nav>
         </div>
-        <AssetPageActions asset={{ id: asset.id, code: asset.code, name: asset.name, status: asset.status }} />
+        {canEdit && <AssetPageActions asset={{ id: asset.id, code: asset.code, name: asset.name, status: asset.status }} />}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -189,23 +190,26 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
           <Panel title={`Specifications${sub ? ` · from ${[category?.name, sub.name].filter(Boolean).join(" › ")}` : ""}`}>
             {specs.length ? <Facts items={specs} /> : <p className="text-small text-text-3">This sub-category has no extra fields.</p>}
           </Panel>
-          <Panel title="Activity">
-            <ActivityList entries={activity} people={maps.person} timeZone={ctx.timeZone} />
-          </Panel>
+          {canEdit && (
+            <Panel title="Activity">
+              <ActivityList entries={activity} people={maps.person} timeZone={ctx.timeZone} />
+            </Panel>
+          )}
         </div>
 
         <div className="flex flex-col gap-4">
-          <AssetCoverPanel assetId={asset.id} contracts={contracts} refs={contractRefs} today={today} />
+          <AssetCoverPanel assetId={asset.id} contracts={contracts} refs={contractRefs} today={today} readOnly={!canEdit} />
           <Panel title={`Documents${documents.length ? ` (${documents.length})` : ""}`}>
             <LinkedDocuments
               target={{ kind: "asset", id: asset.id, label: `${asset.code} · ${asset.name}` }}
               documents={documents}
               library={library}
+              readOnly={!canEdit}
             />
           </Panel>
           {scheduling && (
             <Panel title="PM and inspection schedules">
-              <AssetSchedulesPanel schedules={schedules} notScheduled={notScheduled} today={today} retired={asset.status === "retired"} />
+              <AssetSchedulesPanel schedules={schedules} notScheduled={notScheduled} today={today} retired={asset.status === "retired"} readOnly={!canEdit} />
             </Panel>
           )}
           {maintenance && (
@@ -239,6 +243,7 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
                       : "Label never printed."}{" "}
                     The code never changes, so old labels keep working.
                   </p>
+                  {canEdit && (
                   <div className="flex flex-wrap gap-2">
                     <Link href={`/print/qr?${labelQs}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                       <Printer aria-hidden /> Print label
@@ -247,6 +252,7 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
                       <Download aria-hidden /> PDF
                     </a>
                   </div>
+                  )}
                 </div>
               </div>
             ) : (

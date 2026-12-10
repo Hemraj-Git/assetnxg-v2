@@ -147,32 +147,41 @@ describe("who sees the procurement pages", () => {
       ?.items.map((i) => i.label) ?? [];
 
   it("Admins see the overview and requisitions (owner, 21-11 and 27-11-2026)", () => {
-    expect(procurementPages({ admin: true, procurement: false, reports: true, staff: false })).toEqual(["Overview", "Requisitions", "Payments", "Assets to register", "PO terms"]);
+    expect(procurementPages({ admin: true, procurement: false, reports: true, inventory: true, staff: false })).toEqual(["Overview", "Requisitions", "Payments", "Assets to register", "PO terms"]);
   });
 
-  it("procurement roles see the whole flow, and no Admin pages", () => {
-    const manager = { admin: false, procurement: true, reports: true, staff: true };
+  it("procurement roles see the whole flow, the assets and inventory (10-12-2026), and no other Admin pages", () => {
+    const manager = { admin: false, procurement: true, reports: true, inventory: true, staff: true };
     expect(procurementPages(manager)).toEqual(["Overview", "Requisitions", "Waiting for me", "Purchase orders", "Payments", "Assets to register", "PO terms"]);
-    expect(labels(navForModules(["procurement"], NAV, manager))).not.toContain("Assets");
+    const all = labels(navForModules(["procurement", "spares"], NAV, manager));
+    expect(all).toContain("Assets");
+    expect(all).toContain("Spares & inventory");
+    expect(all).not.toContain("Warranty & AMC");
+    expect(all).not.toContain("Categories");
   });
 
-  it("Reports: Admins and the roles that open the procurement reports; not the Executive", () => {
+  it("Reports: Admins, the procurement report roles, and the inventory keepers (asset reports); not other staff", () => {
     const seen = (access: DeskAccess) => labels(navForModules(["procurement"], NAV, access)).includes("Reports");
-    expect(seen({ admin: false, procurement: true, reports: true, staff: true })).toBe(true);
-    expect(seen({ admin: false, procurement: true, reports: false, staff: true })).toBe(false);
-    expect(seen({ admin: true, procurement: false, reports: true, staff: false })).toBe(true);
+    expect(seen({ admin: false, procurement: true, reports: true, inventory: true, staff: true })).toBe(true);
+    expect(seen({ admin: false, procurement: true, reports: false, inventory: true, staff: true })).toBe(true);
+    expect(seen({ admin: false, procurement: false, reports: false, inventory: false, staff: true })).toBe(false);
+    expect(seen({ admin: true, procurement: false, reports: true, inventory: true, staff: false })).toBe(true);
   });
 
   it("other staff see only their own procurement pages and service requests (owner, 02-12-2026)", () => {
-    const faculty: DeskAccess = { admin: false, procurement: false, reports: false, staff: true };
+    const faculty: DeskAccess = { admin: false, procurement: false, reports: false, inventory: false, staff: true };
     expect(labels(navForModules(ALL_MODULES, NAV, faculty))).toEqual(["Overview", "Requisitions", "Waiting for me", "Assets to register", "Service requests"]);
-    expect(labels(navForModules(ALL_MODULES, NAV, { ...faculty, hod: true }))).toContain("My department");
+    // A head of department is in the procurement flow: assets and inventory too.
+    const hod = labels(navForModules(ALL_MODULES, NAV, { ...faculty, hod: true }));
+    expect(hod).toContain("My department");
+    expect(hod).toContain("Assets");
+    expect(hod).toContain("Spares & inventory");
     // Without procurement there is no desk for them, so no service requests page either.
     expect(labels(navForModules(["maintenance"], NAV, { ...faculty, staff: false }))).toEqual([]);
   });
 
   it("an Admin keeps the full service requests page, not the staff one", () => {
-    const admin: DeskAccess = { admin: true, procurement: false, reports: true, staff: false };
+    const admin: DeskAccess = { admin: true, procurement: false, reports: true, inventory: true, staff: false };
     const hrefs = navForModules(ALL_MODULES, NAV, admin).flatMap((g) => g.items.map((i) => i.href));
     expect(hrefs).toContain("/admin/service-requests");
     expect(hrefs).not.toContain("/admin/my-requests");

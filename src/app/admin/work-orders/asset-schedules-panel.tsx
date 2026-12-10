@@ -28,11 +28,14 @@ export function AssetSchedulesPanel({
   notScheduled,
   today,
   retired,
+  readOnly = false,
 }: {
   schedules: ScheduleRow[];
   notScheduled: NotScheduled[];
   today: string;
   retired: boolean;
+  /** No Start or Stop (owner, 10-12-2026: the inventory keepers see assets read only). */
+  readOnly?: boolean;
 }) {
   const [starting, setStarting] = useState<string | null>(null);
   const [stopping, setStopping] = useState<ScheduleRow | null>(null);
@@ -70,9 +73,11 @@ export function AssetSchedulesPanel({
                     : "No open job"}
                 </span>
               </span>
-              <Button variant="ghost" size="sm" onClick={() => setStopping(s)} title="Stop this schedule">
-                <CircleStop aria-hidden /> Stop
-              </Button>
+              {!readOnly && (
+                <Button variant="ghost" size="sm" onClick={() => setStopping(s)} title="Stop this schedule">
+                  <CircleStop aria-hidden /> Stop
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -85,9 +90,11 @@ export function AssetSchedulesPanel({
               <span className="min-w-0 flex-1 truncate text-cell">
                 {g.title} <span className="text-text-3">· {g.kind === "inspection" ? "Inspection" : "PM"} · {REPEAT_LABEL[g.repeats]}</span>
               </span>
-              <Button size="sm" variant="secondary" onClick={() => setStarting(g.templateId)}>
-                <CalendarPlus aria-hidden /> Start
-              </Button>
+              {!readOnly && (
+                <Button size="sm" variant="secondary" onClick={() => setStarting(g.templateId)}>
+                  <CalendarPlus aria-hidden /> Start
+                </Button>
+              )}
             </div>
           ))}
         </div>

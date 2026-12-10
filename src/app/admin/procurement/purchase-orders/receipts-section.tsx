@@ -540,6 +540,11 @@ function InventoryDialog({
   const items = p ? lists.items.filter((s) => s.subCategoryId === p.subCategoryId) : [];
   const existing = p && p.spareId !== NEW ? lists.items.find((s) => s.id === p.spareId) : undefined;
   const prev = step > 0 && step < last ? picks[step - 1] : null;
+  // The request's line already has its inventory item (an earlier delivery):
+  // the rest goes there too, so it can be issued (owner, 10-12-2026, after
+  // PMV's replacement tables were added as "Chair"). The database refuses
+  // another item.
+  const fixed = pl?.spareId ? lists.items.find((s) => s.id === pl.spareId) : undefined;
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && !popup && onClose()}>
@@ -570,14 +575,19 @@ function InventoryDialog({
 
           {p && l && (
             <>
-              {prev && prev.subCategoryId && !prev.later && (
+              {fixed && (
+                <p className="rounded-sm border border-border bg-sunken px-3 py-2.5 text-small">
+                  Goes into <span className="font-medium">{fixed.label}</span>, the inventory item this request already uses, so it can be issued from there.
+                </p>
+              )}
+              {!fixed && prev && prev.subCategoryId && !prev.later && (
                 <div>
                   <Button size="sm" variant="secondary" onClick={() => set(step, sameAsPrevious(p, prev))}>
                     <Copy aria-hidden /> Same as the previous item
                   </Button>
                 </div>
               )}
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className={cn("grid gap-3 sm:grid-cols-3", fixed && "hidden")}>
                 <Choice
                   label="Category"
                   value={p.categoryId}

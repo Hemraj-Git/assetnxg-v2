@@ -48,7 +48,7 @@ export type NavLeaf = {
    *  19-11-2026), both (owner, 21-11-2026), every staff member (owner,
    *  02-12-2026; "staff_not_admin" leaves Admins out), or the head of a
    *  department. */
-  audience?: "procurement" | "procurement_and_admin" | "reports" | "staff" | "staff_not_admin" | "hod";
+  audience?: "procurement" | "procurement_and_admin" | "reports" | "staff" | "staff_not_admin" | "hod" | "inventory";
 };
 
 export type NavItem = NavLeaf & {
@@ -116,11 +116,12 @@ export const NAV: NavGroup[] = [
   {
     label: "Assets",
     items: [
-      { label: "Assets", href: "/admin/assets", icon: Box, phase: 2, built: true },
+      // Read only for the inventory keepers (owner, 10-12-2026).
+      { label: "Assets", href: "/admin/assets", icon: Box, phase: 2, audience: "inventory", built: true },
       // Warranty and AMC contracts are core (owner, 18-11-2026); the
       // warranty_amc module adds reminders on top.
       { label: "Warranty & AMC", href: "/admin/contracts", icon: ShieldCheck, phase: 2, built: true },
-      { label: "Spares & inventory", href: "/admin/spares", icon: Package, phase: 2, module: "spares", built: true },
+      { label: "Spares & inventory", href: "/admin/spares", icon: Package, phase: 2, module: "spares", audience: "inventory", built: true },
       { label: "QR codes", href: "/admin/qr-codes", icon: QrCode, phase: 2, built: true },
       { label: "Documents", href: "/admin/documents", icon: FileText, phase: 2, built: true },
     ],
@@ -140,12 +141,12 @@ export const NAV: NavGroup[] = [
 ];
 
 /** Everything on the desk (an Admin who also has a procurement role). */
-export const FULL_DESK: DeskAccess = { admin: true, procurement: true, reports: true, staff: true, hod: true };
+export const FULL_DESK: DeskAccess = { admin: true, procurement: true, reports: true, inventory: true, staff: true, hod: true };
 
 function seen(leaf: NavLeaf, access: DeskAccess): boolean {
   switch (leaf.audience) {
     case "reports":
-      return access.reports;
+      return access.reports || access.inventory || Boolean(access.hod);
     case "procurement":
       return access.procurement;
     case "procurement_and_admin":
@@ -156,6 +157,8 @@ function seen(leaf: NavLeaf, access: DeskAccess): boolean {
       return access.staff || access.procurement;
     case "hod":
       return Boolean(access.hod);
+    case "inventory":
+      return access.inventory || Boolean(access.hod);
     default:
       return access.admin;
   }

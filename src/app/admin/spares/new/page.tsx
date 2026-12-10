@@ -3,14 +3,14 @@ import Link from "next/link";
 import { FreshOnVisit } from "@/components/fresh-on-visit";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { FormMessage } from "@/components/ui/field";
-import { requireAdminModule } from "@/lib/auth";
+import { requireInventory } from "@/lib/auth";
 import { loadAssetRefs } from "../../assets/data";
 import { SpareForm } from "../spare-form";
 
 export const metadata: Metadata = { title: "Add spare" };
 
 export default async function NewSparePage() {
-  const { ctx, supabase } = await requireAdminModule("spares");
+  const { ctx, supabase } = await requireInventory();
   const refs = await loadAssetRefs(supabase, ctx.brand.id);
 
   return (
@@ -18,7 +18,7 @@ export default async function NewSparePage() {
       <PageHeader title="Add spare" description="What it is, how many you have and where they're kept." />
       {refs.subCategories.length > 0 ? (
         <FreshOnVisit>
-          <SpareForm refs={refs} spare={null} />
+          <SpareForm refs={refs} spare={null} canAddCategories={ctx.modules.includes("procurement")} />
         </FreshOnVisit>
       ) : (
         <FormMessage tone="error">
