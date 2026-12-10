@@ -5,7 +5,7 @@ import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/field";
 import { FlagToast } from "@/components/ui/notice-toast";
-import { requireAdminModule } from "@/lib/auth";
+import { requireInventory } from "@/lib/auth";
 import { currencySymbol, formatAmount } from "@/lib/money";
 import { applyTableParams, formatCount, parseTableParams } from "@/lib/table-params";
 import { loadAssetRefs } from "../assets/data";
@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Spares & inventory" };
 // Spares in stock (02 "Spares (Inventory Hub)"; Spares module): low and out
 // of stock first to hand, search, category filter.
 export default async function SparesPage({ searchParams }: PageProps<"/admin/spares">) {
-  const { ctx, supabase } = await requireAdminModule("spares");
+  const { ctx, supabase } = await requireInventory();
   const [refs, records] = await Promise.all([loadAssetRefs(supabase, ctx.brand.id), loadSpares(supabase, ctx.brand.id)]);
   const maps = refMaps(refs);
   const all = records.map((s) => toSpareRow(s, maps));

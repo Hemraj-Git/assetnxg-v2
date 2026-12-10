@@ -28,12 +28,15 @@ export function SparePageActions({
   places,
   today,
   hasHistory,
+  canDeploy = true,
 }: {
   spare: { id: string; code: string; name: string; quantity: number; serialNo: string | null };
   places: Place;
   /** ISO date in the client's time zone. */
   today: string;
   hasHistory: boolean;
+  /** "Deploy as asset" adds an asset: Admins only (owner, 10-12-2026). */
+  canDeploy?: boolean;
 }) {
   const [open, setOpen] = useState<"stock" | "deploy" | "delete" | null>(null);
   const [notice, setNotice] = useState<ActionState>(initialActionState);
@@ -45,14 +48,16 @@ export function SparePageActions({
         <Button onClick={() => setOpen("stock")}>
           <ArrowLeftRight aria-hidden /> Adjust stock
         </Button>
-        <Button
-          variant="secondary"
-          disabled={spare.quantity < 1}
-          title={spare.quantity < 1 ? "None in stock to deploy" : undefined}
-          onClick={() => setOpen("deploy")}
-        >
-          <MonitorUp aria-hidden /> Deploy as asset
-        </Button>
+        {canDeploy && (
+          <Button
+            variant="secondary"
+            disabled={spare.quantity < 1}
+            title={spare.quantity < 1 ? "None in stock to deploy" : undefined}
+            onClick={() => setOpen("deploy")}
+          >
+            <MonitorUp aria-hidden /> Deploy as asset
+          </Button>
+        )}
         <Button variant="secondary" asChild>
           <Link href={`/admin/spares/${spare.code}/edit`}>
             <Pencil aria-hidden /> Edit

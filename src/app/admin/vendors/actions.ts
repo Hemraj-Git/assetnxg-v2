@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
+import { BANK_FIELDS, readBank, type BankDetails } from "@/lib/bank-details";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, fail, isId, ok, text, type ActionState } from "@/lib/form-actions";
 
@@ -29,7 +30,6 @@ const schema = z.object({
     .string()
     .max(20, "Keep the phone number under 20 characters.")
     .regex(/^([+0-9 ()-]{3,20})?$/, "Use digits, spaces and + ( ) - in the phone number."),
-  bank_details: z.string().max(500, "Keep the bank details under 500 characters."),
 });
 
 /** Add (id = null) or edit a vendor. */
@@ -49,7 +49,6 @@ export async function saveVendor(
     address: text(formData, "address"),
     gstin: text(formData, "gstin").toUpperCase().replace(/\s/g, ""),
     alt_phone: text(formData, "alt_phone"),
-    bank_details: text(formData, "bank_details"),
   });
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
 
@@ -66,10 +65,28 @@ export async function saveVendor(
     gstin: parsed.data.gstin || null,
     alt_phone: parsed.data.alt_phone || null,
   };
-  // Kept apart from the vendor: only the payment roles and Admins read it
-  // (owner, 01-12-2026).
+  // Bank details: kept apart from the vendor, read only by the payment roles
+  // and Admins (owner, 01-12-2026), as separate fields (10-12-2026). The
+  // asset wizard's short form has none and leaves them alone.
+  const hasBank = formData.has(BANK_FIELDS.accountNumber);
+  const bankRead = hasBank
+    ? readBank(Object.fromEntries(Object.entries(BANK_FIELDS).map(([k, name]) => [k, text(formData, name)])) as Record<keyof BankDetails, string>)
+    : { value: null };
+  if ("error" in bankRead) return fail(`Bank details: ${bankRead.error}`);
+  const bank = bankRead.value;
   const saveBank = async (vendorId: string) => {
-    const { error } = await supabase.rpc("set_vendor_bank_details", { p_org: ctx.brand.id, p_vendor: vendorId, p_details: parsed.data.bank_details || null });
+    const { error } = await supabase.rpc("set_vendor_bank_account", {
+      p_org: ctx.brand.id,
+      p_vendor: vendorId,
+      p_account_name: bank?.accountName ?? null,
+      p_bank_name: bank?.bankName ?? null,
+      p_branch: bank?.branch ?? null,
+      p_account_number: bank?.accountNumber ?? null,
+      p_ifsc: bank?.ifsc ?? null,
+      p_account_type: bank?.accountType ?? null,
+      p_upi_id: bank?.upiId ?? null,
+      p_note: bank?.note ?? null,
+    });
     return error ? fail(`The vendor is saved, but not the bank details: ${plainDbError(error, TRY_AGAIN)}`) : null;
   };
   const duplicate = `There is already a vendor called “${parsed.data.name}”.`;
@@ -81,9 +98,9 @@ export async function saveVendor(
       .select("id, code")
       .single();
     if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
-    const bank = parsed.data.bank_details ? await saveBank(data.id) : null;
+    const bankFailed = bank ? await saveBank(data.id) : null;
     refresh();
-    if (bank) return { ...bank, vendor: { id: data.id, code: data.code, name: parsed.data.name } };
+    if (bankFailed) return { ...bankFailed, vendor: { id: data.id, code: data.code, name: parsed.data.name } };
     // The new vendor, so a form that added it (the asset wizard) can select it.
     return { ...ok(`${parsed.data.name} added as ${data.code}.`), vendor: { id: data.id, code: data.code, name: parsed.data.name } };
   }
@@ -95,10 +112,9 @@ export async function saveVendor(
     .select("id");
   if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
   if (!data?.length) return fail(GONE);
-  // The asset wizard's short form has no bank details: it leaves them alone.
-  const bank = formData.has("bank_details") ? await saveBank(id) : null;
+  const bankFailed = hasBank ? await saveBank(id) : null;
   refresh();
-  return bank ?? ok("Saved.");
+  return bankFailed ?? ok("Saved.");
 }
 
 export async function deleteVendor(id: string): Promise<ActionState> {

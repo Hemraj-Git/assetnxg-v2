@@ -61,8 +61,12 @@ export const REPORTS: ReportDef[] = [
 export const reportsFor = (modules: readonly AppModule[]) => REPORTS.filter((r) => moduleEnabled(r.module, modules));
 /** The reports this person may open: an Admin all of them, the procurement
  *  roles only the procurement ones (owner, 01-12-2026). */
-export const canOpenReport = (r: Pick<ReportDef, "group">, access: { admin: boolean; reports: boolean }) =>
-  access.admin || (access.reports && r.group === "Procurement");
+/** The asset and stock reports the inventory keepers also open (owner,
+ *  10-12-2026: they see the assets, read only, and keep the inventory). */
+export const INVENTORY_REPORTS: readonly string[] = ["asset-master", "location-summary", "room-assets", "spares"];
+
+export const canOpenReport = (r: Pick<ReportDef, "group" | "key">, access: { admin: boolean; reports: boolean; inventory?: boolean }) =>
+  access.admin || (access.reports && r.group === "Procurement") || (Boolean(access.inventory) && INVENTORY_REPORTS.includes(r.key));
 export const findReport = (key: string) => REPORTS.find((r) => r.key === key) ?? null;
 
 export type ReportFilters = {

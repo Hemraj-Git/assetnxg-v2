@@ -5,7 +5,7 @@ import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/field";
 import { FlagToast } from "@/components/ui/notice-toast";
-import { requireAdmin } from "@/lib/auth";
+import { requireAssetsView } from "@/lib/auth";
 import { applyTableParams, formatCount, parseTableParams } from "@/lib/table-params";
 import { ASSETS_TABLE, applyAssetFilters, assetSearchText, assetSortValue, parseAssetFilters, statusCounts } from "./assets-table";
 import { AssetsView } from "./assets-view";
@@ -17,7 +17,8 @@ export const metadata: Metadata = { title: "Assets" };
 // Every asset of this client: search, filters, status tabs, bulk status
 // change (02 "Assets"; canvas 1a).
 export default async function AssetsPage({ searchParams }: PageProps<"/admin/assets">) {
-  const { ctx, supabase } = await requireAdmin();
+  // Admins, and read only for the people in the procurement flow (owner, 10-12-2026).
+  const { ctx, supabase, canEdit } = await requireAssetsView();
   const [refs, records] = await Promise.all([loadAssetRefs(supabase, ctx.brand.id), loadAssets(supabase, ctx.brand.id)]);
   const maps = refMaps(refs);
   const all = records.map((a) => toAssetRow(a, maps));
@@ -50,7 +51,7 @@ export default async function AssetsPage({ searchParams }: PageProps<"/admin/ass
             : `${formatCount(all.length)} ${all.length === 1 ? "asset" : "assets"}${campuses > 1 ? ` across ${campuses} campuses` : ""}`
         }
         actions={
-          ready ? (
+          ready && canEdit ? (
             <Button asChild>
               <Link href="/admin/assets/new">
                 <Plus aria-hidden /> Add asset
@@ -60,7 +61,7 @@ export default async function AssetsPage({ searchParams }: PageProps<"/admin/ass
         }
       />
       {query.deleted === "1" && <FlagToast flag="deleted" message="Asset deleted." />}
-      {!ready && (
+      {!ready && canEdit && (
         <FormMessage tone="error">
           Before adding assets, add at least one room (Locations) and one sub-category (Categories).
         </FormMessage>
@@ -79,7 +80,8 @@ export default async function AssetsPage({ searchParams }: PageProps<"/admin/ass
           categories: refs.categories,
           subCategories: refs.subCategories.map((s) => ({ id: s.id, name: s.name, categoryId: s.categoryId })),
         }}
-        canAdd={ready}
+        canAdd={ready && canEdit}
+        canEdit={canEdit}
       />
     </PageBody>
   );

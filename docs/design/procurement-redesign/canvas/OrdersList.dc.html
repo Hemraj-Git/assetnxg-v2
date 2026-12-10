@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Purchase orders list</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}a:hover{color:#1E3A8A;text-decoration:underline}
+.mono{font-family:'IBM Plex Mono',monospace}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;color:#334155;font-size:13.5px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:6px;font:500 13.5px 'IBM Plex Sans',sans-serif;border:1px solid #7A8597;background:#fff;color:#0F172A;cursor:pointer;box-sizing:border-box}
+.btn-p{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
+.lbl{font-size:12px;color:#5F6B7E;font-weight:500}
+.fld{font:inherit;border:1px solid #7A8597;border-radius:6px;padding:7px 10px;background:#fff;color:#0F172A;box-sizing:border-box;width:100%}
+th{font-weight:500}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1060px; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px">
+  <aside style="flex: 1 1 232px; background: #fff; border-right: 1px solid #DCE1E8; display: flex; flex-direction: column; padding: 16px 12px; gap: 18px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 6px">
+      <div style="width: 32px; height: 32px; border-radius: 6px; background: #0F172A; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">CL</div>
+      <div style="font-weight: 600">[Client name]</div>
+    </div>
+    <nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px">
+      <div class="lbl" style="padding: 0px 10px 6px; letter-spacing: .06em">PROCUREMENT</div>
+      <a class="nav" href="Home.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H15v-7H9v7H3z"/></svg>Home<span style="margin-left: auto; background: #1D4ED8; color: #fff; border-radius: 10px; font-size: 11.5px; padding: 0 7px">7</span></a>
+      <a class="nav" href="Purchases.dc.html" aria-current="page" style="background: #EAF0FE; color: #1D4ED8; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>Purchases</a>
+      <a class="nav" href="Payments.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Payments</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9"/></svg>Reports</a>
+      <div class="lbl" style="padding: 14px 10px 6px; letter-spacing: .06em">ASSETS</div>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Assets</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V4h6v3"/></svg>Spares &amp; inventory</a>
+    </nav>
+    <div style="margin-top: auto; padding: 6px 10px; font-weight: 600; color: #1D4ED8; font-size: 15px">AssetNXG</div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 56px; background: #fff; border-bottom: 1px solid #DCE1E8; display: flex; align-items: center; gap: 16px; padding: 0 28px">
+      <div style="font-size: 13px; color: #5F6B7E">Purchases › Orders</div>
+      <label style="margin-left: auto; display: flex; align-items: center; gap: 8px; width: 300px; height: 34px; border: 1px solid #DCE1E8; border-radius: 6px; padding: 0 10px; color: #5F6B7E; font-size: 13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input aria-label="Search" placeholder="Search purchases, vendors, POs…" style="border: 0; outline: 0; font: inherit; flex: 1; min-width: 0; background: transparent"></label>
+      <button class="btn" aria-label="Notifications" style="width: 36px; padding: 0; justify-content: center; border-color: #DCE1E8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+      <div style="display: flex; align-items: center; gap: 8px"><div style="width: 32px; height: 32px; border-radius: 16px; background: #EAF0FE; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">RP</div><div style="line-height: 16px"><div style="font-weight: 500; font-size: 13px">R. Pillai</div><div style="font-size: 12px; color: #5F6B7E">Procurement Manager</div></div></div>
+    </header>
+    <div style="padding: 24px 28px 48px; display: flex; flex-direction: column; gap: 16px; max-width: 1320px; box-sizing: border-box; width: 100%">
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px">
+        <div style="flex: 1 1 400px"><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Purchase orders</h1><div style="color: #475569; font-size: 13.5px">12 going ahead · 38 in all. Each row opens the purchase file at its order.</div></div>
+        <a class="btn" href="#" style="text-decoration: none">Export</a>
+      </div>
+      <nav aria-label="Views" style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #DCE1E8">
+        <sc-for list="{{ views }}" as="v" hint-placeholder-count="6">
+          <a href="#" style="padding: 8px 12px; font-size: 13.5px; text-decoration: none; color: {{ v.ink }}; font-weight: {{ v.w }}; border-bottom: 2px solid {{ v.line }}; margin-bottom: -1px">{{ v.label }} <span style="color: #5F6B7E; font-weight: 400">{{ v.n }}</span></a>
+        </sc-for>
+      </nav>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+        <input class="fld" aria-label="Search orders" placeholder="Search by PO, vendor, item or request" style="width: 320px">
+        <select class="fld" aria-label="Vendor" style="width: 200px"><option>All vendors</option></select>
+        <select class="fld" aria-label="Type" style="width: 150px"><option>Goods and services</option></select>
+        <select class="fld" aria-label="Status" style="width: 190px"><option>Any status</option><option>Draft</option><option>With Accounts</option><option>Approved by Accounts</option><option>Sent to the vendor</option><option>Acknowledged</option><option>Part received</option><option>Received</option><option>Closed</option><option>Cancelled</option></select>
+      </div>
+      <section class="card" style="overflow: hidden">
+        <div style="overflow-x: auto">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 1040px">
+            <thead><tr style="text-align: left; color: #5F6B7E; font-size: 12px; background: #F6F7F9"><th style="padding: 9px 16px">Number</th><th style="padding: 9px 8px">Vendor</th><th style="padding: 9px 8px">For</th><th style="padding: 9px 8px">Type</th><th style="padding: 9px 8px">Status</th><th style="padding: 9px 8px">Deliver by</th><th style="padding: 9px 8px; text-align: right">Total</th><th style="padding: 9px 16px; width: 120px">Paid</th></tr></thead>
+            <tbody>
+              <sc-for list="{{ rows }}" as="r" hint-placeholder-count="9">
+                <tr style="border-top: 1px solid #E6EAF0">
+                  <td class="mono" style="padding: 10px 16px; font-size: 12.5px"><a href="Delivery.dc.html">{{ r.code }}</a></td>
+                  <td style="padding: 10px 8px; font-weight: 500">{{ r.vendor }}</td>
+                  <td style="padding: 10px 8px"><div>{{ r.what }}</div><div style="font-size: 12px; color: #5F6B7E"><span class="mono">{{ r.req }}</span> · {{ r.dept }}</div></td>
+                  <td style="padding: 10px 8px; color: #475569">{{ r.type }}</td>
+                  <td style="padding: 10px 8px"><span style="font-size: 12.5px; font-weight: 500; color: {{ r.ink }}; background: {{ r.bg }}; border-radius: 4px; padding: 1px 6px; white-space: nowrap">{{ r.status }}</span></td>
+                  <td style="padding: 10px 8px; color: {{ r.dueInk }}">{{ r.due }}</td>
+                  <td class="mono" style="padding: 10px 8px; text-align: right">{{ r.total }}</td>
+                  <td style="padding: 10px 16px"><div style="height: 6px; border-radius: 3px; background: #EEF1F5; overflow: hidden"><div style="height: 6px; width: {{ r.paidW }}; background: #15803D"></div></div><div style="font-size: 12px; color: #5F6B7E; margin-top: 3px">{{ r.paid }}</div></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <div style="padding: 10px 16px; border-top: 1px solid #DCE1E8; font-size: 13px; color: #5F6B7E">Showing 9 of 12 going ahead</div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tab = (label, n, on) => ({ label, n, ink: on ? '#1D4ED8' : '#334155', w: on ? '600' : '400', line: on ? '#1D4ED8' : 'transparent' });
+    const S = { draft: ['Draft', '#334155', '#EEF1F5'], acc: ['With Accounts', '#7C2D12', '#FCF1E3'], ok: ['Approved by Accounts', '#1E3A8A', '#EAF0FE'], sent: ['Sent to the vendor', '#1E3A8A', '#EAF0FE'], ack: ['Acknowledged', '#1E3A8A', '#EAF0FE'], part: ['Part received', '#7C2D12', '#FCF1E3'], recv: ['Received', '#14532D', '#E7F4EB'], closed: ['Closed', '#334155', '#EEF1F5'] };
+    const r = (code, vendor, what, req, dept, type, s, due, total, paidPct, late) => ({ code, vendor, what, req, dept, type, status: S[s][0], ink: S[s][1], bg: S[s][2], due, dueInk: late ? '#B45309' : '#475569', total, paidW: paidPct + '%', paid: paidPct + '% paid' });
+    return {
+      views: [tab('Going ahead', '12', true), tab('To send to the vendor', '1', false), tab('Deliveries due', '4', false), tab('To pay', '3', false), tab('Closed', '21', false), tab('All', '38', false)],
+      rows: [
+        r('PO-2026-0012', 'Office Mart, Kochi', 'Toner cartridges, office printers', 'REQ-2026-0012', 'Administration', 'Goods', 'draft', '24-12-2026', '₹24,780.00', 0),
+        r('PO-2026-0011', 'Fuel Point Agencies', 'Diesel for the generator, 600 L', 'REQ-2026-0020', 'Estate', 'Goods', 'acc', '22-12-2026', '₹55,260.00', 0),
+        r('PO-2026-0010', 'Seaway Marine Electronics', 'GMDSS radio trainer servicing', 'REQ-2026-0018', 'Navigation', 'Service', 'ok', '31-12-2026', '₹1,18,000.00', 0),
+        r('PO-2026-0009', 'Coolserve Engineers', 'Split ACs for the lab, and 2 more', 'REQ-2026-0014', 'Marine Engineering', 'Goods', 'recv', '20-12-2026', '₹1,42,760.00', 30),
+        r('PO-2026-0008', 'Kerala Furnishers', 'Library reading-room chairs', 'REQ-2026-0016', 'Administration', 'Goods', 'ack', '08-01-2027', '₹86,250.00', 0),
+        r('PO-2026-0007', 'Kerala Furnishers', 'Lab stools, 30', 'REQ-2026-0010', 'Basic Sciences', 'Goods', 'part', '12-12-2026 · late', '₹63,720.00', 50, true),
+        r('PO-2026-0006', 'Marine Stores Co.', 'Mooring rope and shackles', 'REQ-2026-0008', 'Seamanship', 'Goods', 'recv', '05-12-2026', '₹63,000.00', 50),
+        r('PO-2026-0005', 'Vision AV', 'Ship simulator projector lamps', 'REQ-2026-0011', 'Navigation', 'Goods', 'sent', '16-12-2026 · late', '₹46,020.00', 0, true),
+        r('PO-2026-0004', 'Fire Safe Services', 'Fire extinguisher refilling', 'REQ-2026-0009', 'Estate', 'Service', 'recv', '05-12-2026', '₹14,160.00', 0)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

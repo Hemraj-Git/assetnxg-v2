@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Setup: who approves what</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}a:hover{color:#1E3A8A;text-decoration:underline}
+.mono{font-family:'IBM Plex Mono',monospace}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;color:#334155;font-size:13.5px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:6px;font:500 13.5px 'IBM Plex Sans',sans-serif;border:1px solid #7A8597;background:#fff;color:#0F172A;cursor:pointer;box-sizing:border-box}
+.btn-p{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
+.lbl{font-size:12px;color:#5F6B7E;font-weight:500}
+.fld{font:inherit;border:1px solid #7A8597;border-radius:6px;padding:7px 10px;background:#fff;color:#0F172A;box-sizing:border-box;width:100%}
+th{font-weight:500}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1560px; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px">
+  <aside style="flex: 1 1 232px; background: #fff; border-right: 1px solid #DCE1E8; display: flex; flex-direction: column; padding: 16px 12px; gap: 18px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 6px">
+      <div style="width: 32px; height: 32px; border-radius: 6px; background: #0F172A; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">CL</div>
+      <div style="font-weight: 600">[Client name]</div>
+    </div>
+    <nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px">
+      <div class="lbl" style="padding: 0px 10px 6px; letter-spacing: .06em">PROCUREMENT</div>
+      <a class="nav" href="Home.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H15v-7H9v7H3z"/></svg>Home</a>
+      <a class="nav" href="Purchases.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>Purchases</a>
+      <a class="nav" href="Payments.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Payments</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9"/></svg>Reports</a>
+      <div class="lbl" style="padding: 14px 10px 6px; letter-spacing: .06em">ASSETS</div>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Assets</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V4h6v3"/></svg>Spares &amp; inventory</a>
+      <div class="lbl" style="padding: 14px 10px 6px; letter-spacing: .06em">SETUP</div>
+      <a class="nav" href="POTerms.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>PO terms</a>
+      <a class="nav" href="ApprovalSteps.dc.html" aria-current="page" style="background: #EAF0FE; color: #1D4ED8; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Who approves what</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Vendors</a>
+    </nav>
+    <div style="margin-top: auto; padding: 6px 10px; font-weight: 600; color: #1D4ED8; font-size: 15px">AssetNXG</div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 56px; background: #fff; border-bottom: 1px solid #DCE1E8; display: flex; align-items: center; gap: 16px; padding: 0 28px">
+      <div style="font-size: 13px; color: #5F6B7E">Setup › Who approves what</div>
+      <label style="margin-left: auto; display: flex; align-items: center; gap: 8px; width: 300px; height: 34px; border: 1px solid #DCE1E8; border-radius: 6px; padding: 0 10px; color: #5F6B7E; font-size: 13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input aria-label="Search" placeholder="Search purchases, vendors, POs…" style="border: 0; outline: 0; font: inherit; flex: 1; min-width: 0; background: transparent"></label>
+      <button class="btn" aria-label="Notifications" style="width: 36px; padding: 0; justify-content: center; border-color: #DCE1E8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+      <div style="display: flex; align-items: center; gap: 8px"><div style="width: 32px; height: 32px; border-radius: 16px; background: #EAF0FE; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">KV</div><div style="line-height: 16px"><div style="font-weight: 500; font-size: 13px">K. Varma</div><div style="font-size: 12px; color: #5F6B7E">Admin</div></div></div>
+    </header>
+    <div style="padding: 24px 28px 48px; display: flex; flex-direction: column; gap: 16px; max-width: 1320px; box-sizing: border-box; width: 100%">
+      <div><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Who approves what</h1><div style="color: #475569; font-size: 13.5px">Requests already sent keep the steps they started with. Every change is recorded.</div></div>
+      <nav aria-label="Route" style="display: flex; gap: 4px; border-bottom: 1px solid #DCE1E8"><a href="#" style="padding: 8px 12px; font-weight: 600; color: #1D4ED8; border-bottom: 2px solid #1D4ED8; margin-bottom: -1px; text-decoration: none">Standard requests</a><a href="#" style="padding: 8px 12px; color: #334155; text-decoration: none">Urgent requests</a></nav>
+      <section class="card" style="padding: 12px 16px; background: #F6F7F9; font-size: 13.5px">
+        <div class="lbl" style="margin-bottom: 4px">WHO APPROVES, BY AMOUNT</div>
+        <div><b style="font-weight: 600">Up to ₹1,00,000:</b> HOD (the need) → HOD selects → Procurement Manager → Dean</div>
+        <div><b style="font-weight: 600">Above ₹1,00,000:</b> HOD (the need) → HOD selects → Procurement Manager → Dean → Director</div>
+      </section>
+      <sc-for list="{{ stages }}" as="s" hint-placeholder-count="4">
+        <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 4px">
+          <div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">{{ s.title }}</h2><span style="font-size: 12.5px; color: #5F6B7E">{{ s.sub }}</span><button class="btn" style="margin-left: auto; height: 30px; font-size: 13px">+ Add step</button></div>
+          <sc-for list="{{ s.steps }}" as="t" hint-placeholder-count="3">
+            <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-top: 1px solid #EEF1F5; padding: 9px 0; font-size: 13.5px; color: {{ t.ink }}">
+              <span class="mono" style="width: 18px; color: #5F6B7E">{{ t.pos }}</span>
+              <span style="flex: 1 1 360px"><b style="font-weight: 500">{{ t.name }}</b><br><span style="font-size: 12.5px; color: #5F6B7E">{{ t.who }}</span></span>
+              <span style="width: 220px; font-size: 13px">{{ t.band }}</span>
+              <label style="display: flex; gap: 6px; align-items: center; font-size: 13px; width: 60px"><input type="checkbox" checked="{{ t.on }}">On</label>
+              <span style="display: flex; gap: 4px"><button class="btn" aria-label="Move up" style="width: 30px; height: 30px; padding: 0; justify-content: center; border-color: #DCE1E8">↑</button><button class="btn" aria-label="Move down" style="width: 30px; height: 30px; padding: 0; justify-content: center; border-color: #DCE1E8">↓</button></span>
+              <a href="#" style="font-size: 13px">Change</a><a href="#" style="font-size: 13px; color: #B91C1C">Remove</a>
+            </div>
+          </sc-for>
+        </section>
+      </sc-for>
+      <section class="card" style="padding: 16px 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600; grid-column: span 3">Rules</h2>
+        <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Minimum quotations</span><input class="fld" value="2"><span style="font-size: 12px; color: #5F6B7E">Before a quotation can be chosen (urgent: 1)</span></label>
+        <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Remind approvers after (days)</span><input class="fld" value="2"><span style="font-size: 12px; color: #5F6B7E">0: no reminders</span></label>
+        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13.5px"><label style="display: flex; gap: 8px"><input type="checkbox" checked>One approval per person</label><label style="display: flex; gap: 8px"><input type="checkbox" checked>Amounts include tax</label></div>
+        <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">PO number prefix</span><input class="fld" value="PO"><span style="font-size: 12px; color: #5F6B7E">Numbers read PO-2026-0001</span></label>
+        <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Number ends with</span><input class="fld" placeholder="e.g. v1"></label>
+        <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Told when a PO is issued</span><select class="fld"><option>Capt. K. Rao (Director), S. Fernandes (Accounts)</option></select></label>
+        <label style="display: flex; flex-direction: column; gap: 5px; grid-column: span 3"><span style="font-size: 13px; font-weight: 500">Deliver to <span style="font-weight: 400; color: #5F6B7E">copied onto each new PO; blank uses your address from PO terms</span></span><input class="fld" placeholder="[Store address]"></label>
+        <div style="grid-column: span 3; display: flex; justify-content: flex-end"><button class="btn btn-p">Save rules</button></div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = (pos, name, who, band, on) => ({ pos, name, who, band, on: on !== false, ink: on === false ? '#5F6B7E' : '#0F172A' });
+    const HEAD = 'The head of the requester’s department (or the head above, when the requester is the head)';
+    return {
+      stages: [
+        { title: 'The need', sub: 'After the request is sent', steps: [T('1', 'HOD', HEAD, 'Any amount')] },
+        { title: 'The purchase', sub: 'After the HOD selects a quotation (urgent: after the Manager chooses the vendor)', steps: [T('1', 'Procurement Manager', 'Anyone with the role: Procurement Manager', 'Any amount'), T('2', 'Dean', 'Anyone with the role: Dean', 'Any amount'), T('3', 'Director', 'Anyone with the role: Director', 'Above ₹1,00,000')] },
+        { title: 'Purchase orders', sub: 'Standard and urgent', steps: [T('1', 'Accounts', 'Anyone with the role: Accounts', 'Any amount')] },
+        { title: 'Payments', sub: 'Standard and urgent · none on: payments go straight to Accounts', steps: [T('1', 'Dean', 'Anyone with the role: Dean', 'Any amount'), T('2', 'Director', 'Anyone with the role: Director', 'Any amount'), T('3', 'Head of Accounts', 'Anyone with the role: Accounts', 'Above ₹5,00,000', false)] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

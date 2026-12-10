@@ -27,6 +27,12 @@ export const SEES_ALL_REQUISITIONS: readonly AppRole[] = [
   "dean",
 ];
 
+/** The people in the procurement flow who see the assets (read only) and
+ *  keep the inventory (owner, 10-12-2026). Whoever heads a department counts
+ *  too (checked from the departments, not a role). Technicians, faculty and
+ *  housekeeping don't. */
+export const INVENTORY_ROLES: readonly AppRole[] = ["procurement_manager", "procurement_executive", "hod", "dean", "director", "accounts"];
+
 /** Roles that open the procurement reports (owner, 01-12-2026). Every other report stays Admin-only. */
 export const PROCUREMENT_REPORT_ROLES: readonly AppRole[] = ["procurement_manager", "accounts", "director", "dean"];
 
@@ -35,6 +41,9 @@ export type DeskAccess = {
   /** The procurement roles: the whole flow. */
   procurement: boolean;
   reports: boolean;
+  /** Sees the assets (read only) and keeps the inventory: Admins and
+   *  INVENTORY_ROLES (a department head is added where it is known). */
+  inventory: boolean;
   /** Any staff member (owner, 02-12-2026): their own requisitions, what waits for them, their assets to register. */
   staff: boolean;
   /** Heads a department (filled in for the menu; not a role). */
@@ -48,6 +57,7 @@ export function deskAccess(roles: readonly AppRole[], modules: readonly AppModul
     admin,
     procurement: modules.includes("procurement") && roles.some((r) => PROCUREMENT_DESK_ROLES.includes(r)),
     reports: admin || (modules.includes("procurement") && roles.some((r) => PROCUREMENT_REPORT_ROLES.includes(r))),
+    inventory: admin || roles.some((r) => INVENTORY_ROLES.includes(r)),
     staff: modules.includes("procurement") && roles.some((r) => r !== "guest" && r !== "admin"),
   };
 }

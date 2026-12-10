@@ -30,6 +30,7 @@ export function AssetsView({
   filters,
   refs,
   canAdd,
+  canEdit = true,
 }: {
   rows: AssetRow[];
   total: number;
@@ -45,6 +46,8 @@ export function AssetsView({
     subCategories: (Ref & { categoryId: string })[];
   };
   canAdd: boolean;
+  /** False for the inventory keepers: they see the assets, read only (owner, 10-12-2026). */
+  canEdit?: boolean;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -222,21 +225,29 @@ export function AssetsView({
                 <Eye aria-hidden /> Open
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href={`/admin/assets/${r.code}/edit`}>
-                <Pencil aria-hidden /> Edit
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setStatusFor({ ids: [r.id] })}>
-              <ArrowUpDown aria-hidden /> Change status…
-            </DropdownMenuItem>
+            {canEdit && (
+              <>
+                <DropdownMenuItem asChild>
+                  <Link href={`/admin/assets/${r.code}/edit`}>
+                    <Pencil aria-hidden /> Edit
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setStatusFor({ ids: [r.id] })}>
+                  <ArrowUpDown aria-hidden /> Change status…
+                </DropdownMenuItem>
+              </>
+            )}
           </>
         )}
-        bulkActions={(ids, clear) => (
-          <BulkButton onClick={() => setStatusFor({ ids, clear })}>
-            <ArrowUpDown aria-hidden /> Change status
-          </BulkButton>
-        )}
+        bulkActions={
+          canEdit
+            ? (ids, clear) => (
+                <BulkButton onClick={() => setStatusFor({ ids, clear })}>
+                  <ArrowUpDown aria-hidden /> Change status
+                </BulkButton>
+              )
+            : undefined
+        }
         renderCard={(r) => (
           <span className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1">
             <span className="id text-text-3">{r.code}</span>

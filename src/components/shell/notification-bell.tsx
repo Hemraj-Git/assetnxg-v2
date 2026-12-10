@@ -25,6 +25,7 @@ import {
   Stamp,
   Truck,
   Undo2,
+  UserPlus,
   Wrench,
   X,
 } from "lucide-react";
@@ -76,6 +77,7 @@ const LOOK: Record<NotificationType, { icon: LucideIcon; tone: string }> = {
   request_escalated: { icon: OctagonAlert, tone: "text-danger" },
   request_closed: { icon: CircleCheck, tone: "text-text-2" },
   due_today: { icon: Clock, tone: "text-warning" },
+  needs_assignee: { icon: UserPlus, tone: "text-warning" },
   request_raised: { icon: Inbox, tone: "text-primary" },
   contract_expiring: { icon: ShieldAlert, tone: "text-warning" },
   approval_requested: { icon: Stamp, tone: "text-primary-ink" },

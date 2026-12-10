@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Journey variants and states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}a:hover{color:#1E3A8A;text-decoration:underline}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:6px;font:500 13.5px 'IBM Plex Sans',sans-serif;border:1px solid #7A8597;background:#fff;color:#0F172A;cursor:pointer}
+.btn-p{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
+.h{margin:0;font-size:13px;font-weight:600;letter-spacing:.06em;color:#5F6B7E}
+</style>
+</helmet>
+<div style="width: 1440px; box-sizing: border-box; padding: 40px 48px; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 22px">
+  <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">The journey bar and the Next step: variants and states</h1>
+
+  <h2 class="h">JOURNEY BAR BY ROUTE</h2>
+  <sc-for list="{{ journeys }}" as="j" hint-placeholder-count="4">
+    <section class="card" style="padding: 14px 18px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; gap: 10px; align-items: center"><span style="font-weight: 600">{{ j.name }}</span><span style="font-size: 12.5px; color: {{ j.tagInk }}; background: {{ j.tagBg }}; border-radius: 4px; padding: 0 6px; font-weight: 500">{{ j.tag }}</span></div>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{ j.steps }}" as="s" hint-placeholder-count="7">
+          <div style="display: flex; flex-direction: column; gap: 5px">
+            <div style="height: 4px; border-radius: 2px; background: {{ s.bar }}"></div>
+            <div style="font-size: 13px; font-weight: 600; color: {{ s.ink }}">{{ s.label }}</div>
+            <div style="font-size: 12px; line-height: 16px; color: #5F6B7E">{{ s.sub }}</div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </sc-for>
+
+  <h2 class="h">NEXT STEP PANEL</h2>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <section class="card" style="overflow: hidden">
+      <div style="background: #EEF1F5; padding: 10px 16px; font-weight: 600; color: #334155">Not your turn</div>
+      <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+        <div style="font-weight: 500">Waiting for Capt. K. Rao (Director) since 1 day</div>
+        <div style="font-size: 13px; color: #475569">Next: R. Pillai writes the purchase order. Everyone involved is told at each step.</div>
+      </div>
+    </section>
+    <section class="card" style="overflow: hidden; border-color: #E5B87E">
+      <div style="background: #FCF1E3; padding: 10px 16px; font-weight: 600; color: #7C2D12">Sent back to you by the Dean, 08-12-2026</div>
+      <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 13.5px; color: #334155">“Please get a quotation that includes installation, or explain why it isn't needed.”</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><a class="btn btn-p" href="Compare.dc.html" style="text-decoration: none">Select again</a><button class="btn">Ask for more quotations…</button></div>
+      </div>
+    </section>
+    <section class="card" style="overflow: hidden; border-color: #E8B4B4">
+      <div style="background: #FCEBEB; padding: 10px 16px; font-weight: 600; color: #7F1D1D">Rejected by the HOD, 21-11-2026</div>
+      <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13.5px; color: #334155">“The existing projector is under AMC; raise a service request instead.”</div>
+        <div style="font-size: 13px; color: #475569">The request is closed. You can copy it into a new request.</div>
+      </div>
+    </section>
+  </div>
+
+  <h2 class="h">EMPTY, LOADING AND A FIELD ERROR</h2>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <section class="card" style="padding: 28px 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+      <div style="font-weight: 600">Nothing is waiting for you</div>
+      <div style="font-size: 13px; color: #475569">New tasks appear here and in your notifications.</div>
+      <a href="Purchases.dc.html" style="font-size: 13px">See all purchases</a>
+    </section>
+    <section class="card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px" aria-label="Loading">
+      <div style="height: 14px; width: 40%; background: #E9EDF2; border-radius: 4px"></div>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px"><sc-for list="{{ seven }}" as="x" hint-placeholder-count="7"><div style="height: 30px; background: #E9EDF2; border-radius: 4px"></div></sc-for></div>
+      <div style="height: 70px; background: #F4F6F9; border: 1px solid #E9EDF2; border-radius: 6px"></div>
+      <div style="height: 14px; width: 70%; background: #E9EDF2; border-radius: 4px"></div>
+      <div style="height: 14px; width: 55%; background: #E9EDF2; border-radius: 4px"></div>
+    </section>
+    <section class="card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+      <label for="utr" style="font-size: 13px; font-weight: 500">Reference (UTR)</label>
+      <input id="utr" aria-invalid="true" aria-describedby="utr-e" style="font: inherit; border: 1px solid #B91C1C; border-radius: 6px; padding: 7px 10px; box-shadow: 0 0 0 3px rgba(185,28,28,.14)">
+      <div id="utr-e" style="font-size: 12.5px; color: #7F1D1D; display: flex; gap: 6px; align-items: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>Enter the bank's reference for this payment.</div>
+      <div style="font-size: 12.5px; color: #5F6B7E; margin-top: 6px">Errors show at the field, as you type, and the main button stays off until they're fixed.</div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = (label, sub, k) => ({ label, sub, bar: k === 'd' ? '#15803D' : k === 'n' ? '#1D4ED8' : k === 'u' ? '#B91C1C' : '#DCE1E8', ink: k === 'l' ? '#5F6B7E' : '#0F172A' });
+    return {
+      seven: [1, 2, 3, 4, 5, 6, 7],
+      journeys: [
+        { name: 'Standard, above ₹1,00,000', tag: 'Director approves too', tagInk: '#1E3A8A', tagBg: '#EAF0FE', steps: [st('Request', 'HOD approved', 'd'), st('Quotations', 'HOD selected', 'd'), st('Approval', 'Manager · Dean · Director', 'n'), st('Order', '', 'l'), st('Delivery', '', 'l'), st('Payment', '', 'l'), st('Done', '', 'l')] },
+        { name: 'Standard, up to ₹1,00,000', tag: 'The Dean is final', tagInk: '#334155', tagBg: '#EEF1F5', steps: [st('Request', 'HOD approved', 'd'), st('Quotations', 'HOD selected', 'd'), st('Approval', 'Manager · Dean', 'n'), st('Order', '', 'l'), st('Delivery', '', 'l'), st('Payment', '', 'l'), st('Done', '', 'l')] },
+        { name: 'Urgent', tag: 'Urgent · 31 h of 48 left', tagInk: '#7F1D1D', tagBg: '#FCEBEB', steps: [st('Request', 'HOD approved (needed)', 'd'), st('Vendor', 'Chosen by the Manager, no quotations', 'u'), st('Approval', 'Dean · Director', 'l'), st('Order', 'Accounts still approves the PO', 'l'), st('Delivery', '', 'l'), st('Payment', '', 'l'), st('Done', '', 'l')] },
+        { name: 'Service', tag: 'Work instead of goods', tagInk: '#064E3B', tagBg: '#E5F4EE', steps: [st('Request', 'HOD approved', 'd'), st('Quotations', 'HOD selected', 'd'), st('Approval', 'All approved', 'd'), st('Order', 'Vendor confirmed', 'd'), st('Work check', 'Waiting for the requester: Work done or Not satisfactory', 'n'), st('Payment', '', 'l'), st('Done', 'Nothing is stocked', 'l')] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

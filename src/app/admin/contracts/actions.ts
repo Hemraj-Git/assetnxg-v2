@@ -66,7 +66,8 @@ export async function saveContract(
     starts_on: startsOn,
     ends_on: endsOn,
     cost,
-    visits_per_year: visits,
+    // The form no longer asks (owner, 10-12-2026); a saved number stays.
+    ...(formData.has("visits_per_year") ? { visits_per_year: visits } : {}),
     coverage: details.data.coverage || null,
     asset_ids: assetIds,
   };

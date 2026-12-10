@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseSpecInputs } from "@/lib/assets";
-import { requireAdminModule } from "@/lib/auth";
+import { requireAdminModule, requireInventory } from "@/lib/auth";
 import { storedAssetFields } from "@/lib/categories";
 import { daysBetween, parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
@@ -46,7 +46,7 @@ function wholeNumber(formData: FormData, name: string): number | null | undefine
 
 /** Add (id = null) or edit a spare. Adding opens the new spare's page. */
 export async function saveSpare(id: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { ctx, supabase } = await requireAdminModule("spares");
+  const { ctx, supabase } = await requireInventory();
   if (id !== null && !isId(id)) return fail(TRY_AGAIN);
 
   const parsed = schema.safeParse({
@@ -136,7 +136,7 @@ export async function saveSpare(id: string | null, _prev: ActionState, formData:
 
 /** Received, taken out, or count corrected: one stock movement. */
 export async function recordStock(spareId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { ctx, supabase } = await requireAdminModule("spares");
+  const { ctx, supabase } = await requireInventory();
   if (!isId(spareId)) return fail(TRY_AGAIN);
   const input = parseStockInput(text(formData, "action"), text(formData, "quantity"));
   if ("error" in input) return fail(input.error);
@@ -188,7 +188,7 @@ export async function deploySpare(spareId: string, _prev: ActionState, formData:
 
 /** Delete a spare added by mistake (no stock history yet). */
 export async function deleteSpare(id: string): Promise<ActionState> {
-  const { ctx, supabase } = await requireAdminModule("spares");
+  const { ctx, supabase } = await requireInventory();
   if (!isId(id)) return fail(TRY_AGAIN);
   const { data, error } = await supabase
     .from("spares")

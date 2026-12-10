@@ -17,6 +17,7 @@ import {
   Stamp,
   TimerOff,
   Undo2,
+  UserPlus,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -37,6 +38,7 @@ const ICON: Partial<Record<NotificationType, LucideIcon>> = {
   request_closed: CircleX,
   request_raised: Inbox,
   due_today: CalendarClock,
+  needs_assignee: UserPlus,
   contract_expiring: ShieldAlert,
   approval_requested: Stamp,
   approval_returned: Undo2,

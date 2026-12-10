@@ -2008,6 +2008,7 @@ export type Database = {
           delivery_method: string | null
           delivery_terms: string | null
           payment_mode: string | null
+          payment_notes: string | null
           payment_terms: string | null
           acknowledged_on: string | null
           acknowledgement_recorded_by: string | null
@@ -2043,6 +2044,7 @@ export type Database = {
           delivery_method?: string | null
           delivery_terms?: string | null
           payment_mode?: string | null
+          payment_notes?: string | null
           payment_terms?: string | null
           acknowledged_on?: string | null
           acknowledgement_recorded_by?: string | null
@@ -2078,6 +2080,7 @@ export type Database = {
           delivery_method?: string | null
           delivery_terms?: string | null
           payment_mode?: string | null
+          payment_notes?: string | null
           payment_terms?: string | null
           acknowledged_on?: string | null
           acknowledgement_recorded_by?: string | null
@@ -2739,24 +2742,45 @@ export type Database = {
       }
       vendor_bank_details: {
         Row: {
-          details: string
+          account_name: string | null
+          account_number: string | null
+          account_type: string | null
+          bank_name: string | null
+          branch: string | null
+          details: string | null
           id: string
+          ifsc: string | null
           organization_id: string
           updated_at: string
+          upi_id: string | null
           vendor_id: string
         }
         Insert: {
-          details: string
+          account_name?: string | null
+          account_number?: string | null
+          account_type?: string | null
+          bank_name?: string | null
+          branch?: string | null
+          details?: string | null
           id?: string
+          ifsc?: string | null
           organization_id: string
           updated_at?: string
+          upi_id?: string | null
           vendor_id: string
         }
         Update: {
-          details?: string
+          account_name?: string | null
+          account_number?: string | null
+          account_type?: string | null
+          bank_name?: string | null
+          branch?: string | null
+          details?: string | null
           id?: string
+          ifsc?: string | null
           organization_id?: string
           updated_at?: string
+          upi_id?: string | null
           vendor_id?: string
         }
         Relationships: []
@@ -4130,6 +4154,10 @@ export type Database = {
         Args: { p_approval: string; p_decision: string; p_org: string; p_remarks: string | null }
         Returns: Database['public']['Enums']['requisition_status']
       }
+      amend_need_and_approve: {
+        Args: { p_approval: string; p_items: Json; p_org: string; p_reason: string }
+        Returns: Database['public']['Enums']['requisition_status']
+      }
       choose_quotation: {
         Args: { p_org: string; p_quote: string; p_reason: string }
         Returns: Database['public']['Enums']['requisition_status']
@@ -4392,6 +4420,21 @@ export type Database = {
         Args: { p_org: string; p_parts: Json; p_po: string }
         Returns: undefined
       }
+      set_vendor_bank_account: {
+        Args: {
+          p_account_name: string | null
+          p_account_number: string | null
+          p_account_type: string | null
+          p_bank_name: string | null
+          p_branch: string | null
+          p_ifsc: string | null
+          p_note: string | null
+          p_org: string
+          p_upi_id: string | null
+          p_vendor: string
+        }
+        Returns: undefined
+      }
       set_vendor_bank_details: {
         Args: { p_details: string | null; p_org: string; p_vendor: string }
         Returns: undefined
@@ -4451,7 +4494,7 @@ export type Database = {
         Returns: string
       }
       update_po_terms: {
-        Args: { p_checklist: Json; p_delivery_method: string | null; p_delivery_terms: string | null; p_org: string; p_payment_mode: string | null; p_payment_terms: string | null; p_po: string }
+        Args: { p_checklist: Json; p_delivery_method: string | null; p_delivery_terms: string | null; p_org: string; p_payment_mode: string | null; p_payment_notes?: string | null; p_payment_terms: string | null; p_po: string }
         Returns: undefined
       }
       update_purchase_order: {
@@ -4572,6 +4615,7 @@ export type Database = {
         | "request_escalated"
         | "request_closed"
         | "due_today"
+        | "needs_assignee"
         | "request_raised"
         | "contract_expiring"
         | "approval_requested"
@@ -4780,6 +4824,7 @@ export const Constants = {
         "request_escalated",
         "request_closed",
         "due_today",
+        "needs_assignee",
         "request_raised",
         "contract_expiring",
         "approval_requested",

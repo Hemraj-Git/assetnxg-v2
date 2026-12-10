@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coverage: every current feature and where it is</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}a:hover{text-decoration:underline}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px}
+</style>
+</helmet>
+<div style="width: 1440px; box-sizing: border-box; padding: 40px 48px; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 13.5px; line-height: 19px; display: flex; flex-direction: column; gap: 18px">
+  <div><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Coverage: every procurement feature today, and its screen</h1><div style="color: #475569; font-size: 13.5px">Taken from the live app's actions, pages and labels (10-12-2026). Nothing is removed; rules are unchanged. “Unchanged” means the feature keeps working as now, outside these screens.</div></div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start">
+    <sc-for list="{{ groups }}" as="g" hint-placeholder-count="10">
+      <section class="card" style="padding: 12px 16px; display: flex; flex-direction: column">
+        <h2 style="margin: 0 0 6px; font-size: 15px; font-weight: 600">{{ g.title }}</h2>
+        <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="6">
+          <div style="display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; padding: 6px 0; border-top: 1px solid #EEF1F5">
+            <span>{{ r.f }}</span>
+            <span style="display: flex; flex-wrap: wrap; gap: 4px 8px; align-content: start"><sc-for list="{{ r.at }}" as="a" hint-placeholder-count="1"><a href="{{ a.href }}" style="font-size: 12.5px">{{ a.name }}</a></sc-for></span>
+          </div>
+        </sc-for>
+      </section>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const N = { HODChange: 'HOD changes items', PaymentsBulk: 'Ask for several payments', Main: 'Dean approves', Quotations: 'Collecting quotations', Delivery: 'Received, to issue', Payments: 'Record a payment', Requester: 'Requester view', Home: 'Home (Manager)', Purchases: 'Purchases list', Compare: 'Compare and select', WritePO: 'Write the PO', Variants: 'Variants', PhoneRequests: 'Phone: my requests', PhoneApprove: 'Phone: approve', PhoneWorkCheck: 'Phone: work check', OrdersList: 'Orders list', PaymentsList: 'Payments list', RegisterList: 'Assets to register', RecordGoods: 'Record goods received', MarkReceived: 'Mark received', AddInventory: 'Add to inventory', AskPayment: 'Ask for a payment', ApprovePayment: 'Approve a payment', PaymentStates: 'Payment states', RaiseRequest: 'New request', AddQuotation: 'Add a quotation', NextSteps: 'Next steps', StaffHome: 'Home (HOD)', HomeRoles: 'Home by role', POTerms: 'PO terms', ApprovalSteps: 'Who approves what', PhoneHome: 'Phone: home', PhoneNew: 'Phone: new request', PhoneRegister: 'Phone: register', PhonePayApprove: 'Phone: approve payment' };
+    const at = (...k) => k.map((x) => N[x] ? { name: N[x], href: x + '.dc.html' } : { name: x, href: '#' });
+    const r = (f, ...k) => ({ f, at: at(...k) });
+    return {
+      groups: [
+        { title: 'Raising a request', rows: [
+          r('Title, needed by, goods or a service, why it is needed', 'RaiseRequest', 'PhoneNew'),
+          r('Items: what, specification, asset or consumable, quantity (decimals for consumables), unit, estimated cost', 'RaiseRequest', 'PhoneNew'),
+          r('Urgent: why (critical item / Dean or Director), what happens if not bought; 48-hour clock', 'RaiseRequest', 'Variants', 'Purchases'),
+          r('Save draft, send for approval, change, withdraw (reason optional)', 'RaiseRequest', 'NextSteps'),
+          r('Sent back to the requester: change and send again', 'NextSteps'),
+          r('HOD found from the department (head above when the requester is the head; stand-ins)', 'RaiseRequest', 'ApprovalSteps') ] },
+        { title: 'Lists and finding things', rows: [
+          r('Requisitions: Waiting for me, In progress, Raised by me, Sent back, All', 'Purchases'),
+          r('Search, filters, choose columns, export to CSV', 'Purchases', 'OrdersList', 'PaymentsList'),
+          r('Purchase orders list, by status', 'OrdersList'),
+          r('Payments: To request, Waiting for approval, To pay, Paid, All', 'PaymentsList'),
+          r('Waiting for me, with “What to do” (urgent first, then longest waiting)', 'Home', 'HomeRoles'),
+          r('My department (HOD)', 'StaffHome'),
+          r('Assets to register (mine; Admins: all)', 'RegisterList', 'PhoneRegister') ] },
+        { title: 'Approving the need and the purchase', rows: [
+          r('HOD: approve, send back, reject the need (remarks needed to send back or reject)', 'NextSteps', 'PhoneApprove'),
+          r('Manager, Dean, Director (above ₹1,00,000): approve, send back to the HOD, reject', 'Main', 'NextSteps', 'PhoneApprove'),
+          r('Approval chain with names, decisions, remarks and times', 'Main'),
+          r('Nobody approves their own request or two steps of one', 'ApprovalSteps', 'PaymentStates'),
+          r('Reminders to approvers after N days', 'ApprovalSteps') ] },
+        { title: 'Quotations and selection', rows: [
+          r('Add a quotation in 5 steps: vendor (or add a new one), prices and tax, specification, terms and notes, file or “no file”', 'AddQuotation'),
+          r('Change or withdraw a quotation; expired ones flagged', 'Quotations', 'AddQuotation'),
+          r('Send to the HOD once the minimum is in', 'Quotations', 'NextSteps'),
+          r('HOD compares (before tax, tax, total, delivery, valid until, spec, terms, rating, file) and selects with a reason', 'Compare'),
+          r('Ask for more quotations (what is missing); the Executive is told', 'Compare', 'NextSteps'),
+          r('Urgent: the Manager enters the vendor’s prices and selects (one quotation)', 'NextSteps', 'Variants'),
+          r('HOD and requester can open the quotation files', 'Compare', 'Requester') ] },
+        { title: 'Purchase order', rows: [
+          r('Generate from the selected quotation; items and prices locked', 'NextSteps', 'WritePO'),
+          r('Deliver to, deliver by, delivery method, payment mode', 'WritePO'),
+          r('Delivery terms, T&C from templates; notes; what the vendor must provide', 'WritePO', 'POTerms'),
+          r('Payment schedule: 1–10 parts = 100%, due event, date, within N days, start from a plan; terms text written from it', 'WritePO', 'PaymentStates'),
+          r('PDF, marked “Draft, not approved” until Accounts approves', 'WritePO', 'NextSteps'),
+          r('Send to Accounts; Accounts approve or send back', 'NextSteps'),
+          r('Send to the vendor: email it, record who it went to; copy recipients told', 'NextSteps', 'ApprovalSteps'),
+          r('Cancel the PO with a reason (before anything is received or paid)', 'NextSteps'),
+          r('Number format (prefix, ends with)', 'ApprovalSteps') ] },
+        { title: 'Vendor updates', rows: [
+          r('Confirmed (their reference), dispatched, partly dispatched, delayed, new date, work started, work done, note', 'MarkReceived', 'NextSteps'),
+          r('A new date becomes the expected date; daily overdue reminder at 09:00', 'MarkReceived', 'Home'),
+          r('The requester is told about dispatch, delays, new dates, finished work', 'Requester') ] },
+        { title: 'Goods received, inventory, issue', rows: [
+          r('Record goods received: arrived on, challan no., received / accepted / rejected, reason, warranty until', 'RecordGoods'),
+          r('Documents that came with it; photos of the goods; notes', 'RecordGoods'),
+          r('One delivery waiting to be marked at a time; mark received, change, cancel the receipt', 'MarkReceived'),
+          r('Rejected goods stay due; replacements are another delivery; no short close', 'RecordGoods', 'MarkReceived'),
+          r('Add to the inventory item by item: category, sub-category (add on the spot), existing or new item, extra fields, same as previous, later, review', 'AddInventory'),
+          r('A line already kept in an item always goes into it (safeguard)', 'AddInventory', 'Delivery'),
+          r('Issue to the requester: how many now, note; checked against real stock', 'Delivery'),
+          r('Requester registers each asset unit (room, serial, installed on, fields); reminder after 2 days; HOD told', 'RegisterList', 'PhoneRegister') ] },
+        { title: 'Services and documents', rows: [
+          r('Ask the requester to check the work', 'NextSteps'),
+          r('Work done (remarks, photos, rating 1–5) or Not satisfactory (what, photos)', 'PhoneWorkCheck', 'NextSteps'),
+          r('Mark the service received; nothing stocked', 'NextSteps', 'Variants'),
+          r('Documents to receive: mark received with file and note; Manager marks not needed with a reason', 'Delivery', 'NextSteps'),
+          r('Completes on goods (or work) and documents; PO stays open until paid', 'Payments', 'Variants') ] },
+        { title: 'Payments', rows: [
+          r('Ask for a payment: part, full or less, invoice or proforma no. and date, remarks, file', 'AskPayment'),
+          r('Dean then Director approve, send back or reject (configurable)', 'ApprovePayment', 'PhonePayApprove', 'ApprovalSteps'),
+          r('Sent back: change and send again, or cancel the request', 'PaymentStates'),
+          r('Record the payment: paid on, how, reference, amount, TDS, invoice, proof; vendor’s bank details', 'Payments'),
+          r('Part paid, record another; never more than the part', 'PaymentStates'),
+          r('Reverse a payment with a reason; nothing deleted', 'PaymentStates'),
+          r('Whoever asked or approved can’t record; no approval needed when no step is on', 'PaymentStates'),
+          r('Seen by Manager, Executive, Accounts, Dean, Director, Admins only', 'Requester', 'StaffHome') ] },
+        { title: 'Vendor rating, home, setup, phone', rows: [
+          r('Rate the vendor: 6 criteria 1–5, remarks; Past Performance skipped the first time; Manager can correct', 'NextSteps'),
+          r('Home tiles for each role; number in the menu', 'HomeRoles', 'Home', 'StaffHome'),
+          r('In progress by step, this month, ordered by department, latest steps', 'Home', 'HomeRoles', 'StaffHome'),
+          r('PO terms: your details, templates, payment plans, checklist', 'POTerms'),
+          r('Who approves what: steps, amounts, on/off, order, rules', 'ApprovalSteps'),
+          r('Phone: home tiles, my requests, new, approve, approve a payment, work check, register, see the order', 'PhoneHome', 'PhoneRequests', 'PhoneNew', 'PhoneApprove', 'PhonePayApprove', 'PhoneWorkCheck', 'PhoneRegister'),
+          r('Notifications (in-app, push), reports, vendors page, stand-ins: unchanged', 'Unchanged') ] },
+        { title: 'Added by the owner, 10-12-2026', rows: [
+          r('HOD changes a quantity (up or down), description or specification before approving the need; reason needed; requester told; old → new kept in the history', 'HODChange', 'NextSteps'),
+          r('Manager ticks several due payments and asks for their approval together (each still Dean → Director)', 'PaymentsBulk') ] },
+        { title: 'Dropped by the owner, 10-12-2026: not built', rows: [
+          r('Files on the request itself', 'Not built'),
+          r('Add a note to the request', 'Not built'),
+          r('Separate warranty, installation and payment-terms rows per quotation (one “vendor’s terms” row is kept)', 'Not built') ] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

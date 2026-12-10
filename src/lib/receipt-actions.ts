@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { requireProcurementDesk } from "@/lib/auth";
+import { requireProcurementDesk, requireInventory } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { parseSpecInputs } from "@/lib/assets";
@@ -166,7 +166,8 @@ export type TaxonomyAddResult = ActionState & { id?: string; name?: string; desc
 
 /** A new category, from the "Add to inventory" steps (the category popup). */
 export async function addInventoryCategory(_prev: TaxonomyAddResult, formData: FormData): Promise<TaxonomyAddResult> {
-  const { ctx, supabase } = await requireProcurementDesk();
+  // The inventory keepers (owner, 10-12-2026); the database checks again.
+  const { ctx, supabase } = await requireInventory();
   const n = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
   const description = String(formData.get("description") ?? "").trim() || null;
   if (!n) return fail("Enter the category's name.");
@@ -181,7 +182,7 @@ export async function addInventoryCategory(_prev: TaxonomyAddResult, formData: F
  *  steps (the sub-category popup). SLA priority and checklists keep their
  *  defaults; an Admin sets them on the Categories page (owner). */
 export async function addInventorySubCategory(categoryId: string, _prev: TaxonomyAddResult, formData: FormData): Promise<TaxonomyAddResult> {
-  const { ctx, supabase } = await requireProcurementDesk();
+  const { ctx, supabase } = await requireInventory();
   if (!isId(categoryId)) return fail("Choose the category first.");
   const n = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
   const description = String(formData.get("description") ?? "").trim() || null;

@@ -3,7 +3,7 @@ import { getOrgContext } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { isId } from "@/lib/form-actions";
 import { formatAmount } from "@/lib/money";
-import { dueText } from "@/lib/payments";
+import { dueText, poPaymentTermsText } from "@/lib/payments";
 import { loadSchedule } from "@/lib/payments-server";
 import { buildPoPdf } from "@/lib/po-pdf";
 import { CHECK_HEADING_LABEL, DELIVERY_METHOD_LABEL, PAYMENT_MODE_LABEL, PO_STATUS_LABEL, deskAccess } from "@/lib/procurement";
@@ -64,7 +64,8 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/print/purcha
       .filter((g) => g.items.length),
     paymentMode: po.paymentMode ? PAYMENT_MODE_LABEL[po.paymentMode] : null,
     deliveryTerms: po.deliveryTerms,
-    paymentTerms: po.paymentTerms,
+    // Written from the schedule (owner, 10-12-2026), as on the screen.
+    paymentTerms: poPaymentTermsText({ ...po, schedule, service: po.kind === "service" }),
     schedule: schedule.map((s) => ({ label: s.label, percent: String(s.percent), amount: formatAmount(s.amount), due: dueText(s, po.kind === "service") })),
     terms: po.terms,
     notes: po.notes,

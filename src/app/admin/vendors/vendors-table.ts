@@ -1,3 +1,4 @@
+import type { BankDetails } from "@/lib/bank-details";
 import type { Evaluation } from "@/lib/payments-server";
 import type { ContractKind, ContractState } from "@/lib/contracts";
 import type { TableDefaults } from "@/lib/table-params";
@@ -27,7 +28,10 @@ export type VendorRow = {
   address: string | null;
   gstin: string | null;
   altPhone: string | null;
+  /** The bank details as lines, for showing. */
   bankDetails: string | null;
+  /** The same, field by field, for editing. */
+  bank: BankDetails | null;
   /** Newest first (owner, 01-12-2026). */
   evaluations: Evaluation[];
   /** Warranty and AMC contracts with this vendor, latest end first. */

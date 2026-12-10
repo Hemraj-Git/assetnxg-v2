@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone: register an asset you received</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}
+.mono{font-family:'IBM Plex Mono',monospace}
+.lbl{font-size:12px;color:#5F6B7E;font-weight:500}
+.fld{font:inherit;border:1px solid #7A8597;border-radius:6px;padding:9px 10px;width:100%;box-sizing:border-box;background:#fff;min-height:44px}
+.pb{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:6px;font:500 14px 'IBM Plex Sans',sans-serif;border:1px solid #7A8597;background:#fff;color:#0F172A;cursor:pointer;flex:1}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; overflow: hidden">
+  <header style="background: #fff; border-bottom: 1px solid #DCE1E8; padding: 10px 12px; display: flex; align-items: center; gap: 6px">
+    <a href="PhoneRequests.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #0F172A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a>
+    <div style="flex: 1; min-width: 0"><div class="mono" style="font-size: 12px; color: #5F6B7E">REQ-2026-0014 · unit 1 of 4</div><div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Register: Split AC 1.5 Ton</div></div>
+  </header>
+  <div style="flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 13px; color: #475569">Issued to you on 19-12-2026. Say where it is; it becomes an asset with the order's documents and warranty.</div>
+    <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Name</span><input class="fld" value="Split AC 1.5 Ton, Marine Engg. lab"></label>
+    <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Building or block</span><select class="fld"><option>Engineering Block</option></select></label>
+    <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Room or area</span><select class="fld"><option>EB-G04 Marine Engg. Lab</option></select></label>
+    <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Serial number</span><input class="fld" value="CS15-88213-A"></label>
+    <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Installed on</span><input class="fld" value="20-12-2026"></label>
+    <div class="lbl" style="letter-spacing: .04em; padding-top: 2px">SPLIT AC DETAILS</div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Capacity (ton)</span><input class="fld" value="1.5"></label>
+      <label style="display: flex; flex-direction: column; gap: 5px"><span style="font-size: 13px; font-weight: 500">Star rating</span><input class="fld" value="5"></label>
+    </div>
+  </div>
+  <div style="background: #fff; border-top: 1px solid #DCE1E8; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 6px">
+    <button class="pb" style="background: #1D4ED8; border-color: #1D4ED8; color: #fff; flex: none; width: 100%">Register the asset</button>
+    <div style="font-size: 12px; color: #5F6B7E; text-align: center">3 more to register · reminder after 2 days</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -25,12 +25,23 @@ import { supabasePublishableKey, supabaseUrl } from "./env";
  * runtime-prefetch pass reaches that clock read and errors ("encountered the
  * unstable value Date.now() while prerendering").
  */
+// A call to the database that gets no answer is given up after this long, so
+// the page shows "couldn't load / Try again" instead of hanging with no sign
+// of life. Generous: the slowest normal page (a large report) takes a few
+// seconds.
+const DB_TIMEOUT_MS = 25_000;
+
+function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit) {
+  const timeout = AbortSignal.timeout(DB_TIMEOUT_MS);
+  return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
+}
+
 export async function createClient(options: { orgId?: string; writeCookies?: boolean } = {}) {
   await connection();
   const cookieStore = await cookies();
 
   return createServerClient<Database>(supabaseUrl(), supabasePublishableKey(), {
-    global: options.orgId ? { headers: { "x-org-id": options.orgId } } : undefined,
+    global: { fetch: fetchWithTimeout, ...(options.orgId ? { headers: { "x-org-id": options.orgId } } : {}) },
     cookies: {
       getAll() {
         return cookieStore.getAll();

@@ -4,29 +4,25 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, Circle, CircleCheck, CircleSlash, CircleX, FileText, Hourglass, Pencil, Plus, Send, ShoppingCart, Undo2, X, type LucideIcon } from "lucide-react";
+import { Circle, CircleCheck, CircleSlash, CircleX, Hourglass, Plus, ShoppingCart, Undo2, type LucideIcon } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DetailDrawer, DrawerBody, DrawerFacts, DrawerHeader, DrawerSection } from "@/components/ui/detail-drawer";
 import { inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
-import { formatDate, formatTime, todayIso } from "@/lib/dates";
+import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
-import { isQuotationStep, type NextStep } from "@/lib/next-step";
-import { APPROVAL_STATUS_LABEL, PO_STATUS_LABEL, STAGE_LABEL, URGENT_BASIS_LABEL, ITEM_TYPE_LABEL, isEditable, isWithdrawable, quoteExpired, sendBackText, urgentClock, type ApprovalStage, type ApprovalStatus } from "@/lib/procurement";
-import { DOCUMENT_STATUS_LABEL, documentsText } from "@/lib/payments";
-import { createPurchaseOrder } from "@/lib/po-actions";
-import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
-import type { ApprovalStep, RequisitionDetail, RequisitionRow } from "@/lib/requisitions-server";
+import type { NextStep } from "@/lib/next-step";
+import { APPROVAL_STATUS_LABEL, STAGE_LABEL, sendBackText, type ApprovalStage, type ApprovalStatus } from "@/lib/procurement";
+import { purchaseJourney } from "@/lib/purchase-file";
+import { JourneyStrip } from "@/components/procurement/journey-bar";
+import type { Decision } from "@/lib/requisition-actions";
+import type { ApprovalStep, RequisitionRow } from "@/lib/requisitions-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
-import { CheckWork } from "@/components/procurement/check-work";
 import { KindChip, RequisitionChip, UrgentChip } from "../requisition-chip";
-import { QuotationsSection } from "./quotations-section";
-import { RequisitionDialog } from "./requisition-dialog";
 import { REQUISITIONS_TABLE, REQUISITION_VIEWS, WAITING_TABLE, type RequisitionView } from "./requisitions-table";
 
 const STEP_LOOK: Record<ApprovalStatus, { tone: ChipTone; icon: LucideIcon }> = {
@@ -39,10 +35,12 @@ const STEP_LOOK: Record<ApprovalStatus, { tone: ChipTone; icon: LucideIcon }> = 
 };
 
 /** A requisition with what I do next on it. */
+/** A requisition with what I do next on it. */
 export type ListedRow = RequisitionRow & { next: NextStep | null };
 
 type Notice = { error: string | null; success: string | null };
 
+/** The list of purchases (owner, 10-12-2026): each row opens its purchase file. */
 export function RequisitionsView({
   rows,
   total,
@@ -52,16 +50,8 @@ export function RequisitionsView({
   defaultView = "waiting",
   counts,
   waiting = false,
-  open,
-  openNext,
-  create = false,
-  me,
   currency,
   timeZone,
-  vendors,
-  handlesQuotations,
-  isPm,
-  poDesk,
   now,
 }: {
   rows: ListedRow[];
@@ -75,38 +65,14 @@ export function RequisitionsView({
   counts: Record<RequisitionView, number>;
   /** The list of what waits for me: what to do, the longest waiting first. */
   waiting?: boolean;
-  open: RequisitionDetail | null;
-  /** What I do next on the open one. */
-  openNext: NextStep | null;
-  /** Opened to raise a new one (?create=1). */
-  create?: boolean;
-  me: string;
   currency: string;
   timeZone: string;
-  vendors: { id: string; name: string }[];
-  /** The Procurement Executive or Manager: records quotations and sends them to the HOD. */
-  handlesQuotations: boolean;
-  /** The Procurement Manager: selects the vendor on urgent requests, generates the PO. */
-  isPm: boolean;
-  /** Uses the purchase-order page (the procurement roles; not Admins only). */
-  poDesk: boolean;
   /** When the page was made (ISO), for the urgent clock. */
   now: string;
 }) {
   const router = useRouter();
-  const [notice, setNotice] = useState<Notice>({ error: null, success: null });
-  const [form, setForm] = useState<{ editing: RequisitionDetail | null } | null>(null);
-  // ?create=1 opens the empty form; closing it takes that out of the address.
-  const [createClosed, setCreateClosed] = useState(false);
-  if (!create && createClosed) setCreateClosed(false);
-  const raising = form ?? (create && !createClosed ? { editing: null } : null);
-  const closeForm = () => {
-    setForm(null);
-    if (create) setCreateClosed(true);
-  };
-  const [deciding, setDeciding] = useState<Decision | null>(null);
-  const [withdrawing, setWithdrawing] = useState(false);
-  const [busy, start] = useTransition();
+  const [notice] = useState<Notice>({ error: null, success: null });
+  const [, start] = useTransition();
 
   const go = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(window.location.search);
@@ -117,8 +83,6 @@ export function RequisitionsView({
     const qs = next.toString();
     start(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   };
-  const run = (task: () => Promise<Notice>) => start(async () => setNotice(await task()));
-  const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;
 
   const columns: ColumnDef<ListedRow, unknown>[] = [
     { id: "code", header: "Number", meta: { priority: 0, sticky: true }, cell: ({ row }) => <span className="id">{row.original.code}</span> },
@@ -175,30 +139,23 @@ export function RequisitionsView({
               <span className="text-text-2">{row.original.currentStep ?? "—"}</span>
             ),
         },
-    { id: "status", header: "Status", meta: { priority: 0 }, cell: ({ row }) => <RequisitionChip status={row.original.status} /> },
+    {
+      id: "status",
+      header: "Where it stands",
+      meta: { priority: 0 },
+      cell: ({ row }) => {
+        // The purchase file's journey, small (owner, 10-12-2026).
+        const steps = purchaseJourney({ status: row.original.status, poStatus: row.original.poStatus, kind: row.original.kind, urgent: row.original.urgent, showPayments: false });
+        return (
+          <span className="flex min-w-[150px] flex-col gap-1.5">
+            <JourneyStrip steps={steps} />
+            <RequisitionChip status={row.original.status} />
+          </span>
+        );
+      },
+    },
     { id: "raised", header: "Raised", meta: { priority: 3 }, cell: ({ row }) => <span className="tabular-nums text-text-2">{formatDate(row.original.createdAt, timeZone)}</span> },
   ];
-
-  const latestRound = open ? Math.max(0, ...open.steps.map((s) => s.round)) : 0;
-  const current = open?.steps.filter((s) => s.round === latestRound) ?? [];
-  const earlier = open?.steps.filter((s) => s.round !== latestRound) ?? [];
-  const mine = open !== null && open.requesterId === me;
-  // When the next step is in the quotations, the drawer starts with them.
-  const quotesFirst = isQuotationStep(openNext);
-  const quotations = open && (
-    <DrawerSection title="Quotations">
-      <QuotationsSection
-        key={open.id}
-        req={open}
-        vendors={vendors}
-        canHandle={handlesQuotations}
-        isPm={isPm}
-        canSelect={open.myStage === "selection"}
-        currency={currency}
-        onNotice={setNotice}
-      />
-    </DrawerSection>
-  );
 
   return (
     <>
@@ -238,16 +195,18 @@ export function RequisitionsView({
         params={params}
         defaults={waiting ? WAITING_TABLE : REQUISITIONS_TABLE}
         searchPlaceholder="Search number, title, department or person"
-        openRowId={open?.id ?? null}
-        onOpenRow={(r) => go({ open: open?.id === r.id ? null : r.id })}
+        openRowId={null}
+        onOpenRow={(r) => router.push(`/admin/procurement/${encodeURIComponent(r.code)}`)}
         empty={
           <TableMessage icon={ShoppingCart}>
             {fixed ? fixed.empty : view === "waiting" ? "No requisition is waiting for you." : view === "mine" ? "You haven't raised a requisition yet." : view === "sent_back" ? "No request is with its requester to change." : "No requisitions here."}
           </TableMessage>
         }
         toolbar={
-          <Button onClick={() => setForm({ editing: null })}>
-            <Plus aria-hidden /> New requisition
+          <Button asChild>
+            <Link href="/admin/procurement/new">
+              <Plus aria-hidden /> New purchase request
+            </Link>
           </Button>
         }
         renderCard={(r) => (
@@ -267,283 +226,11 @@ export function RequisitionsView({
         )}
       />
 
-      <DetailDrawer open={open !== null} onOpenChange={(o) => !o && go({ open: null })} width={quotesFirst ? 960 : 640}>
-        {open && (
-          <>
-            <DrawerHeader
-              id={open.code}
-              title={open.title}
-              chips={
-                <>
-                  <RequisitionChip status={open.status} />
-                  <KindChip kind={open.kind} />
-                  {open.urgent && <UrgentChip submittedAt={open.submittedAt} closedAt={open.closedAt} now={now} />}
-                </>
-              }
-              actions={
-                <>
-                  {open.myApprovalId && (
-                    <>
-                      {open.myStage !== "selection" && (
-                        <Button onClick={() => setDeciding("approve")}>
-                          <Check aria-hidden /> Approve
-                        </Button>
-                      )}
-                      <Button variant="secondary" onClick={() => setDeciding("send_back")}>
-                        <Undo2 aria-hidden /> {open.myStage === "selection" ? "Ask for more quotations" : "Send back"}
-                      </Button>
-                      <Button variant="ghost" onClick={() => setDeciding("reject")}>
-                        <X aria-hidden /> Reject
-                      </Button>
-                    </>
-                  )}
-                  {mine && isEditable(open.status) && (
-                    <>
-                      <Button variant={open.myApprovalId ? "secondary" : "default"} disabled={busy} onClick={() => run(() => submitRequisition(open.id))}>
-                        <Send aria-hidden /> Send for approval
-                      </Button>
-                      <Button variant="secondary" onClick={() => setForm({ editing: open })}>
-                        <Pencil aria-hidden /> Change
-                      </Button>
-                    </>
-                  )}
-                  {mine && isWithdrawable(open.status) && (
-                    <Button variant="ghost" onClick={() => setWithdrawing(true)}>
-                      Withdraw
-                    </Button>
-                  )}
-                </>
-              }
-            />
-            <DrawerBody>
-              {quotesFirst && quotations}
-              <DrawerSection title="Requisition">
-                <DrawerFacts
-                  items={[
-                    { label: "Department", value: open.departmentName },
-                    { label: "Raised by", value: `${open.requesterName}, ${when(open.createdAt)}` },
-                    { label: "Needed by", value: open.neededBy ? formatDate(open.neededBy) : "—" },
-                    { label: "Estimate", value: `${currency} ${formatAmount(open.estimatedTotal)}` },
-                    { label: "Why", value: open.justification ?? "—" },
-                    ...(open.urgent
-                      ? [
-                          {
-                            label: "Urgent because",
-                            value: [open.urgentBasis ? URGENT_BASIS_LABEL[open.urgentBasis] : null, open.urgentImpact].filter(Boolean).join(": "),
-                          },
-                          ...(open.submittedAt ? [{ label: "Urgent clock", value: urgentClock(open.submittedAt, open.closedAt, new Date(now)).text }] : []),
-                        ]
-                      : []),
-                    ...(open.closedReason ? [{ label: open.status === "rejected" ? "Rejected because" : "Withdrawn because", value: open.closedReason }] : []),
-                  ]}
-                />
-              </DrawerSection>
-              <DrawerSection title={`Items (${open.items.length})`}>
-                <table className="w-full text-cell">
-                  <thead className="text-left text-xs text-text-3">
-                    <tr>
-                      <th className="pb-1 font-normal">Item</th>
-                      <th className="pb-1 text-right font-normal">Qty</th>
-                      <th className="pb-1 text-right font-normal">Each ({currency})</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {open.items.map((i) => (
-                      <tr key={i.id} className="border-t border-border align-top">
-                        <td className="py-1.5 pr-2">
-                          {i.description}
-                          <span className="block text-xs text-text-3">
-                            {ITEM_TYPE_LABEL[i.itemType]}
-                            {i.roomName ? ` · ${i.roomName}` : ""}
-                          </span>
-                          {i.specs && <span className="block text-small text-text-3">{i.specs}</span>}
-                        </td>
-                        <td className="py-1.5 text-right tabular-nums">
-                          {i.quantity} {i.unit}
-                        </td>
-                        <td className="py-1.5 text-right tabular-nums">{i.estUnitCost ? formatAmount(i.estUnitCost) : "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </DrawerSection>
-              {!quotesFirst && quotations}
-              {(open.purchaseOrder || (isPm && open.status === "approved")) && (
-                <DrawerSection title="Purchase order">
-                  {open.purchaseOrder ? (
-                    <p className="text-cell">
-                      {poDesk ? (
-                        <Link href={`/admin/procurement/purchase-orders?open=${open.purchaseOrder.id}&view=all`} className="id">
-                          {open.purchaseOrder.code}
-                        </Link>
-                      ) : (
-                        <span className="id">{open.purchaseOrder.code}</span>
-                      )}{" "}
-                      · {PO_STATUS_LABEL[open.purchaseOrder.status]}
-                    </p>
-                  ) : (
-                    <div className="flex flex-col items-start gap-2">
-                      <p className="text-small text-text-2">Every approval is in. Generate the purchase order from the selected quotation; Accounts approves it next.</p>
-                      {(() => {
-                        const q = open.quotations.find((x) => x.id === open.chosenQuotationId);
-                        return q && quoteExpired(q.validUntil, todayIso(timeZone)) ? (
-                          <p className="text-small font-medium text-warning-ink">
-                            The selected quotation expired on {formatDate(q.validUntil ?? "")}. Check the vendor still holds the price before ordering.
-                          </p>
-                        ) : null;
-                      })()}
-                      <Button
-                        disabled={busy}
-                        onClick={() =>
-                          start(async () => {
-                            const r = await createPurchaseOrder(open.id);
-                            setNotice(r);
-                            if (r.id) router.push(`/admin/procurement/purchase-orders?open=${r.id}`);
-                          })
-                        }
-                      >
-                        <FileText aria-hidden /> Generate purchase order
-                      </Button>
-                    </div>
-                  )}
-                </DrawerSection>
-              )}
-              {mine && open.purchaseOrder && open.serviceChecks[0]?.status === "waiting" && (
-                <DrawerSection title="For you to check">
-                  <CheckWork key={open.serviceChecks[0].id} checkId={open.serviceChecks[0].id} poId={open.purchaseOrder.id} photos={open.servicePhotos} where={[...new Set(open.items.flatMap((i) => (i.roomName ? [i.roomName] : [])))].join(", ") || null} />
-                </DrawerSection>
-              )}
-              {open.issues.length > 0 && (
-                <DrawerSection title="Issued to the requester">
-                  <ul className="flex flex-col gap-1.5 text-cell">
-                    {open.issues.map((i) => (
-                      <li key={i.id}>
-                        <span className="id">{i.code}</span> · {when(i.issuedAt)}
-                        {i.issuedByName ? ` · ${i.issuedByName}` : ""}
-                        <span className="block text-small text-text-2">{i.lines.map((l) => `${l.quantity} ${l.unit} ${l.description}`).join(", ")}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </DrawerSection>
-              )}
-              {open.documents.length > 0 && (
-                <DrawerSection title="Documents from the vendor">
-                  <p className="text-small text-text-2">{documentsText(open.documents)}</p>
-                  <ul className="flex flex-col gap-1 text-cell">
-                    {open.documents.map((d) => (
-                      <li key={d.id}>
-                        {d.label} <span className="text-text-3">· {DOCUMENT_STATUS_LABEL[d.status]}</span>
-                        {d.status === "waived" && d.note ? <span className="block text-small text-text-2">“{d.note}”</span> : null}
-                      </li>
-                    ))}
-                  </ul>
-                </DrawerSection>
-              )}
-              {open.toRegister.length > 0 && (
-                <DrawerSection title="Assets to register">
-                  <p className="text-cell">
-                    {open.toRegister.length === 1
-                      ? "1 asset was issued and isn't on the asset list yet."
-                      : `${open.toRegister.length} assets were issued and aren't on the asset list yet.`}{" "}
-                    <Link href="/admin/procurement/assets-to-register">{mine ? "Register" : "See them"}</Link>
-                  </p>
-                </DrawerSection>
-              )}
-              <DrawerSection title="Approvals">
-                {current.length === 0 ? (
-                  <p className="text-small text-text-3">{open.status === "draft" ? "Not sent yet." : "No approval was needed."}</p>
-                ) : (
-                  <Steps steps={current} when={when} />
-                )}
-                {earlier.length > 0 && (
-                  <details className="text-small">
-                    <summary className="cursor-pointer text-text-2">Earlier rounds ({new Set(earlier.map((s) => s.round)).size})</summary>
-                    <div className="mt-2">
-                      <Steps steps={earlier} when={when} />
-                    </div>
-                  </details>
-                )}
-              </DrawerSection>
-              <DrawerSection title={`History (${open.events.length})`}>
-                {open.events.length === 0 ? (
-                  <p className="text-small text-text-3">Nothing recorded yet.</p>
-                ) : (
-                  <ol className="flex flex-col gap-2 border-l border-border pl-3 text-cell">
-                    {open.events.map((e) => (
-                      <li key={e.id} className="relative">
-                        <span aria-hidden className="absolute top-1.5 -left-[17px] size-2 rounded-full bg-border-strong" />
-                        <span className="block text-text">
-                          {e.summary}
-                          {e.amount !== null ? <span className="text-text-2 tabular-nums"> · {currency} {formatAmount(e.amount)}</span> : null}
-                        </span>
-                        <span className="block text-xs text-text-3">
-                          {when(e.at)}
-                          {e.actorName ? ` · ${e.actorName}` : ""}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </DrawerSection>
-            </DrawerBody>
-          </>
-        )}
-      </DetailDrawer>
-
-      {raising && (
-        <RequisitionDialog
-          editing={raising.editing}
-          currency={currency}
-          onClose={() => {
-            closeForm();
-            if (create) go({ create: null });
-          }}
-          onDone={(message, id) => {
-            closeForm();
-            setNotice({ error: null, success: message });
-            if (id || create) go({ create: null, ...(id ? { open: id } : {}) });
-          }}
-        />
-      )}
-
-      {open && deciding && (
-        <DecideDialog
-          decision={deciding}
-          code={open.code}
-          stage={open.myStage}
-          urgent={open.urgent}
-          onClose={() => setDeciding(null)}
-          onDecide={(remarks) =>
-            start(async () => {
-              const r = await decideApproval(open.myApprovalId!, deciding, remarks);
-              setNotice(r);
-              if (!r.error) setDeciding(null);
-            })
-          }
-          pending={busy}
-        />
-      )}
-
-      {open && withdrawing && (
-        <DecideDialog
-          decision="withdraw"
-          code={open.code}
-          onClose={() => setWithdrawing(false)}
-          onDecide={(reason) =>
-            start(async () => {
-              const r = await withdrawRequisition(open.id, reason);
-              setNotice(r);
-              if (!r.error) setWithdrawing(false);
-            })
-          }
-          pending={busy}
-        />
-      )}
     </>
   );
 }
 
-function Steps({ steps, when }: { steps: ApprovalStep[]; when: (ts: string) => string }) {
+export function Steps({ steps, when }: { steps: ApprovalStep[]; when: (ts: string) => string }) {
   return (
     <ol className="flex flex-col gap-2.5">
       {steps.map((s) => (
@@ -577,7 +264,7 @@ const DECIDE_TEXT: Record<Decision | "withdraw", { title: string; label: string;
 };
 
 
-function DecideDialog({
+export function DecideDialog({
   decision,
   code,
   stage = null,

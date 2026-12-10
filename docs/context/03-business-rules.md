@@ -30,7 +30,17 @@ All are human-readable, unique and unchangeable once given. In v2 they are **per
 ## 2. Assets and schedules
 
 - **Installation date** is locked once the asset exists. It anchors age and warranty, and is the default first date of schedules.
+  - **v2 (owner, 10-12-2026):** neither the purchase date nor the installation date can be after today, and the installation can't be before the purchase. The database checks it too.
 - **Last serviced date** (optional, for legacy assets) is used instead of installation as the base for the first job, so an old asset doesn't start overdue (0008).
+  - **v2 (owner, 10-12-2026):** the asset form no longer asks for it. Older assets keep the date they have.
+- **Add asset wizard, v2 (owner, 10-12-2026)**
+  - **Warranty:** a length (6 months, 1, 2 or 3 years, or custom) from the purchase date gives the end date: start + length − 1 day, e.g. 01-01-2026 + 1 year → 31-12-2026. With no purchase date, both dates are typed.
+  - **Extended warranty:** its own contract, starting after the warranty ends.
+  - **Checklists:** the step lists only the sub-category's checklists. One chosen or created there is added to the sub-category.
+  - **First due date:** each checklist has its own.
+    - **From the installation date:** the next day in the installation's cycle that hasn't passed. Installed 01-12, monthly, today 10-12 → 01-01.
+    - **From today:** today + one interval.
+    - **Another date:** from today to 2 years ahead.
 - **SLA priority** belongs to each asset (0042). A request's priority is locked to the asset's; if the asset has none, the sub-category's; if neither, the requester chooses (`assetSlaPriority.ts`).
 - **Schedules (0053)**
   - An asset can run several schedules (e.g. a Monthly and a Quarterly PM), never the same template twice.
@@ -187,6 +197,11 @@ A work order is overdue when its due date is past and it is not Completed or Can
 
 - **One `notifications` table:** user, type, title, body, reference (table and id), read flag. Rows are **inserted by the server only** (triggers and cron).
 - **Types:** `wo_assigned`, `inspection_assigned`, `auto_checkout`, `vendor_handover`, `outside_repair_sent`, `outside_repair_overdue`, `request_resolved`, `request_escalated`, `request_closed`, `due_today`.
+- **v2: Assign reminder** (`needs_assignee`, owner, 09-12-2026). Every morning at 8:00 AM IST, each Admin (never support logins) gets one notice per kind listing what still needs someone:
+  - scheduled inspections and preventive jobs, due within the next 7 days or already overdue;
+  - only while that kind's module is on;
+  - at most once a day per kind, repeating daily until everyone is assigned.
+  One item opens it; several open the list's "No inspector" / "Pending assignment" view.
 - **Web Push** (0044):
   - every new notification row, and every new service request (to Admins), is queued and sent by the `send-push` Edge Function through pg_net;
   - VAPID keys are self-generated on first use and kept in a service-role-only table;

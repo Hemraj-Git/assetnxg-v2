@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canStartFrom, displayCode, dueText, isOverdue, kindsFor, parseParts, partsText } from "./work-orders";
+import { canStartFrom, displayCode, dueText, isOverdue, kindsFor, parseParts, partsText, startWindow } from "./work-orders";
 
 describe("canStartFrom (mirrors the database)", () => {
   it("opens the window before the due date by interval", () => {
@@ -63,5 +63,18 @@ describe("parts used", () => {
   it("shows them back as text", () => {
     expect(partsText([{ name: "R32 gas", qty: 1 }, { name: "Capacitor", qty: 2 }])).toBe("R32 gas; Capacitor × 2");
     expect(partsText(null)).toBe("");
+  });
+});
+
+describe("startWindow (the lists' Can start from column, 09-12-2026)", () => {
+  const today = "2026-12-10";
+  it("is open once the day has come, else says when", () => {
+    expect(startWindow("2026-12-15", "monthly", "scheduled", today)).toEqual({ from: "2026-12-08", note: "Open now", open: true });
+    expect(startWindow("2026-12-18", "monthly", "scheduled", today)).toEqual({ from: "2026-12-11", note: "Opens tomorrow", open: false });
+    expect(startWindow("2027-01-01", "monthly", "scheduled", today)).toEqual({ from: "2026-12-25", note: "Opens in 15 days", open: false });
+  });
+  it("only the date once started or done; nothing for one-off work", () => {
+    expect(startWindow("2026-12-15", "monthly", "completed", today)).toEqual({ from: "2026-12-08", note: null, open: false });
+    expect(startWindow("2026-12-15", null, "scheduled", today)).toBeNull();
   });
 });

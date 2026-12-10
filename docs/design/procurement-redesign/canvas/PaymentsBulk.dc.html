@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payments: ask for several at once</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}a:hover{color:#1E3A8A;text-decoration:underline}
+.mono{font-family:'IBM Plex Mono',monospace}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;color:#334155;font-size:13.5px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:6px;font:500 13.5px 'IBM Plex Sans',sans-serif;border:1px solid #7A8597;background:#fff;color:#0F172A;cursor:pointer;box-sizing:border-box}
+.btn-p{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
+.lbl{font-size:12px;color:#5F6B7E;font-weight:500}
+.fld{font:inherit;border:1px solid #7A8597;border-radius:6px;padding:7px 10px;background:#fff;color:#0F172A;box-sizing:border-box;width:100%}
+th{font-weight:500}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1180px; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px">
+  <aside style="flex: 1 1 232px; background: #fff; border-right: 1px solid #DCE1E8; display: flex; flex-direction: column; padding: 16px 12px; gap: 18px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 6px">
+      <div style="width: 32px; height: 32px; border-radius: 6px; background: #0F172A; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">CL</div>
+      <div style="font-weight: 600">[Client name]</div>
+    </div>
+    <nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px">
+      <div class="lbl" style="padding: 0px 10px 6px; letter-spacing: .06em">PROCUREMENT</div>
+      <a class="nav" href="Home.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H15v-7H9v7H3z"/></svg>Home<span style="margin-left: auto; background: #1D4ED8; color: #fff; border-radius: 10px; font-size: 11.5px; padding: 0 7px">7</span></a>
+      <a class="nav" href="Purchases.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>Purchases</a>
+      <a class="nav" href="Payments.dc.html" aria-current="page" style="background: #EAF0FE; color: #1D4ED8; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Payments</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9"/></svg>Reports</a>
+      <div class="lbl" style="padding: 14px 10px 6px; letter-spacing: .06em">ASSETS</div>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Assets</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V4h6v3"/></svg>Spares &amp; inventory</a>
+    </nav>
+    <div style="margin-top: auto; padding: 6px 10px; font-weight: 600; color: #1D4ED8; font-size: 15px">AssetNXG</div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 56px; background: #fff; border-bottom: 1px solid #DCE1E8; display: flex; align-items: center; gap: 16px; padding: 0 28px">
+      <div style="font-size: 13px; color: #5F6B7E">Payments › To request</div>
+      <label style="margin-left: auto; display: flex; align-items: center; gap: 8px; width: 300px; height: 34px; border: 1px solid #DCE1E8; border-radius: 6px; padding: 0 10px; color: #5F6B7E; font-size: 13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input aria-label="Search" placeholder="Search purchases, vendors, POs…" style="border: 0; outline: 0; font: inherit; flex: 1; min-width: 0; background: transparent"></label>
+      <button class="btn" aria-label="Notifications" style="width: 36px; padding: 0; justify-content: center; border-color: #DCE1E8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+      <div style="display: flex; align-items: center; gap: 8px"><div style="width: 32px; height: 32px; border-radius: 16px; background: #EAF0FE; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">RP</div><div style="line-height: 16px"><div style="font-weight: 500; font-size: 13px">R. Pillai</div><div style="font-size: 12px; color: #5F6B7E">Procurement Manager</div></div></div>
+    </header>
+    <div style="padding: 24px 28px 48px; display: flex; flex-direction: column; gap: 16px; max-width: 1320px; box-sizing: border-box; width: 100%">
+      <div><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Payments</h1><div style="color: #475569; font-size: 13.5px">Tick the parts that are due and ask for their approval together. Each still goes to the Dean, then the Director, on its own.</div></div>
+      <nav aria-label="Views" style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #DCE1E8">
+        <sc-for list="{{ views }}" as="v" hint-placeholder-count="5">
+          <a href="#" style="padding: 8px 12px; font-size: 13.5px; text-decoration: none; color: {{ v.ink }}; font-weight: {{ v.w }}; border-bottom: 2px solid {{ v.line }}; margin-bottom: -1px">{{ v.label }} <span style="color: #5F6B7E; font-weight: 400">{{ v.n }}</span></a>
+        </sc-for>
+      </nav>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: #EAF0FE; border: 1px solid #C7D6FB; border-radius: 8px; padding: 10px 14px">
+        <span style="font-weight: 600; color: #1E3A8A">3 selected · ₹1,79,972.00</span>
+        <a href="#" style="font-size: 13px">Clear</a>
+        <button class="btn btn-p" style="margin-left: auto">Ask for approval of 3…</button>
+      </div>
+      <section class="card" style="overflow: hidden">
+        <div style="overflow-x: auto">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 980px">
+            <thead><tr style="text-align: left; color: #5F6B7E; font-size: 12px; background: #F6F7F9"><th style="padding: 9px 16px; width: 36px"><input type="checkbox" aria-label="Select all"></th><th style="padding: 9px 8px">Vendor and order</th><th style="padding: 9px 8px">Part</th><th style="padding: 9px 8px">Due</th><th style="padding: 9px 8px; text-align: right">Amount</th><th style="padding: 9px 16px">For</th></tr></thead>
+            <tbody>
+              <sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+                <tr style="border-top: 1px solid #E6EAF0; background: {{ r.bg }}">
+                  <td style="padding: 10px 16px"><input type="checkbox" aria-label="Select {{ r.po }}" checked="{{ r.on }}"></td>
+                  <td style="padding: 10px 8px"><div style="font-weight: 500">{{ r.vendor }}</div><div class="mono" style="font-size: 12px; color: #5F6B7E">{{ r.po }}</div></td>
+                  <td style="padding: 10px 8px">{{ r.part }}</td>
+                  <td style="padding: 10px 8px; color: #475569">{{ r.due }}</td>
+                  <td class="mono" style="padding: 10px 8px; text-align: right">{{ r.amt }}</td>
+                  <td style="padding: 10px 16px; color: #475569">{{ r.what }}</td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" style="border: 1.5px solid #1D4ED8; overflow: hidden">
+        <div style="background: #EAF0FE; padding: 10px 18px; font-weight: 600; color: #1E3A8A">Ask for approval of 3 payments</div>
+        <div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: grid; grid-template-columns: minmax(0, 2fr) 140px 180px 140px; gap: 10px; font-size: 12px; color: #5F6B7E"><span>Payment</span><span style="text-align: right">Amount (full part)</span><span>Invoice or proforma no. <span style="font-style: italic">optional</span></span><span>Invoice date</span></div>
+          <sc-for list="{{ picked }}" as="k" hint-placeholder-count="3">
+            <div style="display: grid; grid-template-columns: minmax(0, 2fr) 140px 180px 140px; gap: 10px; align-items: center; border-top: 1px solid #EEF1F5; padding-top: 8px">
+              <span><b style="font-weight: 500">{{ k.vendor }}</b> <span class="mono" style="font-size: 12px; color: #5F6B7E">{{ k.po }}</span><br><span style="font-size: 12.5px; color: #475569">{{ k.part }}</span></span>
+              <span class="mono" style="text-align: right">{{ k.amt }}</span>
+              <input class="fld" aria-label="Invoice number" value="{{ k.inv }}">
+              <input class="fld" aria-label="Invoice date" value="{{ k.date }}">
+            </div>
+          </sc-for>
+          <label style="display: flex; flex-direction: column; gap: 5px; margin-top: 4px"><span style="font-size: 13px; font-weight: 500">Remarks for all <span style="font-weight: 400; color: #5F6B7E">(optional)</span></span><input class="fld" value="Goods received and checked; invoices attached on each order."></label>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-top: 1px solid #EEF1F5; padding-top: 12px">
+            <span style="flex: 1 1 420px; font-size: 12.5px; color: #475569">Each becomes its own payment request (PAY-…), approved by the Dean, then the Director, and paid by Accounts. To ask for less than a full part, or attach a file, ask for it on its own from the purchase file.</span>
+            <button class="btn">Cancel</button>
+            <button class="btn btn-p">Ask for approval of 3</button>
+          </div>
+        </div>
+      </section>
+      <div class="lbl" style="letter-spacing: .05em">AFTER SENDING, IF ONE COULDN'T GO</div>
+      <div style="display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1px solid #DCE1E8; border-radius: 8px; padding: 10px 14px; font-size: 13px; box-shadow: 0 4px 12px rgba(15,23,42,.08); max-width: 560px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5" aria-label="Done" role="img"><path d="M20 6 9 17l-5-5"/></svg><span><b style="font-weight: 600">2 sent for approval.</b> 1 couldn't be: PO-2026-0012 (full payment) was asked for by someone else a moment ago. Nothing else changed.</span>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tab = (label, n, on) => ({ label, n, ink: on ? '#1D4ED8' : '#334155', w: on ? '600' : '400', line: on ? '#1D4ED8' : 'transparent' });
+    const R = [
+      { vendor: 'Coolserve Engineers', po: 'PO-2026-0009', part: 'Part 2 · 70% within 30 days of receipt', due: 'since 18-12 · by 17-01', amt: '₹99,932.00', what: 'Split ACs, Marine Engineering', on: true, inv: 'CS/2291', date: '18-12-2026' },
+      { vendor: 'Fuel Point Agencies', po: 'PO-2026-0011', part: 'Full payment after receipt, within 15 days', due: 'since 20-12 · by 04-01', amt: '₹55,260.00', what: 'Diesel 600 L, Estate', on: true, inv: 'FPA/1187', date: '20-12-2026' },
+      { vendor: 'Office Mart, Kochi', po: 'PO-2026-0012', part: 'Full payment after receipt', due: 'since 21-12', amt: '₹24,780.00', what: 'Toner cartridges, Administration', on: true, inv: '', date: '' },
+      { vendor: 'Seaway Marine Electronics', po: 'PO-2026-0010', part: 'Part 1 · 30% in advance', due: 'since 15-12', amt: '₹35,400.00', what: 'GMDSS trainer servicing, Navigation', on: false, inv: '', date: '' }
+    ].map((x) => ({ ...x, bg: x.on ? '#F3F6FE' : '#FFFFFF' }));
+    return {
+      views: [tab('To request', '4', true), tab('Waiting for approval', '2', false), tab('To pay', '2', false), tab('Paid', '41', false), tab('All', '49', false)],
+      rows: R,
+      picked: R.filter((x) => x.on)
+    };
+  }
+}
+</script>
+</body>
+</html>

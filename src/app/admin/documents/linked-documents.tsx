@@ -31,6 +31,7 @@ export function LinkedDocuments({
   documents,
   library,
   uploadType,
+  readOnly = false,
 }: {
   target: LinkTarget;
   /** Those attached to the target. */
@@ -39,6 +40,8 @@ export function LinkedDocuments({
   library: DocumentOption[];
   /** The type a new upload starts with (e.g. AMC contract on a contract). */
   uploadType?: DocumentType;
+  /** Open and download only (owner, 10-12-2026: the inventory keepers see assets read only). */
+  readOnly?: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -74,6 +77,7 @@ export function LinkedDocuments({
               >
                 <Download aria-hidden className="size-4" />
               </a>
+              {!readOnly && (
               <button
                 type="button"
                 disabled={busy}
@@ -86,10 +90,12 @@ export function LinkedDocuments({
               >
                 <X aria-hidden className="size-4" />
               </button>
+              )}
             </li>
           ))}
         </ul>
       )}
+      {!readOnly && (
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" size="sm" onClick={() => setUploading(true)}>
           <Upload aria-hidden /> Upload
@@ -100,6 +106,7 @@ export function LinkedDocuments({
           </Button>
         )}
       </div>
+      )}
 
       {uploading && (
         <DocumentDialog

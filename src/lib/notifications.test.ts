@@ -45,12 +45,17 @@ describe("filterNotifications", () => {
 describe("notificationHref", () => {
   it("opens the record on its page", () => {
     expect(notificationHref("work_orders", "abc")).toBe("/admin/work-orders?open=abc");
-    expect(notificationHref("payment_requests", "p1")).toBe("/admin/procurement/payments?open=p1");
+    expect(notificationHref("payment_requests", "p1")).toBe("/admin/procurement/p1");
     expect(notificationHref("rooms", "r1")).toBe("/admin/locations?open=r1");
   });
 
   it("opens the page when there is no record id", () => {
     expect(notificationHref("service_requests", null)).toBe("/admin/service-requests");
+  });
+
+  it("work still needing someone opens the list's view (09-12-2026)", () => {
+    expect(notificationHref("inspections_unassigned", null)).toBe("/admin/inspections?view=unassigned");
+    expect(notificationHref("preventive_unassigned", null)).toBe("/admin/work-orders/preventive?view=unassigned");
   });
 
   it("points nowhere for unknown or missing tables", () => {

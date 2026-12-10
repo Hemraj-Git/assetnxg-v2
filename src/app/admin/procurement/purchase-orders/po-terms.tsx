@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, ListOrdered, Pencil, TriangleAlert } from "lucide-react";
+import { Check, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FormMessage, SelectField, inputClass } from "@/components/ui/field";
-import { scheduleTermsText, termsMissSchedule, type SchedulePart } from "@/lib/payments";
+import { poPaymentTermsText, scheduleTermsText, type SchedulePart } from "@/lib/payments";
 import { updatePoTerms } from "@/lib/po-actions";
 import {
   CHECK_HEADING_LABEL,
@@ -46,9 +46,9 @@ export function PoTerms({
   onNotice: (n: Notice) => void;
 }) {
   const [editing, setEditing] = useState(false);
-  // The terms text and the schedule are set apart; say so when they differ,
-  // so the PO doesn't contradict itself (audit L16, 08-12-2026).
-  const mismatch = termsMissSchedule(po.paymentTerms, schedule);
+  // Owner, 10-12-2026: the schedule decides the payment terms (they can't
+  // contradict it); other payment notes follow.
+  const paymentTerms = poPaymentTermsText({ ...po, schedule, service: po.kind === "service" });
   const groups = (["delivery", "service", "invoice"] as CheckHeading[]).map((h) => ({ h, items: po.checklist.filter((c) => c.heading === h) })).filter((g) => g.items.length);
 
   return (
@@ -61,22 +61,22 @@ export function PoTerms({
       </dl>
       {[
         ["Delivery terms", po.deliveryTerms],
-        ["Payment terms", po.paymentTerms],
+        ["Payment terms", paymentTerms],
       ].map(([title, body]) => (
         <div key={title}>
           <p className="font-medium text-text">{title}</p>
           <p className="whitespace-pre-line text-text-2">{body || "—"}</p>
-          {title === "Payment terms" && mismatch && (
-            <p className="mt-1 flex items-start gap-1.5 font-medium text-warning-ink">
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              <span>
-                These don&apos;t match the payment schedule ({schedule.map((p) => `${Math.round(p.percent * 100) / 100}%`).join(" · ")}).
-                {canChange ? " Use Change terms → Write from the payment schedule." : ""}
-              </span>
-            </p>
+          {title === "Payment terms" && po.status === "draft" && (
+            <p className="mt-0.5 text-xs text-text-3">Written from the payment schedule. Change the schedule to change them.</p>
           )}
         </div>
       ))}
+      {po.quotationTerms && (
+        <div>
+          <p className="font-medium text-text">What the vendor quoted{po.quotationCode ? ` (${po.quotationCode})` : ""}</p>
+          <p className="whitespace-pre-line text-text-2">{po.quotationTerms}</p>
+        </div>
+      )}
       {groups.length > 0 && (
         <div className="flex flex-col gap-1">
           <p className="font-medium text-text">The vendor must provide</p>
@@ -122,7 +122,7 @@ function TermsDialog({
   onDone: (n: Notice) => void;
 }) {
   const [delivery, setDelivery] = useState(po.deliveryTerms ?? "");
-  const [payment, setPayment] = useState(po.paymentTerms ?? "");
+  const [paymentNotes, setPaymentNotes] = useState(po.paymentNotes ?? "");
   const [mode, setMode] = useState<string>(po.paymentMode ?? "");
   const [method, setMethod] = useState<string>(po.deliveryMethod ?? "");
   const options = choices.checks.filter((c) => c.kind === po.kind);
@@ -193,15 +193,25 @@ function TermsDialog({
           </div>
           {Section({ section: "delivery", value: delivery, onChange: setDelivery, label: "Delivery terms" })}
           <div className="flex flex-col gap-1.5">
-            {Section({ section: "payment", value: payment, onChange: setPayment, label: "Payment terms" })}
-            {schedule.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" variant="secondary" onClick={() => setPayment(scheduleTermsText(schedule, po.kind === "service"))}>
-                  <ListOrdered aria-hidden /> Write from the payment schedule
-                </Button>
-                {termsMissSchedule(payment, schedule) && <span className="text-xs font-medium text-warning-ink">Doesn&apos;t match the payment schedule.</span>}
-              </div>
-            )}
+            <span className="text-[13px] font-medium">Payment terms</span>
+            <p className="rounded-sm border border-border bg-sunken px-2.5 py-2 text-small text-text-2">
+              {scheduleTermsText(schedule, po.kind === "service") || "Set the payment schedule first: the terms are written from it."}
+            </p>
+            <span className="text-xs text-text-3">Written from the payment schedule, so they always match it.</span>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="pt-pay-notes" className="text-[13px] font-medium">
+              Other payment notes <span className="text-xs font-normal text-text-3">(optional)</span>
+            </label>
+            <textarea
+              id="pt-pay-notes"
+              rows={2}
+              maxLength={2000}
+              value={paymentNotes}
+              onChange={(e) => setPaymentNotes(e.target.value)}
+              placeholder="e.g. Invoice in duplicate with the GSTIN; TDS deducted as applicable"
+              className={cn(inputClass, "h-auto py-2")}
+            />
           </div>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-[13px] font-medium">The vendor must provide</legend>
@@ -250,7 +260,7 @@ function TermsDialog({
                 const r = await updatePoTerms({
                   poId: po.id,
                   deliveryTerms: delivery,
-                  paymentTerms: payment,
+                  paymentNotes,
                   paymentMode: mode,
                   deliveryMethod: method,
                   checklist: all.filter((c) => ticked.has(key(c))),

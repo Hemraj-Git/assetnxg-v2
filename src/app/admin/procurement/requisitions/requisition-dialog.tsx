@@ -76,7 +76,7 @@ export function RequisitionDialog({
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle className="text-card-title">{editing ? `Change ${editing.code}` : "New requisition"}</DialogTitle>
+          <DialogTitle className="text-card-title">{editing ? `Change ${editing.code}` : "New purchase request"}</DialogTitle>
           <DialogDescription>
             {editing?.status === "returned"
               ? "It was sent back. Make the changes asked for, then send it again."

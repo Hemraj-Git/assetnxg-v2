@@ -157,6 +157,33 @@ export async function decideApproval(approvalId: string, decision: Decision, rem
   return { error: null, success: done };
 }
 
+/** One item the HOD changed: only what changed is sent. */
+export type ItemChange = { id: string; quantity?: string; description?: string; specs?: string };
+
+/** The HOD changes items (quantity, description, specification) and approves
+ *  the need in one step, with a reason (owner, 10-12-2026). */
+export async function amendNeedAndApprove(approvalId: string, changes: ItemChange[], reason: string): Promise<RequisitionResult> {
+  const { ctx, supabase } = await requireModule("procurement");
+  if (!isId(approvalId) || !Array.isArray(changes) || changes.length === 0 || changes.length > 50 || changes.some((c) => !isId(c.id))) return fail(TRY_AGAIN);
+  const why = String(reason ?? "").trim();
+  if (!why) return fail("Say why you changed the items.");
+  if (why.length > 1000) return fail("Keep the reason under 1,000 characters.");
+  const items = changes.map((c) => ({
+    id: c.id,
+    ...(c.quantity !== undefined ? { quantity: String(c.quantity).trim() } : {}),
+    ...(c.description !== undefined ? { description: String(c.description) } : {}),
+    ...(c.specs !== undefined ? { specs: String(c.specs) } : {}),
+  }));
+  const { error } = await supabase.rpc("amend_need_and_approve", { p_org: ctx.brand.id, p_approval: approvalId, p_items: items as unknown as Json, p_reason: why });
+  if (error) {
+    // Before the owner runs the 10-12-2026 migration.
+    if (/amend_need_and_approve/.test(error.message)) return fail("Changing items isn't switched on yet. Approve it as it is, or send it back.");
+    return fail(plainDbError(error, TRY_AGAIN));
+  }
+  refresh();
+  return { error: null, success: "Changed and approved. The requester has been told." };
+}
+
 export type RegisterAssetInput = {
   roomId: string;
   /** The asset's name; blank keeps the inventory item's. */

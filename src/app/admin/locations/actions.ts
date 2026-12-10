@@ -97,7 +97,11 @@ export async function saveBuilding(id: string | null, _prev: ActionState, formDa
 
 // ───────────── Rooms ─────────────
 
-export async function saveRoom(id: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+/** A new room also comes back to the screen that added it (the asset wizard
+ *  selects it at once). */
+export type SavedRoom = ActionState & { id?: string; code?: string; name?: string; buildingId?: string };
+
+export async function saveRoom(id: string | null, _prev: ActionState, formData: FormData): Promise<SavedRoom> {
   const { ctx, supabase } = await requireAdmin();
   if (id !== null && !isId(id)) return fail(TRY_AGAIN);
 
@@ -129,11 +133,11 @@ export async function saveRoom(id: string | null, _prev: ActionState, formData: 
     const { data, error } = await supabase
       .from("rooms")
       .insert({ ...values, organization_id: ctx.brand.id })
-      .select("code")
+      .select("id, code")
       .single();
     if (error) return fail(plainDbError(error, TRY_AGAIN));
     refresh();
-    return ok(`${parsed.data} added as ${data.code}.`);
+    return { ...ok(`${parsed.data} added as ${data.code}.`), id: data.id, code: data.code, name: parsed.data, buildingId };
   }
   const { data, error } = await supabase
     .from("rooms")

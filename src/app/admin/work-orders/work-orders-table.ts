@@ -1,3 +1,4 @@
+import { canStartFrom } from "@/lib/work-orders";
 import { PRIORITY_LABEL } from "@/lib/categories";
 import type { TableDefaults } from "@/lib/table-params";
 import { WORK_KIND_LABEL, WORK_STATUS_LABEL, displayCode, isOpen, isOverdue } from "@/lib/work-orders";
@@ -7,7 +8,7 @@ import type { WorkOrderRow } from "./data";
 // and the table.
 
 export const WORK_ORDERS_TABLE: TableDefaults = {
-  sortable: ["code", "title", "where", "assignee", "due", "priority", "status"],
+  sortable: ["code", "title", "where", "assignee", "due", "start", "priority", "status"],
   sort: "due",
   dir: "asc",
 };
@@ -96,6 +97,8 @@ export function workSortValue(w: WorkOrderRow, column: string): string | number 
       return w.assigneeName;
     case "due":
       return w.dueOn;
+    case "start":
+      return canStartFrom(w.dueOn, w.repeats);
     case "priority":
       return PRIORITY_ORDER[w.priority];
     case "status":

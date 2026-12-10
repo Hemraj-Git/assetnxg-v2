@@ -26,6 +26,10 @@ describe("who opens which report", () => {
     expect(REPORTS.every((r) => canOpenReport(r, { admin: true, reports: true }))).toBe(true);
     expect(REPORTS.some((r) => canOpenReport(r, { admin: false, reports: false }))).toBe(false);
   });
+  it("the inventory keepers also open the asset and stock reports (10-12-2026)", () => {
+    const keeper = { admin: false, reports: false, inventory: true };
+    expect(REPORTS.filter((r) => canOpenReport(r, keeper)).map((r) => r.key)).toEqual(["asset-master", "location-summary", "room-assets", "spares"]);
+  });
   it("keeps a department and a type only on the reports that use them", () => {
     const f = parseFilters({ department: uuid, type: "service" }, today);
     expect(filterQuery(f, findReport("purchase-register")!)).toBe(`from=2026-10-21&to=2026-11-19&department=${uuid}&type=service`);

@@ -211,12 +211,45 @@ export async function requireProcurementStaff() {
 }
 
 /** Reports: Admins see them all; the Procurement Manager, Accounts, Dean and
- *  Director see the procurement ones (owner, 01-12-2026). */
+ *  Director see the procurement ones (owner, 01-12-2026); the inventory
+ *  keepers the asset and stock ones (10-12-2026). */
 export async function requireReports() {
   const member = await requireMember();
-  const access = deskAccess(member.ctx.roles, member.ctx.modules);
-  if (!access.reports) notFound();
+  const base = deskAccess(member.ctx.roles, member.ctx.modules);
+  const access = { ...base, inventory: await keepsInventory(member) };
+  if (!access.reports && !access.inventory) notFound();
   return { ...member, access };
+}
+
+/** In the procurement flow, so sees the assets and keeps the inventory
+ *  (owner, 10-12-2026): Admins, INVENTORY_ROLES, or whoever heads a
+ *  department. The database checks the same (private.my_inventory_org_ids). */
+async function keepsInventory(member: Awaited<ReturnType<typeof requireMember>>): Promise<boolean> {
+  if (deskAccess(member.ctx.roles, member.ctx.modules).inventory) return true;
+  if (member.ctx.roles.every((r) => r === "guest")) return false;
+  const { data } = await member.supabase
+    .from("departments")
+    .select("id")
+    .eq("organization_id", member.ctx.brand.id)
+    .eq("head_user_id", member.ctx.user.id)
+    .limit(1);
+  return (data ?? []).length > 0;
+}
+
+/** The asset pages, read only for the inventory keepers; `canEdit` is the
+ *  Admin's (adding, changing, deleting, QR labels, documents). */
+export async function requireAssetsView() {
+  const member = await requireMember();
+  if (!(await keepsInventory(member))) notFound();
+  return { ...member, canEdit: isAdmin(member.ctx.roles) };
+}
+
+/** Spares & inventory: Admins and the inventory keepers, with the module on.
+ *  Deploying a spare as an asset stays with Admins (`canDeploy`). */
+export async function requireInventory() {
+  const member = await requireModule("spares");
+  if (!(await keepsInventory(member))) notFound();
+  return { ...member, canDeploy: isAdmin(member.ctx.roles) };
 }
 
 // ───────────── Super-admin console ─────────────

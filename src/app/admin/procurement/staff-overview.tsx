@@ -18,11 +18,11 @@ export function StaffOverview({ input, events, currency, timeZone }: { input: Da
   return (
     <PageBody>
       <PageHeader
-        title="Overview"
+        title="Home"
         description={total ? `${formatCount(total)} waiting for you` : "Nothing is waiting for you"}
         actions={
           <Button asChild>
-            <Link href="/admin/procurement/requisitions?create=1">New requisition</Link>
+            <Link href="/admin/procurement/new">New purchase request</Link>
           </Button>
         }
       />

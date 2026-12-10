@@ -32,6 +32,7 @@ import {
   WORK_KIND_LABEL,
   WORK_SOURCE_LABEL,
   canStartFrom,
+  startWindow,
   displayCode,
   dueText,
   isOpen,
@@ -180,6 +181,22 @@ export function WorkOrdersView({
           <span className="flex flex-col tabular-nums">
             <span>{formatDate(row.original.dueOn)}</span>
             {hint && <span className={cn("text-small", late ? "font-medium text-danger-ink" : "text-text-3")}>{hint}</span>}
+          </span>
+        );
+      },
+    },
+    {
+      // Owner, 09-12-2026: when the window opens, in the list (not only the drawer).
+      id: "start",
+      header: "Can start from",
+      meta: { priority: 2 },
+      cell: ({ row }) => {
+        const w = startWindow(row.original.dueOn, row.original.repeats, row.original.status, today);
+        if (!w) return <span className="text-small text-text-3">—</span>;
+        return (
+          <span className="flex flex-col tabular-nums">
+            <span>{formatDate(w.from)}</span>
+            {w.note && <span className={cn("text-small", w.open ? "font-medium text-success-ink" : "text-text-3")}>{w.note}</span>}
           </span>
         );
       },

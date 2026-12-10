@@ -23,6 +23,7 @@ import {
   type PartDraft,
   type Ratings,
   type SchedulePart,
+  poPaymentTermsText,
 } from "./payments";
 
 const part = (over: Partial<PartDraft> = {}): PartDraft => ({ label: "Part", percent: "100", due: "after_receipt", days: "0", date: "", ...over });
@@ -170,5 +171,25 @@ describe("payment terms and the schedule (audit L16)", () => {
     // Nothing written, or no schedule yet: nothing to compare.
     expect(termsMissSchedule("", plan)).toBe(false);
     expect(termsMissSchedule("100% within 30 days", [])).toBe(false);
+  });
+});
+
+describe("poPaymentTermsText (the schedule decides, 10-12-2026)", () => {
+  const schedule = [
+    { percent: 50, due: "advance" as const, daysAfter: 0, dueDate: null },
+    { percent: 50, due: "after_receipt" as const, daysAfter: 30, dueDate: null },
+  ];
+  it("writes a draft's terms from its schedule, then the other notes", () => {
+    const t = poPaymentTermsText({ status: "draft", paymentTerms: "100% within 30 days of delivery.", paymentNotes: "Invoice in duplicate.", schedule });
+    expect(t).toBe(`${scheduleTermsText(schedule)}
+Invoice in duplicate.`);
+    expect(t).not.toContain("100%");
+  });
+  it("a PO sent before keeps the text it was sent with", () => {
+    expect(poPaymentTermsText({ status: "issued", paymentTerms: "100% within 30 days.", paymentNotes: null, schedule })).toBe("100% within 30 days.");
+  });
+  it("a new PO (no stored text) is written from its schedule at every status", () => {
+    expect(poPaymentTermsText({ status: "approved", paymentTerms: null, paymentNotes: null, schedule })).toBe(scheduleTermsText(schedule));
+    expect(poPaymentTermsText({ status: "draft", paymentTerms: null, paymentNotes: null, schedule: [] })).toBeNull();
   });
 });

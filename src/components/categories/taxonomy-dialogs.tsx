@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CheckboxRow, FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
+import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
+import { MultiPicker } from "@/components/ui/multi-picker";
+import { TemplateEditor } from "@/app/admin/templates/template-editor";
 import {
   FIELD_TYPE_LABEL,
   MAX_ASSET_FIELDS,
@@ -14,6 +15,7 @@ import {
   newFieldKey,
   type AssetField,
   type AssetFieldType,
+  type SlaPriority,
   type SubCategoryNode,
 } from "@/lib/categories";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -28,7 +30,15 @@ import { REPEAT_LABEL, type RepeatInterval } from "@/lib/templates";
 // over another dialog's form without submitting it.
 
 /** What a save returns; the procurement popups also return the new row. */
-export type TaxonomyResult = ActionState & { id?: string; name?: string; description?: string | null; fields?: AssetField[] };
+export type TaxonomyResult = ActionState & {
+  id?: string;
+  name?: string;
+  code?: string;
+  description?: string | null;
+  fields?: AssetField[];
+  slaPriority?: SlaPriority | null;
+  templateIds?: string[];
+};
 export type TaxonomySave = (prev: TaxonomyResult, formData: FormData) => Promise<TaxonomyResult>;
 
 export type TemplateChoice = { id: string; title: string; kind: "pm" | "inspection"; repeats: RepeatInterval };
@@ -92,6 +102,7 @@ export function SubCategoryDialog({
   category,
   mode,
   templates = [],
+  kinds = ["pm", "inspection"],
   save,
   onClose,
   onDone,
@@ -101,6 +112,8 @@ export function SubCategoryDialog({
   /** "procurement": name, description and extra fields only. */
   mode: "admin" | "procurement";
   templates?: TemplateChoice[];
+  /** The checklist kinds this client has switched on (admin mode). */
+  kinds?: readonly ("pm" | "inspection")[];
   save: TaxonomySave;
   onClose: () => void;
   onDone: (result: TaxonomyResult) => void;
@@ -112,6 +125,11 @@ export function SubCategoryDialog({
     return result;
   }, initialActionState as TaxonomyResult);
   const admin = mode === "admin";
+  // Templates: chosen from dropdowns; a new one can be made in a dialog
+  // over this one and is chosen at once (owner, 10-12-2026).
+  const [choices, setChoices] = useState<TemplateChoice[]>(templates);
+  const [templateIds, setTemplateIds] = useState<string[]>(sub?.templateIds ?? []);
+  const [making, setMaking] = useState<"pm" | "inspection" | null>(null);
 
   const update = (i: number, change: Partial<DraftField>) => setFields((list) => list.map((f, j) => (j === i ? { ...f, ...change } : f)));
   const move = (i: number, by: -1 | 1) =>
@@ -161,37 +179,36 @@ export function SubCategoryDialog({
               </p>
             )}
 
-            {admin && templates.length > 0 && (
-              <fieldset className="flex flex-col gap-2">
+            {admin && kinds.length > 0 && (
+              <fieldset className="flex flex-col gap-3">
                 <legend className="mb-1 text-[13px] leading-[18px] font-medium">PM and inspection templates</legend>
-                <p className="text-small text-text-3">
-                  Assets of this kind are offered these checklists when schedules start. Not ticked here = &ldquo;Not scheduled&rdquo; never
-                  shows for them.
+                <p className="-mt-1 text-small text-text-3">
+                  Assets of this kind are offered these checklists when they are added and when schedules start. Not chosen here =
+                  &ldquo;Not scheduled&rdquo; never shows for them.
                 </p>
-                {(["pm", "inspection"] as const).map((kind) => {
-                  const list = templates.filter((t) => t.kind === kind);
-                  if (list.length === 0) return null;
-                  return (
-                    <div key={kind} className="flex flex-col gap-1.5">
-                      <span className="text-xs font-medium text-text-3 uppercase">{kind === "pm" ? "PM" : "Inspection"}</span>
-                      <div className="grid max-h-48 gap-1.5 overflow-y-auto sm:grid-cols-2">
-                        {list.map((t) => (
-                          <CheckboxRow
-                            key={t.id}
-                            name="template_ids"
-                            value={t.id}
-                            title={t.title}
-                            description={REPEAT_LABEL[t.repeats]}
-                            defaultChecked={sub?.templateIds.includes(t.id) ?? false}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-                <p className="text-small text-text-3">
-                  Need another? <Link href="/admin/templates">Create it in Checklist templates</Link>, then tick it here.
-                </p>
+                {templateIds.map((id) => (
+                  <input key={id} type="hidden" name="template_ids" value={id} />
+                ))}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {kinds.map((kind) => {
+                    const list = choices.filter((t) => t.kind === kind);
+                    const label = kind === "pm" ? "PM" : "inspection";
+                    return (
+                      <MultiPicker
+                        key={kind}
+                        id={`sub-templates-${kind}`}
+                        label={kind === "pm" ? "PM templates" : "Inspection templates"}
+                        options={list.map((t) => ({ value: t.id, label: t.title, hint: REPEAT_LABEL[t.repeats] }))}
+                        value={templateIds.filter((id) => list.some((t) => t.id === id))}
+                        onChange={(ids) => setTemplateIds((all) => [...all.filter((id) => !list.some((t) => t.id === id)), ...ids])}
+                        placeholder={list.length ? "Choose…" : `No ${label} templates yet`}
+                        searchPlaceholder={`Search ${label} templates`}
+                        addLabel={`Add a new ${label} template`}
+                        onAdd={() => setMaking(kind)}
+                      />
+                    );
+                  })}
+                </div>
               </fieldset>
             )}
 
@@ -310,6 +327,30 @@ export function SubCategoryDialog({
           </DialogFooter>
         </form>
       </DialogContent>
+      {making && (
+        <Dialog open onOpenChange={(o) => !o && setMaking(null)}>
+          <DialogContent size="lg">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">New {making === "pm" ? "PM" : "inspection"} template</DialogTitle>
+              <DialogDescription>It is saved to Checklist templates and chosen for this sub-category.</DialogDescription>
+            </DialogHeader>
+            <TemplateEditor
+              kind={making}
+              template={null}
+              usedBy={[]}
+              inline={{
+                onCancel: () => setMaking(null),
+                onSaved: (t) => {
+                  const kind = t.kind === "pm" ? "pm" : "inspection";
+                  setChoices((list) => [...list, { id: t.id, title: t.title, kind, repeats: t.repeats }]);
+                  setTemplateIds((ids) => [...ids, t.id]);
+                  setMaking(null);
+                },
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
     </Dialog>
   );
 }

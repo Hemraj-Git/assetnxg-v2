@@ -46,6 +46,8 @@ export type RequisitionRow = {
   askedMore: boolean;
   /** A purchase order going ahead (not cancelled). */
   hasPo: boolean;
+  /** Its purchase order's status, when RLS shows it (the list's journey). */
+  poStatus: PoStatus | null;
   /** When the step it is at began. */
   waitingSince: string;
 };
@@ -242,11 +244,13 @@ async function mine(supabase: Supabase, orgId: string): Promise<Map<string, stri
 export async function loadRequisitions(supabase: Supabase, orgId: string, opts: { requesterId?: string } = {}): Promise<RequisitionRow[]> {
   let q = supabase.from("requisitions").select(COLUMNS).eq("organization_id", orgId).order("created_at", { ascending: false }).limit(2000);
   if (opts.requesterId) q = q.eq("requester_id", opts.requesterId);
-  const [reqs, depts, waiting] = await Promise.all([
+  const [reqs, depts, waiting, livePos] = await Promise.all([
     q,
     supabase.from("departments").select("id, name").eq("organization_id", orgId),
     mine(supabase, orgId),
+    supabase.from("purchase_orders").select("requisition_id, status").eq("organization_id", orgId).neq("status", "cancelled"),
   ]);
+  const poStatusOf = new Map((livePos.data ?? []).map((p) => [p.requisition_id, p.status as PoStatus]));
   if (reqs.error ?? depts.error) throw new Error(`Could not load requisitions: ${(reqs.error ?? depts.error)!.message}`);
   const rows = reqs.data ?? [];
   const ids = rows.map((r) => r.id);
@@ -306,6 +310,7 @@ export async function loadRequisitions(supabase: Supabase, orgId: string, opts: 
       liveQuotes: (quotesOf.get(r.id) ?? []).length,
       askedMore: r.status === "need_approved" && askedForMore(r.round, decidedOf.get(r.id) ?? [], quotesOf.get(r.id) ?? []),
       hasPo: withPo.has(r.id),
+      poStatus: poStatusOf.get(r.id) ?? null,
       waitingSince: since.get(r.id) ?? latest((decidedOf.get(r.id) ?? []).map((d) => d.decided_at)) ?? r.submitted_at ?? r.created_at,
     };
   });
@@ -464,6 +469,7 @@ export async function loadRequisition(supabase: Supabase, orgId: string, id: str
     liveQuotes: (quotes.data ?? []).filter((q) => q.status === "received").length,
     askedMore: r.status === "need_approved" && askedForMore(r.round, list, quotes.data ?? []),
     hasPo: po.data !== null,
+    poStatus: (po.data?.status as PoStatus | undefined) ?? null,
     waitingSince: list.find((s) => s.status === "pending")?.pending_since ?? latest(list.map((s) => s.decided_at)) ?? r.submitted_at ?? r.created_at,
     justification: r.justification,
     closedReason: r.closed_reason,

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { CircleCheck, DoorOpen, Eye, Pencil, Plus, QrCode, Trash2, Users, Wrench } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
@@ -17,24 +17,17 @@ import {
   DrawerHeader,
   DrawerSection,
 } from "@/components/ui/detail-drawer";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { CheckboxRow, FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
-import { floorOptions, formatArea } from "@/lib/locations";
+import { formatArea } from "@/lib/locations";
 import type { TableParams } from "@/lib/table-params";
-import { deleteLocation, saveRoom } from "../actions";
+import { deleteLocation } from "../actions";
 import type { RoomRow } from "../data";
+import { RoomDialog } from "./room-dialog";
 import { ROOMS_TABLE, ROOM_STATUS_LABEL } from "./rooms-table";
 
 type Option = { value: string; label: string };
@@ -302,9 +295,9 @@ export function RoomsView({
           roomTypes={roomTypes}
           showReservable={showReservable}
           onClose={() => setEditing(null)}
-          onDone={(message) => {
+          onDone={(result) => {
             setEditing(null);
-            setNotice({ error: null, success: message });
+            setNotice({ error: null, success: result.success });
           }}
         />
       )}
@@ -329,131 +322,5 @@ export function RoomsView({
         }}
       />
     </>
-  );
-}
-
-function RoomDialog({
-  room,
-  defaultBuilding,
-  buildings,
-  floorsByBuilding,
-  roomTypes,
-  showReservable,
-  onClose,
-  onDone,
-}: {
-  room: RoomRow | null;
-  defaultBuilding: string | null;
-  buildings: Option[];
-  floorsByBuilding: Record<string, number | null>;
-  roomTypes: Option[];
-  showReservable: boolean;
-  onClose: () => void;
-  onDone: (message: string) => void;
-}) {
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await saveRoom(room?.id ?? null, prev, formData);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initialActionState);
-
-  const buildingValue = room?.buildingId ?? defaultBuilding ?? (buildings.length === 1 ? buildings[0].value : "");
-  // The floor list follows the chosen building's floors; a room's older
-  // value that isn't in the list stays selectable.
-  const [buildingId, setBuildingId] = useState(buildingValue);
-  const floors = floorOptions(floorsByBuilding[buildingId]);
-  const current = room?.floor ?? "";
-  const floorChoices = current && !floors.includes(current) ? [...floors, current] : floors;
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent size="md">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">{room ? `Edit ${room.name}` : "Add room"}</DialogTitle>
-            <DialogDescription>
-              {room ? room.code : "A room or an area (corridor, lawn, plant room). The number (ROM-…) is given when you save."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <TextField label="Name" name="name" required maxLength={80} defaultValue={room?.name ?? ""} placeholder="e.g. Classroom 204" />
-            <SelectField
-              label="Building"
-              name="building_id"
-              value={buildingId}
-              onChange={(e) => setBuildingId(e.target.value)}
-              options={[...(buildingValue ? [] : [{ value: "", label: "Choose a building" }]), ...buildings]}
-              help={room ? "Changing the building moves the room; its number stays." : undefined}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <SelectField
-                label="Type"
-                name="room_type_id"
-                defaultValue={room?.roomTypeId ?? ""}
-                options={[{ value: "", label: "No type" }, ...roomTypes]}
-              />
-              {floors.length > 0 ? (
-                <SelectField
-                  key={buildingId}
-                  label="Floor"
-                  name="floor"
-                  optional
-                  defaultValue={current}
-                  options={[{ value: "", label: "Not set" }, ...floorChoices.map((f) => ({ value: f, label: f }))]}
-                />
-              ) : (
-                <TextField
-                  key={buildingId}
-                  label="Floor"
-                  name="floor"
-                  optional
-                  maxLength={30}
-                  defaultValue={current}
-                  placeholder="e.g. Ground floor"
-                  help={buildingId ? "Set the building's floors on Campuses & buildings to choose from a list." : undefined}
-                />
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                label="Area"
-                name="area_sqft"
-                optional
-                inputMode="decimal"
-                suffix="sq ft"
-                defaultValue={room?.areaSqft ?? ""}
-              />
-              <SelectField
-                label="Status"
-                name="status"
-                defaultValue={room?.status ?? "available"}
-                options={[
-                  { value: "available", label: "Available" },
-                  { value: "under_maintenance", label: "Under maintenance" },
-                ]}
-              />
-            </div>
-            {showReservable && (
-              <CheckboxRow
-                name="is_reservable"
-                value="on"
-                title="Can be booked"
-                description="Staff can reserve this room by the hour."
-                defaultChecked={room?.isReservable ?? true}
-              />
-            )}
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              {room ? "Save" : "Add room"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { SLA_PRIORITIES, parseAssetFields, type SlaPriority } from "@/lib/categories";
+import { SLA_PRIORITIES, parseAssetFields, type AssetField, type SlaPriority } from "@/lib/categories";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, fail, isId, ok, text, type ActionState } from "@/lib/form-actions";
 
@@ -13,6 +13,17 @@ import { TRY_AGAIN, fail, isId, ok, text, type ActionState } from "@/lib/form-ac
 
 export type { ActionState };
 
+/** A new category or sub-category also comes back to the screen that added
+ *  it (the asset wizard selects it at once). */
+export type SavedTaxonomy = ActionState & {
+  id?: string;
+  name?: string;
+  code?: string;
+  fields?: AssetField[];
+  slaPriority?: SlaPriority | null;
+  templateIds?: string[];
+};
+
 const GONE = "This was changed or removed meanwhile. Refresh the page.";
 
 const details = (what: string) =>
@@ -21,7 +32,7 @@ const details = (what: string) =>
     description: z.string().max(300, "Keep the description under 300 characters."),
   });
 
-export async function saveCategory(id: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function saveCategory(id: string | null, _prev: ActionState, formData: FormData): Promise<SavedTaxonomy> {
   const { ctx, supabase } = await requireAdmin();
   if (id !== null && !isId(id)) return fail(TRY_AGAIN);
 
@@ -34,11 +45,11 @@ export async function saveCategory(id: string | null, _prev: ActionState, formDa
     const { data, error } = await supabase
       .from("categories")
       .insert({ ...values, organization_id: ctx.brand.id })
-      .select("code")
+      .select("id, code")
       .single();
     if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
     refresh();
-    return ok(`${parsed.data.name} added as ${data.code}.`);
+    return { ...ok(`${parsed.data.name} added as ${data.code}.`), id: data.id, name: parsed.data.name, code: data.code };
   }
   const { data, error } = await supabase
     .from("categories")
@@ -57,7 +68,7 @@ export async function saveSubCategory(
   categoryId: string,
   _prev: ActionState,
   formData: FormData,
-): Promise<ActionState> {
+): Promise<SavedTaxonomy> {
   const { ctx, supabase } = await requireAdmin();
   if ((id !== null && !isId(id)) || !isId(categoryId)) return fail(TRY_AGAIN);
 
@@ -97,11 +108,19 @@ export async function saveSubCategory(
     const { data, error } = await supabase
       .from("sub_categories")
       .insert({ ...values, category_id: categoryId, organization_id: ctx.brand.id })
-      .select("code")
+      .select("id, code")
       .single();
     if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
     refresh();
-    return ok(`${parsed.data.name} added as ${data.code}.`);
+    return {
+      ...ok(`${parsed.data.name} added as ${data.code}.`),
+      id: data.id,
+      name: parsed.data.name,
+      code: data.code,
+      fields: fields.fields,
+      slaPriority: priority,
+      templateIds,
+    };
   }
   const { data, error } = await supabase
     .from("sub_categories")
@@ -130,4 +149,29 @@ export async function deleteTaxonomy(kind: "category" | "sub", id: string): Prom
   if (!data?.length) return fail(GONE);
   refresh();
   return ok(kind === "category" ? "Category deleted." : "Sub-category deleted.");
+}
+
+/** Add a checklist to a sub-category's usual ones (the asset wizard, when a
+ *  checklist is created or chosen there: owner, 10-12-2026). Nothing changes
+ *  if it's already there. */
+export async function linkTemplateToSubCategory(subCategoryId: string, templateId: string): Promise<ActionState> {
+  const { ctx, supabase } = await requireAdmin();
+  if (!isId(subCategoryId) || !isId(templateId)) return fail(TRY_AGAIN);
+  const { data, error } = await supabase
+    .from("sub_categories")
+    .select("template_ids")
+    .eq("id", subCategoryId)
+    .eq("organization_id", ctx.brand.id)
+    .maybeSingle();
+  if (error || !data) return fail(GONE);
+  if (data.template_ids.includes(templateId)) return ok("Already one of its checklists.");
+  const update = await supabase
+    .from("sub_categories")
+    .update({ template_ids: [...data.template_ids, templateId] })
+    .eq("id", subCategoryId)
+    .eq("organization_id", ctx.brand.id)
+    .select("id");
+  if (update.error) return fail(plainDbError(update.error, TRY_AGAIN));
+  if (!update.data?.length) return fail(GONE);
+  return ok("Added to the sub-category's checklists.");
 }

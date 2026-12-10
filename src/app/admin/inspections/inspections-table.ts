@@ -1,3 +1,4 @@
+import { canStartFrom } from "@/lib/work-orders";
 import { daysBetween } from "@/lib/dates";
 import { INSPECTION_STATUS_LABEL, RESULT_LABEL } from "@/lib/inspections";
 import type { TableDefaults } from "@/lib/table-params";
@@ -7,7 +8,7 @@ import type { InspectionRow } from "./data";
 // and the table.
 
 export const INSPECTIONS_TABLE: TableDefaults = {
-  sortable: ["code", "title", "where", "assignee", "due", "status"],
+  sortable: ["code", "title", "where", "assignee", "due", "start", "status"],
   sort: "due",
   dir: "asc",
 };
@@ -87,6 +88,8 @@ export function inspectionSortValue(i: InspectionRow, column: string): string | 
       return i.assigneeName;
     case "due":
       return i.dueOn;
+    case "start":
+      return canStartFrom(i.dueOn, i.repeats);
     case "status":
       return STATUS_ORDER[i.status];
     default:

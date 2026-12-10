@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Purchase file: the Dean approves</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}a:hover{color:#1E3A8A;text-decoration:underline}
+.mono{font-family:'IBM Plex Mono',monospace}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;color:#334155;font-size:13.5px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:6px;font:500 13.5px 'IBM Plex Sans',sans-serif;border:1px solid #7A8597;background:#fff;color:#0F172A;cursor:pointer}
+.btn-p{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
+.lbl{font-size:12px;color:#5F6B7E;font-weight:500}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1600px; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px">
+  <aside style="flex: 1 1 232px; background: #fff; border-right: 1px solid #DCE1E8; display: flex; flex-direction: column; padding: 16px 12px; gap: 18px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 6px">
+      <div style="width: 32px; height: 32px; border-radius: 6px; background: #0F172A; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">CL</div>
+      <div style="font-weight: 600">[Client name]</div>
+    </div>
+    <nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px">
+      <div class="lbl" style="padding: 0 10px 6px; letter-spacing: .06em">PROCUREMENT</div>
+      <a class="nav" href="Home.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H15v-7H9v7H3z"/></svg>Home<span style="margin-left: auto; background: #1D4ED8; color: #fff; border-radius: 10px; font-size: 11.5px; padding: 0 7px">3</span></a>
+      <a class="nav" href="Purchases.dc.html" style="background: #EAF0FE; color: #1D4ED8; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>Purchases</a>
+      <a class="nav" href="Payments.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Payments</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9"/></svg>Reports</a>
+      <div class="lbl" style="padding: 14px 10px 6px; letter-spacing: .06em">ASSETS</div>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Assets</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V4h6v3"/></svg>Spares &amp; inventory</a>
+    </nav>
+    <div style="margin-top: auto; padding: 6px 10px; font-weight: 600; color: #1D4ED8; font-size: 15px">AssetNXG</div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 56px; background: #fff; border-bottom: 1px solid #DCE1E8; display: flex; align-items: center; gap: 16px; padding: 0 28px">
+      <div style="font-size: 13px; color: #5F6B7E"><a href="Purchases.dc.html">Purchases</a> › <span class="mono" style="color: #0F172A">REQ-2026-0014</span></div>
+      <label style="margin-left: auto; display: flex; align-items: center; gap: 8px; width: 300px; height: 34px; border: 1px solid #DCE1E8; border-radius: 6px; padding: 0 10px; color: #5F6B7E; font-size: 13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input aria-label="Search" placeholder="Search purchases, vendors, POs…" style="border: 0; outline: 0; font: inherit; flex: 1; min-width: 0; background: transparent"></label>
+      <button class="btn" aria-label="Notifications" style="width: 36px; padding: 0; justify-content: center; border-color: #DCE1E8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+      <div style="display: flex; align-items: center; gap: 8px"><div style="width: 32px; height: 32px; border-radius: 16px; background: #EAF0FE; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">RM</div><div style="line-height: 16px"><div style="font-weight: 500; font-size: 13px">Dr. R. Menon</div><div style="font-size: 12px; color: #5F6B7E">Dean</div></div></div>
+    </header>
+
+    <div style="padding: 24px 28px 48px; display: flex; flex-direction: column; gap: 18px; max-width: 1320px; box-sizing: border-box; width: 100%">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+          <span class="mono" style="font-size: 13px; color: #475569">REQ-2026-0014</span>
+          <span style="font-size: 12px; border: 1px solid #DCE1E8; border-radius: 4px; padding: 0 6px; color: #334155">Goods</span>
+          <span style="font-size: 12px; background: #FCF1E3; color: #7C2D12; border-radius: 4px; padding: 0 6px; display: inline-flex; gap: 4px; align-items: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Waiting for the Dean</span>
+        </div>
+        <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.01em">Split ACs for the Marine Engineering lab, and 2 more items</h1>
+        <div style="color: #475569; font-size: 13.5px">Marine Engineering · Raised by Arjun Nair on 18-11-2026 · Needed by 15-12-2026 · <b style="color: #0F172A">₹1,42,760.00</b> with tax</div>
+      </div>
+
+      <section aria-label="Where it stands" class="card" style="padding: 16px 18px 14px">
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{ steps }}" as="s" hint-placeholder-count="7">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="height: 4px; border-radius: 2px; background: {{ s.bar }}"></div>
+              <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: {{ s.ink }}">
+                <sc-if value="{{ s.done }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5" aria-label="Done" role="img"><path d="M20 6 9 17l-5-5"/></svg></sc-if>
+                <sc-if value="{{ s.now }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2.2" aria-label="Now" role="img"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></sc-if>
+                {{ s.label }}
+              </div>
+              <div style="font-size: 12px; line-height: 16px; color: #5F6B7E">{{ s.sub }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <section aria-label="Next step" class="card" style="border: 1.5px solid #1D4ED8; overflow: hidden">
+        <div style="background: #EAF0FE; padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+          <span style="font-weight: 600; color: #1E3A8A">Your turn: approve this purchase</span>
+          <span style="font-size: 12.5px; color: #1E3A8A">Waiting for you since 08-12-2026 (2 days)</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 24px; padding: 16px 18px">
+          <div style="flex: 1 1 380px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; align-content: start">
+            <div><div class="lbl">Vendor</div><div style="font-weight: 500">Coolserve Engineers, Kochi</div><div style="font-size: 12.5px; color: #475569">Rated 4.3 of 5 · 6 orders</div></div>
+            <div><div class="lbl">Total with tax</div><div style="font-weight: 600; font-size: 16px">₹1,42,760.00</div><div style="font-size: 12.5px; color: #475569">₹1,12,000.00 + GST ₹30,760.00</div></div>
+            <div style="grid-column: span 2"><div class="lbl">Selected by the HOD, Dr. S. Iyer, on 02-12-2026</div><div style="color: #334155">“Lowest of 3 quotations, 3-year compressor warranty, installs within 10 days.”</div></div>
+            <div style="grid-column: span 2; font-size: 12.5px; color: #475569; display: flex; gap: 6px; align-items: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>Above ₹1,00,000, so the Director approves after you.</div>
+          </div>
+          <div style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 10px">
+            <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500">Remarks <span style="color: #5F6B7E; font-weight: 400">(needed to send back or reject)</span></span><textarea rows="3" style="font: inherit; border: 1px solid #7A8597; border-radius: 6px; padding: 8px 10px; resize: vertical"></textarea></label>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <button class="btn btn-p"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Approve</button>
+              <button class="btn">Send back to the HOD</button>
+              <button class="btn" style="margin-left: auto; color: #B91C1C; border-color: #DCE1E8">Reject</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
+        <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{ folded }}" as="f" hint-placeholder-count="2">
+            <div class="card" style="display: flex; align-items: center; gap: 12px; padding: 12px 16px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5" aria-label="Done" role="img"><path d="M20 6 9 17l-5-5"/></svg>
+              <div style="font-weight: 600; width: 110px">{{ f.title }}</div>
+              <div style="flex: 1; color: #475569; font-size: 13px; min-width: 0">{{ f.text }}</div>
+              <a href="#" style="font-size: 13px">Show</a>
+            </div>
+          </sc-for>
+
+          <section class="card" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">The selected quotation</h2><span class="mono" style="font-size: 12.5px; color: #5F6B7E">QT-2026-0031</span><a href="#" style="margin-left: auto; font-size: 13px">Open the vendor's file</a></div>
+            <div style="overflow-x: auto">
+              <table style="width: 100%; border-collapse: collapse; font-size: 13.5px">
+                <thead><tr style="text-align: left; color: #5F6B7E; font-size: 12px"><th style="padding: 6px 8px; font-weight: 500">Item</th><th style="padding: 6px 8px; font-weight: 500">Kind</th><th style="padding: 6px 8px; font-weight: 500; text-align: right">Qty</th><th style="padding: 6px 8px; font-weight: 500; text-align: right">Price each</th><th style="padding: 6px 8px; font-weight: 500; text-align: right">GST</th><th style="padding: 6px 8px; font-weight: 500; text-align: right">Total</th></tr></thead>
+                <tbody>
+                  <sc-for list="{{ items }}" as="i" hint-placeholder-count="3">
+                    <tr style="border-top: 1px solid #E6EAF0"><td style="padding: 9px 8px">{{ i.name }}</td><td style="padding: 9px 8px; color: #475569">{{ i.kind }}</td><td class="mono" style="padding: 9px 8px; text-align: right">{{ i.qty }}</td><td class="mono" style="padding: 9px 8px; text-align: right">{{ i.each }}</td><td class="mono" style="padding: 9px 8px; text-align: right">{{ i.gst }}</td><td class="mono" style="padding: 9px 8px; text-align: right">{{ i.total }}</td></tr>
+                  </sc-for>
+                  <tr style="border-top: 1px solid #DCE1E8; font-weight: 600"><td style="padding: 9px 8px" colspan="5">Total with tax</td><td class="mono" style="padding: 9px 8px; text-align: right">₹1,42,760.00</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 4px">
+            <h2 style="margin: 0 0 8px; font-size: 15px; font-weight: 600">Approvals</h2>
+            <sc-for list="{{ chain }}" as="c" hint-placeholder-count="5">
+              <div style="display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid #EEF1F5">
+                <div style="width: 22px; height: 22px; border-radius: 11px; flex: none; display: flex; align-items: center; justify-content: center; background: {{ c.dotBg }}; color: {{ c.dotInk }}; font-size: 11px; font-weight: 600">{{ c.mark }}</div>
+                <div style="flex: 1; min-width: 0"><div style="font-weight: 500">{{ c.step }} <span style="font-weight: 400; color: #475569">· {{ c.who }}</span></div><div style="font-size: 12.5px; color: #5F6B7E">{{ c.note }}</div></div>
+                <div style="font-size: 12.5px; color: #475569; white-space: nowrap">{{ c.when }}</div>
+              </div>
+            </sc-for>
+          </section>
+
+          <sc-for list="{{ later }}" as="l" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px dashed #DCE1E8; border-radius: 8px; color: #5F6B7E">
+              <div style="font-weight: 600; width: 160px; color: #475569">{{ l.title }}</div>
+              <div style="flex: 1; font-size: 13px">{{ l.text }}</div>
+            </div>
+          </sc-for>
+        </div>
+
+        <aside style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 14px">
+          <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600">At a glance</h2>
+            <sc-for list="{{ facts }}" as="f" hint-placeholder-count="6">
+              <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px"><span style="color: #5F6B7E">{{ f.k }}</span><span style="text-align: right">{{ f.v }}</span></div>
+            </sc-for>
+          </section>
+          <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600">Files</h2>
+            <div style="font-size: 13px; display: flex; flex-direction: column; gap: 6px"><a href="#">3 quotations (PDF)</a><span style="color: #5F6B7E">The PO, delivery notes and invoices appear here as they come.</span></div>
+          </section>
+          <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600">Latest history</h2>
+            <sc-for list="{{ history }}" as="h" hint-placeholder-count="5">
+              <div style="font-size: 12.5px; line-height: 18px"><div style="color: #0F172A">{{ h.what }}</div><div style="color: #5F6B7E">{{ h.when }}</div></div>
+            </sc-for>
+            <a href="#" style="font-size: 13px">All history</a>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const G = '#15803D', B = '#1D4ED8', L = '#DCE1E8';
+    const st = (label, sub, k) => ({ label, sub, done: k === 'd', now: k === 'n', bar: k === 'd' ? G : k === 'n' ? B : L, ink: k === 'l' ? '#5F6B7E' : '#0F172A' });
+    return {
+      steps: [
+        st('Request', 'HOD approved 21-11', 'd'),
+        st('Quotations', '3 received · HOD selected 02-12', 'd'),
+        st('Approval', 'Manager ✓ · Dean now · then Director', 'n'),
+        st('Order', 'PO written by the Manager', 'l'),
+        st('Delivery', 'Received, stocked, issued', 'l'),
+        st('Payment', '2 parts: 30% · 70%', 'l'),
+        st('Done', '', 'l')
+      ],
+      folded: [
+        { title: 'Request', text: '3 items · estimate ₹1,35,000.00 · approved by the HOD, Dr. S. Iyer, on 21-11-2026' },
+        { title: 'Quotations', text: '3 received (Coolserve ₹1,42,760 · Frostline ₹1,49,500 · AirCare ₹1,58,240) · Coolserve selected' }
+      ],
+      items: [
+        { name: 'Split AC 1.5 Ton, 5-star, inverter', kind: 'Asset', qty: '4', each: '₹26,500.00', gst: '28%', total: '₹1,35,680.00' },
+        { name: 'Copper piping and installation kit', kind: 'Consumable', qty: '4', each: '₹1,250.00', gst: '18%', total: '₹5,900.00' },
+        { name: 'Wall stabiliser 4 kVA', kind: 'Consumable', qty: '1', each: '₹1,000.00', gst: '18%', total: '₹1,180.00' }
+      ],
+      chain: [
+        { mark: '✓', dotBg: '#E7F4EB', dotInk: '#14532D', step: 'Need approved', who: 'Dr. S. Iyer, HOD', note: '“Lab is at 34 °C in the afternoon; the new batch starts in January.”', when: '21-11-2026' },
+        { mark: '✓', dotBg: '#E7F4EB', dotInk: '#14532D', step: 'Quotation selected', who: 'Dr. S. Iyer, HOD', note: 'Lowest of 3, longest warranty', when: '02-12-2026' },
+        { mark: '✓', dotBg: '#E7F4EB', dotInk: '#14532D', step: 'Vendor approved', who: 'R. Pillai, Procurement Manager', note: 'No remarks', when: '03-12-2026' },
+        { mark: '4', dotBg: '#1D4ED8', dotInk: '#FFFFFF', step: 'Dean', who: 'you', note: 'Waiting since 08-12-2026', when: 'Now' },
+        { mark: '5', dotBg: '#EEF1F5', dotInk: '#475569', step: 'Director', who: 'Capt. K. Rao', note: 'Because the total is above ₹1,00,000', when: 'Next' }
+      ],
+      later: [
+        { title: 'Purchase order', text: 'The Manager writes it after the approvals; Accounts approves it before it goes to the vendor.' },
+        { title: 'Delivery', text: 'Received against the PO, added to the inventory and issued to Arjun Nair.' },
+        { title: 'Documents', text: 'Warranty card, user manual, installation report.' },
+        { title: 'Payments', text: 'Asked for by the Manager when due; you and the Director approve each one.' }
+      ],
+      facts: [
+        { k: 'Value with tax', v: '₹1,42,760.00' },
+        { k: 'Vendor', v: 'Coolserve Engineers' },
+        { k: 'Department', v: 'Marine Engineering' },
+        { k: 'Requester', v: 'Arjun Nair' },
+        { k: 'Needed by', v: '15-12-2026' },
+        { k: 'Route', v: 'Standard' }
+      ],
+      history: [
+        { what: 'R. Pillai approved the vendor', when: '03-12-2026, 11:20' },
+        { what: 'Dr. S. Iyer selected Coolserve Engineers', when: '02-12-2026, 16:05' },
+        { what: 'M. Thomas sent 3 quotations to the HOD', when: '01-12-2026, 10:42' },
+        { what: 'M. Thomas added a quotation from AirCare', when: '30-11-2026, 15:10' },
+        { what: 'Dr. S. Iyer approved the need', when: '21-11-2026, 09:31' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

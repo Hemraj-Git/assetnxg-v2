@@ -109,6 +109,25 @@ export function scheduleTermsText(parts: readonly TermsPart[], service = false):
   return `${parts.map(line).join("; ")}.`;
 }
 
+const NEW_LINE = String.fromCharCode(10);
+
+/** The payment terms a PO shows (owner, 10-12-2026: the schedule decides
+ *  them): written from its schedule, then any other payment notes. A PO sent
+ *  to the vendor before this keeps the text it was sent with. */
+export function poPaymentTermsText(po: {
+  status: string;
+  /** The text kept on the PO (older POs only). */
+  paymentTerms: string | null;
+  paymentNotes: string | null;
+  schedule: readonly TermsPart[];
+  service?: boolean;
+}): string | null {
+  const notes = po.paymentNotes?.trim() || null;
+  const lines = (list: (string | null)[]) => list.filter(Boolean).join(NEW_LINE);
+  if (po.paymentTerms?.trim() && po.status !== "draft") return lines([po.paymentTerms.trim(), notes]);
+  return lines([scheduleTermsText(po.schedule, po.service ?? false), notes]) || null;
+}
+
 /** True when the payment terms text leaves out a share of the schedule,
  *  e.g. "100% within 30 days" on a 30 / 40 / 30 schedule. */
 export function termsMissSchedule(text: string | null | undefined, parts: readonly Pick<TermsPart, "percent">[]): boolean {

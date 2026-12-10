@@ -3,7 +3,7 @@ import { requireProcurementStaff } from "@/lib/auth";
 import { formatCount } from "@/lib/table-params";
 import { RequisitionsList } from "./requisitions-list";
 
-export const metadata: Metadata = { title: "Requisitions" };
+export const metadata: Metadata = { title: "Purchases" };
 
 // Requisitions (owner's workflow, 24-11-2026): what departments need, and
 // what waits for me. For every staff member (owner,
@@ -14,7 +14,7 @@ export default async function RequisitionsPage({ searchParams }: PageProps<"/adm
     <RequisitionsList
       member={member}
       query={await searchParams}
-      title="Requisitions"
+      title="Purchases"
       describe={(counts, all) =>
         counts.waiting
           ? `${formatCount(counts.waiting)} waiting for you · ${formatCount(counts.open)} in progress`

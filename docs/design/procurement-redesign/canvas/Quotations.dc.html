@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Purchase file: collecting quotations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8;text-decoration:none}a:hover{color:#1E3A8A;text-decoration:underline}
+.mono{font-family:'IBM Plex Mono',monospace}
+.card{background:#fff;border:1px solid #DCE1E8;border-radius:8px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;color:#334155;font-size:13.5px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:6px;font:500 13.5px 'IBM Plex Sans',sans-serif;border:1px solid #7A8597;background:#fff;color:#0F172A;cursor:pointer;box-sizing:border-box}
+.btn-p{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
+.lbl{font-size:12px;color:#5F6B7E;font-weight:500}
+.fld{font:inherit;border:1px solid #7A8597;border-radius:6px;padding:7px 10px;background:#fff;color:#0F172A;box-sizing:border-box;width:100%}
+th{font-weight:500}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1320px; background: #F6F7F9; font-family: 'IBM Plex Sans', sans-serif; color: #0F172A; font-size: 14px; line-height: 20px">
+  <aside style="flex: 1 1 232px; background: #fff; border-right: 1px solid #DCE1E8; display: flex; flex-direction: column; padding: 16px 12px; gap: 18px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 6px">
+      <div style="width: 32px; height: 32px; border-radius: 6px; background: #0F172A; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">CL</div>
+      <div style="font-weight: 600">[Client name]</div>
+    </div>
+    <nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px">
+      <div class="lbl" style="padding: 0px 10px 6px; letter-spacing: .06em">PROCUREMENT</div>
+      <a class="nav" href="Home.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21H15v-7H9v7H3z"/></svg>Home<span style="margin-left: auto; background: #1D4ED8; color: #fff; border-radius: 10px; font-size: 11.5px; padding: 0 7px">5</span></a>
+      <a class="nav" href="Purchases.dc.html" aria-current="page" style="background: #EAF0FE; color: #1D4ED8; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>Purchases</a>
+      <a class="nav" href="Payments.dc.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Payments</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3v18h18M8 17v-5M13 17V8M18 17v-9"/></svg>Reports</a>
+      <div class="lbl" style="padding: 14px 10px 6px; letter-spacing: .06em">ASSETS</div>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg>Assets</a>
+      <a class="nav" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V4h6v3"/></svg>Spares &amp; inventory</a>
+    </nav>
+    <div style="margin-top: auto; padding: 6px 10px; font-weight: 600; color: #1D4ED8; font-size: 15px">AssetNXG</div>
+  </aside>
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 56px; background: #fff; border-bottom: 1px solid #DCE1E8; display: flex; align-items: center; gap: 16px; padding: 0 28px">
+      <div style="font-size: 13px; color: #5F6B7E"><a href="Purchases.dc.html">Purchases</a> › <span class="mono" style="color: #0F172A">REQ-2026-0019</span></div>
+      <label style="margin-left: auto; display: flex; align-items: center; gap: 8px; width: 300px; height: 34px; border: 1px solid #DCE1E8; border-radius: 6px; padding: 0 10px; color: #5F6B7E; font-size: 13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input aria-label="Search" placeholder="Search purchases, vendors, POs…" style="border: 0; outline: 0; font: inherit; flex: 1; min-width: 0; background: transparent"></label>
+      <button class="btn" aria-label="Notifications" style="width: 36px; padding: 0; justify-content: center; border-color: #DCE1E8"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>
+      <div style="display: flex; align-items: center; gap: 8px"><div style="width: 32px; height: 32px; border-radius: 16px; background: #EAF0FE; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px">MT</div><div style="line-height: 16px"><div style="font-weight: 500; font-size: 13px">M. Thomas</div><div style="font-size: 12px; color: #5F6B7E">Procurement Executive</div></div></div>
+    </header>
+    <div style="padding: 24px 28px 48px; display: flex; flex-direction: column; gap: 18px; max-width: 1320px; box-sizing: border-box; width: 100%">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+          <span class="mono" style="font-size: 13px; color: #475569">REQ-2026-0019</span>
+          <span style="font-size: 12px; border: 1px solid #DCE1E8; border-radius: 4px; padding: 0 6px; color: #334155">Goods</span>
+          <span style="font-size: 12px; background: #EAF0FE; color: #1E3A8A; border-radius: 4px; padding: 0 6px; display: inline-flex; gap: 4px; align-items: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Collecting quotations</span>
+        </div>
+        <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.01em">Digital oscilloscopes for the Marine Electrical lab</h1>
+        <div style="color: #475569; font-size: 13.5px">Marine Electrical · Raised by Nisha Kurian on 25-11-2026 · Needed by 20-01-2027 · Estimate <b style="color: #0F172A">₹2,10,000.00</b></div>
+      </div>
+      <section aria-label="Where it stands" class="card" style="padding: 16px 18px 14px">
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{ steps }}" as="s" hint-placeholder-count="7">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div style="height: 4px; border-radius: 2px; background: {{ s.bar }}"></div>
+              <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: {{ s.ink }}">
+                <sc-if value="{{ s.done }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5" aria-label="Done" role="img"><path d="M20 6 9 17l-5-5"/></svg></sc-if>
+                <sc-if value="{{ s.now }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2.2" aria-label="Now" role="img"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></sc-if>
+                {{ s.label }}
+              </div>
+              <div style="font-size: 12px; line-height: 16px; color: #5F6B7E">{{ s.sub }}</div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+      <section aria-label="Next step" class="card" style="border: 1.5px solid #1D4ED8; overflow: hidden">
+        <div style="background: #EAF0FE; padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+          <span style="font-weight: 600; color: #1E3A8A">Your turn: collect quotations and send them to the HOD</span>
+          <span style="font-size: 12.5px; color: #1E3A8A">Since the HOD approved the need on 27-11-2026 (13 days)</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center; padding: 16px 18px">
+          <div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center; gap: 10px"><div style="display: flex; gap: 4px" aria-hidden="true"><span style="width: 28px; height: 8px; border-radius: 4px; background: #15803D"></span><span style="width: 28px; height: 8px; border-radius: 4px; background: #15803D"></span><span style="width: 28px; height: 8px; border-radius: 4px; background: #DCE1E8"></span></div><span style="font-weight: 500">2 valid quotations · at least 2 needed</span></div>
+            <div style="font-size: 13px; color: #475569">Dr. P. Varghese (HOD) compares them and selects one. A third quotation helps him compare; the one from Scientific Traders has expired.</div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
+            <a class="btn" href="#" style="text-decoration: none">+ Add a quotation</a>
+            <button class="btn btn-p">Send 2 quotations to the HOD</button>
+          </div>
+        </div>
+      </section>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
+        <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{ folded }}" as="f" hint-placeholder-count="2">
+            <div class="card" style="display: flex; align-items: center; gap: 12px; padding: 12px 16px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.5" aria-label="Done" role="img"><path d="M20 6 9 17l-5-5"/></svg>
+              <div style="font-weight: 600; width: 120px; flex: none">{{ f.title }}</div>
+              <div style="flex: 1; color: #475569; font-size: 13px; min-width: 0">{{ f.text }}</div>
+              <a href="#" style="font-size: 13px">Show</a>
+            </div>
+          </sc-for>
+          <section class="card" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Quotations</h2><span style="font-size: 12.5px; color: #5F6B7E">3 recorded</span><a href="#" style="margin-left: auto; font-size: 13px">+ Add a quotation</a></div>
+            <div style="overflow-x: auto">
+              <table style="width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 760px">
+                <thead><tr style="text-align: left; color: #5F6B7E; font-size: 12px"><th style="padding: 6px 8px">Vendor</th><th style="padding: 6px 8px">Valid until</th><th style="padding: 6px 8px">Delivery</th><th style="padding: 6px 8px">Meets the spec</th><th style="padding: 6px 8px; text-align: right">Total with tax</th><th style="padding: 6px 8px">File</th><th style="padding: 6px 8px" aria-label="Actions"></th></tr></thead>
+                <tbody>
+                  <sc-for list="{{ quotes }}" as="q" hint-placeholder-count="3">
+                    <tr style="border-top: 1px solid #E6EAF0; color: {{ q.ink }}">
+                      <td style="padding: 10px 8px"><div style="font-weight: 500">{{ q.vendor }}</div><div class="mono" style="font-size: 12px; color: #5F6B7E">{{ q.code }} · quoted {{ q.on }}</div></td>
+                      <td style="padding: 10px 8px">{{ q.valid }}<sc-if value="{{ q.expired }}" hint-placeholder-val="{{ false }}"><div style="font-size: 12px; color: #B45309; font-weight: 500">Expired: ask to extend</div></sc-if></td>
+                      <td style="padding: 10px 8px">{{ q.days }}</td>
+                      <td style="padding: 10px 8px">{{ q.spec }}</td>
+                      <td class="mono" style="padding: 10px 8px; text-align: right">{{ q.total }}</td>
+                      <td style="padding: 10px 8px"><a href="#">{{ q.file }}</a></td>
+                      <td style="padding: 10px 8px; text-align: right"><a href="#">Edit</a></td>
+                    </tr>
+                  </sc-for>
+                </tbody>
+              </table>
+            </div>
+            <div style="font-size: 12.5px; color: #5F6B7E">The HOD sees the prices, the files and each vendor's rating. The lowest total is marked for him, never chosen for him.</div>
+          </section>
+          <sc-for list="{{ later }}" as="l" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px dashed #DCE1E8; border-radius: 8px; color: #5F6B7E">
+              <div style="font-weight: 600; width: 160px; flex: none; color: #475569">{{ l.title }}</div>
+              <div style="flex: 1; font-size: 13px">{{ l.text }}</div>
+            </div>
+          </sc-for>
+        </div>
+        <aside style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 14px">
+          <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600">At a glance</h2>
+            <sc-for list="{{ facts }}" as="f" hint-placeholder-count="6">
+              <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px"><span style="color: #5F6B7E">{{ f.k }}</span><span style="text-align: right">{{ f.v }}</span></div>
+            </sc-for>
+          </section>
+          <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600">What was asked for</h2>
+            <div style="font-size: 13px"><div style="font-weight: 500">Digital storage oscilloscope, 100 MHz, 4 channels</div><div style="color: #5F6B7E">Asset · 3 units · est. ₹62,000.00 each</div></div>
+            <div style="font-size: 13px"><div style="font-weight: 500">Passive probes, 10:1</div><div style="color: #5F6B7E">Consumable · 12 · est. ₹2,000.00 each</div></div>
+            <div style="font-size: 13px; color: #334155; border-top: 1px solid #EEF1F5; padding-top: 8px">“The two 20 MHz scopes can't show the converter's switching; needed for the January practicals.”</div>
+          </section>
+          <section class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600">Latest history</h2>
+            <sc-for list="{{ history }}" as="h" hint-placeholder-count="4">
+              <div style="font-size: 12.5px; line-height: 18px"><div>{{ h.what }}</div><div style="color: #5F6B7E">{{ h.when }}</div></div>
+            </sc-for>
+            <a href="#" style="font-size: 13px">All history</a>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = (label, sub, k) => ({ label, sub, done: k === 'd', now: k === 'n', bar: k === 'd' ? '#15803D' : k === 'n' ? '#1D4ED8' : '#DCE1E8', ink: k === 'l' ? '#5F6B7E' : '#0F172A' });
+    const q = (vendor, code, on, valid, days, spec, total, file, expired) => ({ vendor, code, on, valid, days, spec, total, file, expired, ink: expired ? '#5F6B7E' : '#0F172A' });
+    return {
+      steps: [st('Request', 'HOD approved 27-11', 'd'), st('Quotations', '2 valid · send to the HOD', 'n'), st('Approval', 'HOD selects · Manager · Dean · Director', 'l'), st('Order', '', 'l'), st('Delivery', '', 'l'), st('Payment', '', 'l'), st('Done', '', 'l')],
+      folded: [{ title: 'Request', text: '2 items · estimate ₹2,10,000.00 · approved by the HOD, Dr. P. Varghese, on 27-11-2026' }],
+      quotes: [
+        q('TechnoLab Instruments, Kochi', 'QT-2026-0040', '04-12-2026', '03-01-2027', '7 days', 'Yes', '₹2,47,800.00', 'Quote.pdf', false),
+        q('Rigel Electronics, Chennai', 'QT-2026-0042', '08-12-2026', '07-01-2027', '14 days', 'Yes', '₹2,36,472.00', 'RE-1182.pdf', false),
+        q('Scientific Traders, Kochi', 'QT-2026-0037', '28-11-2026', '05-12-2026', '10 days', 'Probes differ', '₹2,30,100.00', 'ST quote.jpg', true)
+      ],
+      later: [
+        { title: 'Approval', text: 'The HOD selects; then the Manager, the Dean and, above ₹1,00,000, the Director.' },
+        { title: 'Order and delivery', text: 'PO by the Manager, approved by Accounts; you receive, stock and issue.' },
+        { title: 'Payments', text: 'Following the PO’s payment schedule.' }
+      ],
+      facts: [{ k: 'Estimate', v: '₹2,10,000.00' }, { k: 'Department', v: 'Marine Electrical' }, { k: 'Requester', v: 'Nisha Kurian' }, { k: 'HOD', v: 'Dr. P. Varghese' }, { k: 'Needed by', v: '20-01-2027' }, { k: 'Quotations needed', v: 'At least 2' }],
+      history: [
+        { what: 'You added a quotation from Rigel Electronics', when: '08-12-2026, 12:14' },
+        { what: 'You added a quotation from TechnoLab Instruments', when: '04-12-2026, 17:02' },
+        { what: 'You added a quotation from Scientific Traders', when: '28-11-2026, 10:30' },
+        { what: 'Dr. P. Varghese approved the need', when: '27-11-2026, 09:12' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

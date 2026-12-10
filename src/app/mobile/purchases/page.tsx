@@ -8,6 +8,8 @@ import { currencySymbol, formatAmount } from "@/lib/money";
 import { loadPayments } from "@/lib/payments-server";
 import { REQUEST_KIND_LABEL, REQUISITION_STATUS_LABEL, urgentClock } from "@/lib/procurement";
 import { loadRequisitions, type RequisitionRow } from "@/lib/requisitions-server";
+import { purchaseJourney } from "@/lib/purchase-file";
+import { JourneyStrip } from "@/components/procurement/journey-bar";
 import { cn } from "cn";
 import { requireField } from "../field-context";
 import { FieldSkeleton } from "../field-skeleton";
@@ -198,7 +200,12 @@ function Table({
                   <span className="block text-sm text-text-3">{r.departmentName}</span>
                 </td>
               ) : null}
-              <td className={cn(td, r.myApprovalId ? "font-semibold text-primary-ink" : "text-text-2")}>{note(r)}</td>
+              <td className={cn(td, r.myApprovalId ? "font-semibold text-primary-ink" : "text-text-2")}>
+                <span className="flex min-w-[160px] flex-col gap-1.5">
+                  <JourneyStrip steps={journey(r)} className="max-w-[220px]" />
+                  {note(r)}
+                </span>
+              </td>
               <td className={cn(td, "text-right tabular-nums")}>
                 {currency} {formatAmount(r.estimatedTotal)}
               </td>
@@ -209,6 +216,12 @@ function Table({
       </table>
     </div>
   );
+}
+
+/** Where it stands, the same steps as the desk's purchase file (owner,
+ *  10-12-2026). Payments aren't shown to requesters and approvers here. */
+function journey(r: RequisitionRow) {
+  return purchaseJourney({ status: r.status, poStatus: r.poStatus, kind: r.kind, urgent: r.urgent, showPayments: false });
 }
 
 /** Service requests, and urgent ones (with the 48-hour aim once missed). */
@@ -236,6 +249,7 @@ function Row({ r, currency, timeZone, note }: { r: RequisitionRow; currency: str
           <span className={cn("text-[15px]", r.myApprovalId ? "font-semibold text-primary-ink" : "text-text-2")}>
             {note} · {currency} {formatAmount(r.estimatedTotal)}
           </span>
+          <JourneyStrip steps={journey(r)} className="mt-1" />
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-text-2" strokeWidth={2} aria-hidden />
       </Card>

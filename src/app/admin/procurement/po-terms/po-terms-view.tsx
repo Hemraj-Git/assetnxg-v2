@@ -39,8 +39,11 @@ export function PoTermsView({
   return (
     <>
       <NoticeToast notice={notice} />
-      <div className="grid gap-4 lg:grid-cols-3">
-        {(["delivery", "payment", "terms"] as TermSection[]).map((section) => {
+      {/* Payment terms are written from each PO's payment schedule (owner,
+          10-12-2026), so their templates are the payment plans, not text. */}
+      <p className="text-small text-text-3">Payment terms are written from each order&apos;s payment schedule; the plans it starts from are under Payment plans, further down.</p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {(["delivery", "terms"] as TermSection[]).map((section) => {
           const list = templates.filter((t) => t.section === section);
           return (
             <Panel

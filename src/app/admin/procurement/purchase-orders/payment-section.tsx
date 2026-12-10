@@ -32,6 +32,7 @@ export function PaymentSection({
   isPm,
   currency,
   today,
+  listPayments = true,
   onNotice,
 }: {
   po: PoDetail;
@@ -42,6 +43,8 @@ export function PaymentSection({
   currency: string;
   /** Today, ISO, in the client's time zone. */
   today: string;
+  /** The short list of payments (the purchase file shows them in full instead). */
+  listPayments?: boolean;
   onNotice: (n: Notice) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -94,7 +97,7 @@ export function PaymentSection({
         </Button>
       )}
 
-      {payments.length > 0 && (
+      {listPayments && payments.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-xs font-medium text-text-2">Payments</p>
           <ul className="flex flex-col divide-y divide-border">

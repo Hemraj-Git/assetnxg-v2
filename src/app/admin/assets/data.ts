@@ -3,6 +3,7 @@ import "server-only";
 import type { AssetStatus } from "@/lib/assets";
 import { storedAssetFields, type AssetField, type SlaPriority } from "@/lib/categories";
 import type { createClient } from "@/lib/supabase/server";
+import type { RepeatInterval } from "@/lib/templates";
 
 // Reads for the asset screens, as the signed-in Admin (RLS limits all of it
 // to this client). Fine at campus scale (a few thousand assets).
@@ -205,14 +206,18 @@ export async function loadAssetActivity(supabase: Supabase, orgId: string, asset
 /** What the asset wizard offers besides the asset itself: checklists to
  *  schedule, AMCs it can join, and the document library. */
 export type WizardOptions = {
-  templates: { id: string; title: string; kind: "pm" | "inspection"; repeats: string }[];
+  /** Checklists, with how often they repeat and how many items they have. */
+  templates: { id: string; title: string; kind: "pm" | "inspection"; repeats: RepeatInterval; items: number }[];
+  /** For adding a room without leaving the wizard. */
+  roomTypes: { value: string; label: string }[];
+  floorsByBuilding: Record<string, number | null>;
   amcs: { id: string; code: string; kind: "amc" | "camc"; vendorName: string; startsOn: string; endsOn: string; assets: number }[];
   library: { id: string; code: string; title: string; docType: string; fileName: string }[];
 };
 
 export async function loadWizardOptions(supabase: Supabase, orgId: string, today: string): Promise<WizardOptions> {
-  const [t, c, d, v] = await Promise.all([
-    supabase.from("checklist_templates").select("id, title, kind, repeats").eq("organization_id", orgId).order("title"),
+  const [t, c, d, v, rt, bf] = await Promise.all([
+    supabase.from("checklist_templates").select("id, title, kind, repeats, items").eq("organization_id", orgId).order("title"),
     supabase
       .from("contracts")
       .select("id, code, kind, vendor_id, starts_on, ends_on, asset_ids")
@@ -222,10 +227,16 @@ export async function loadWizardOptions(supabase: Supabase, orgId: string, today
       .order("ends_on"),
     supabase.from("documents").select("id, code, title, doc_type, file_name").eq("organization_id", orgId).order("created_at", { ascending: false }).limit(1000),
     supabase.from("vendors").select("id, name").eq("organization_id", orgId),
+    supabase.from("room_types").select("id, name").eq("organization_id", orgId).order("name"),
+    supabase.from("buildings").select("id, total_floors").eq("organization_id", orgId),
   ]);
   const vendor = new Map((v.data ?? []).map((x) => [x.id, x.name]));
   return {
-    templates: (t.data ?? []).filter((x) => x.kind === "pm" || x.kind === "inspection").map((x) => ({ id: x.id, title: x.title, kind: x.kind as "pm" | "inspection", repeats: x.repeats })),
+    templates: (t.data ?? [])
+      .filter((x) => x.kind === "pm" || x.kind === "inspection")
+      .map((x) => ({ id: x.id, title: x.title, kind: x.kind as "pm" | "inspection", repeats: x.repeats, items: Array.isArray(x.items) ? x.items.length : 0 })),
+    roomTypes: (rt.data ?? []).map((x) => ({ value: x.id, label: x.name })),
+    floorsByBuilding: Object.fromEntries((bf.data ?? []).map((x) => [x.id, x.total_floors])),
     amcs: (c.data ?? []).map((x) => ({
       id: x.id,
       code: x.code,

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { flushSync } from "react-dom";
 import { ArrowDown, ArrowUp, Download, Printer, RefreshCw, Star } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DateInput } from "@/components/ui/date-field";
@@ -234,6 +235,7 @@ function show(v: ReportValue, kind: ReportColumn["kind"], timeZone: string): str
   }
 }
 const numeric = (k: ReportColumn["kind"]) => k === "number" || k === "money" || k === "percent";
+const ROW_BATCH = 200;
 
 export function ReportTable({ result, timeZone, csvHref }: { result: ReportResult; timeZone: string; csvHref: string }) {
   const router = useRouter();
@@ -249,6 +251,21 @@ export function ReportTable({ result, timeZone, csvHref }: { result: ReportResul
       return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true })) * sort.dir;
     });
   }, [result.rows, sort]);
+  // A long report draws its rows in batches, so the page stays quick; Print
+  // and Export CSV always have every row.
+  const [limit, setLimit] = useState(ROW_BATCH);
+  const shown = rows.length > limit ? rows.slice(0, limit) : rows;
+  const print = () => {
+    if (shown.length === rows.length) return window.print();
+    flushSync(() => setLimit(Infinity));
+    window.print();
+  };
+  useEffect(() => {
+    // The browser's own Print (Ctrl+P) gets every row too.
+    const all = () => flushSync(() => setLimit(Infinity));
+    window.addEventListener("beforeprint", all);
+    return () => window.removeEventListener("beforeprint", all);
+  }, []);
 
   return (
     <section className="flex min-w-0 flex-col gap-3">
@@ -261,7 +278,7 @@ export function ReportTable({ result, timeZone, csvHref }: { result: ReportResul
           <Button variant="ghost" size="sm" loading={refreshing} onClick={() => start(() => router.refresh())}>
             <RefreshCw aria-hidden /> Refresh
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => window.print()}>
+          <Button variant="secondary" size="sm" onClick={print}>
             <Printer aria-hidden /> Print / PDF
           </Button>
           <a href={csvHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
@@ -300,7 +317,7 @@ export function ReportTable({ result, timeZone, csvHref }: { result: ReportResul
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
+              {shown.map((r, i) => (
                 <tr key={i} className="hover:bg-sunken/60">
                   {result.columns.map((c) => (
                     <td
@@ -330,6 +347,19 @@ export function ReportTable({ result, timeZone, csvHref }: { result: ReportResul
               </tfoot>
             )}
           </table>
+        </div>
+      )}
+      {shown.length < rows.length && (
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <span className="text-small text-text-2">
+            Showing {formatCount(shown.length)} of {formatCount(rows.length)} rows.
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => setLimit((n) => n + ROW_BATCH)}>
+            Show {formatCount(Math.min(ROW_BATCH, rows.length - shown.length))} more
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setLimit(Infinity)}>
+            Show all
+          </Button>
         </div>
       )}
     </section>

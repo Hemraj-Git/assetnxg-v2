@@ -56,6 +56,9 @@ const ROUTES: Record<string, string> = {
   approval_steps: "/admin/procurement/approval-steps",
   purchase_orders: "/admin/procurement/purchase-orders",
   payment_requests: "/admin/procurement/payments",
+  // Several still need someone assigned (owner, 09-12-2026): the list's view.
+  inspections_unassigned: "/admin/inspections?view=unassigned",
+  preventive_unassigned: "/admin/work-orders/preventive?view=unassigned",
 };
 
 /** The page a notification opens, or null when it points nowhere we know. */
@@ -63,6 +66,9 @@ export function notificationHref(refTable: string | null, refId: string | null):
   if (!refTable) return null;
   // Equipment received: the asset form, filled from the receipt line.
   if (refTable === "goods_receipt_items") return refId ? `/admin/assets/new?receipt_line=${encodeURIComponent(refId)}` : "/admin/assets/new";
+  // The purchase file (owner, 10-12-2026): a requisition or its purchase
+  // order opens the one page for the purchase.
+  if ((refTable === "requisitions" || refTable === "purchase_orders" || refTable === "payment_requests") && refId) return `/admin/procurement/${encodeURIComponent(refId)}`;
   const base = ROUTES[refTable];
   if (!base) return null;
   return refId ? `${base}?open=${encodeURIComponent(refId)}` : base;

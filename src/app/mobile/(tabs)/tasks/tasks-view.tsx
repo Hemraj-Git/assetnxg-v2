@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { CalendarClock, CircleCheck, ClipboardList, Lock, Package, Wrench } from "lucide-react";
 import { EmptyState, FilterChips, SummaryTile, Tag, WithVendorTag, WorkCard, WorkStatusPill } from "@/components/field";
 import { formatDate } from "@/lib/dates";
+import { canStartFrom } from "@/lib/work-orders";
 import { JOB_KIND, jobDateText, preventiveLock, taskCounts, tasksFor, type TaskFilter } from "@/lib/field-jobs";
 import { cn } from "cn";
 import type { FieldJobRow } from "../../jobs/data";
@@ -85,6 +86,9 @@ export function TasksView({ jobs, today }: { jobs: FieldJobRow[]; today: string;
                         <Lock className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
                         Can start from {formatDate(lock)}
                       </p>
+                    ) : j.status === "scheduled" && canStartFrom(j.dueOn, j.repeats) ? (
+                      // Owner, 09-12-2026: the window's start on every scheduled card.
+                      <p className="m-0 text-[14px] text-text-2">Open since {formatDate(canStartFrom(j.dueOn, j.repeats))}</p>
                     ) : undefined
                   }
                   action={{
