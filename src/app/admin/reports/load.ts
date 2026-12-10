@@ -94,7 +94,7 @@ const col = (key: string, label: string, kind: ReportColumn["kind"] = "text"): R
 const roleText = (roles: readonly string[]) => roles.filter((r) => r !== "guest").map((r) => ROLE_LABELS[r as AppRole] ?? r).join(", ");
 
 function statusCounts(statuses: AssetStatus[]) {
-  const out = { operational: 0, under_maintenance: 0, in_storage: 0, retired: 0 };
+  const out = { operational: 0, under_maintenance: 0, retired: 0 };
   for (const s of statuses) out[s] += 1;
   return out;
 }
@@ -102,7 +102,6 @@ const STATUS_COLUMNS: ReportColumn[] = [
   col("assets", "Assets", "number"),
   col("operational", ASSET_STATUS_LABEL.operational, "number"),
   col("under_maintenance", ASSET_STATUS_LABEL.under_maintenance, "number"),
-  col("in_storage", ASSET_STATUS_LABEL.in_storage, "number"),
   col("retired", ASSET_STATUS_LABEL.retired, "number"),
 ];
 function sumRows(rows: ReportRow[], keys: string[], label: Record<string, string>): ReportRow {
@@ -184,7 +183,7 @@ export async function loadReport(key: ReportKey, ctx: ReportContext): Promise<Re
         return {
           columns: [col("room_code", "Room ID", "id"), col("room", "Room"), col("building", "Building"), col("campus", "Campus"), ...STATUS_COLUMNS],
           rows,
-          totals: rows.length ? sumRows(rows, ["assets", "operational", "under_maintenance", "in_storage", "retired"], { room_code: "Total" }) : undefined,
+          totals: rows.length ? sumRows(rows, ["assets", "operational", "under_maintenance", "retired"], { room_code: "Total" }) : undefined,
         };
       }
       const groups = new Map<string, { campus: string; building: string; rooms: number; statuses: AssetStatus[] }>();
@@ -201,7 +200,7 @@ export async function loadReport(key: ReportKey, ctx: ReportContext): Promise<Re
       return {
         columns: [col("campus", "Campus"), col("building", "Building"), col("rooms", "Rooms", "number"), ...STATUS_COLUMNS],
         rows,
-        totals: rows.length ? sumRows(rows, ["rooms", "assets", "operational", "under_maintenance", "in_storage", "retired"], { campus: "Total" }) : undefined,
+        totals: rows.length ? sumRows(rows, ["rooms", "assets", "operational", "under_maintenance", "retired"], { campus: "Total" }) : undefined,
       };
     }
 

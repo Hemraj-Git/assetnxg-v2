@@ -488,7 +488,7 @@ export function assistantTools(ctx: ToolContext) {
       const ins = () => supabase.from("inspections").select("id", { count: "exact", head: true }).eq("organization_id", orgId);
       const ast = () => supabase.from("assets").select("id", { count: "exact", head: true }).eq("organization_id", orgId);
       const nowIso = new Date().toISOString();
-      const [woRaised, woDone, woOpen, woOverdue, srRaised, srResolved, srActive, srLate, inDone, inFailed, aOk, aMaint, aStore, aRetired] = await Promise.all([
+      const [woRaised, woDone, woOpen, woOverdue, srRaised, srResolved, srActive, srLate, inDone, inFailed, aOk, aMaint, aRetired] = await Promise.all([
         count(wo().gte("created_at", startTs).lt("created_at", endTs)),
         count(wo().eq("status", "completed").gte("completed_at", startTs).lt("completed_at", endTs)),
         count(wo().in("status", ["scheduled", "in_progress"])),
@@ -501,7 +501,6 @@ export function assistantTools(ctx: ToolContext) {
         count(ins().eq("result", "fail").gte("completed_at", startTs).lt("completed_at", endTs)),
         count(ast().eq("status", "operational")),
         count(ast().eq("status", "under_maintenance")),
-        count(ast().eq("status", "in_storage")),
         count(ast().eq("status", "retired")),
       ]);
       return out({
@@ -509,7 +508,7 @@ export function assistantTools(ctx: ToolContext) {
         workOrders: { raised: woRaised, completed: woDone, openNow: woOpen, overdueNow: woOverdue },
         serviceRequests: { raised: srRaised, resolved: srResolved, activeNow: srActive, pastSlaNow: srLate },
         inspections: { completed: inDone, failed: inFailed },
-        assets: { operational: aOk, underMaintenance: aMaint, inStorage: aStore, retired: aRetired },
+        assets: { operational: aOk, underMaintenance: aMaint, retired: aRetired },
         note: "Only records this person can see are counted.",
       });
     },

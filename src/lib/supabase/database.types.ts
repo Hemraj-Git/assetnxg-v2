@@ -4592,7 +4592,7 @@ export type Database = {
         | "accounts"
         | "director"
         | "dean"
-      asset_status: "operational" | "under_maintenance" | "in_storage" | "retired"
+      asset_status: "operational" | "under_maintenance" | "retired"
       checklist_kind: "pm" | "inspection"
       contract_kind: "amc" | "camc" | "warranty" | "extended_warranty"
       document_type:
@@ -4800,7 +4800,7 @@ export const Constants = {
         "director",
         "dean",
       ],
-      asset_status: ["operational", "under_maintenance", "in_storage", "retired"],
+      asset_status: ["operational", "under_maintenance", "retired"],
       checklist_kind: ["pm", "inspection"],
       contract_kind: ["amc", "camc", "warranty", "extended_warranty"],
       document_type: [

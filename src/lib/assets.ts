@@ -7,12 +7,11 @@ import type { Database } from "@/lib/supabase/database.types";
 
 export type AssetStatus = Database["public"]["Enums"]["asset_status"];
 
-export const ASSET_STATUSES: readonly AssetStatus[] = ["operational", "under_maintenance", "in_storage", "retired"];
+export const ASSET_STATUSES: readonly AssetStatus[] = ["operational", "under_maintenance", "retired"];
 
 export const ASSET_STATUS_LABEL: Record<AssetStatus, string> = {
   operational: "Operational",
   under_maintenance: "Under maintenance",
-  in_storage: "In storage",
   retired: "Retired",
 };
 

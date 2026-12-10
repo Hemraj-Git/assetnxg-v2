@@ -17,7 +17,7 @@ wb.creator = "AssetNXG";
 wb.calcProperties.fullCalcOnLoad = true;
 
 const LISTS = {
-  "Asset status": ["Operational", "Under maintenance", "In storage", "Retired"],
+  "Asset status": ["Operational", "Under maintenance", "Retired"],
   "Priority": ["Critical", "High", "Medium", "Low"],
   "Yes or no": ["Yes", "No"],
   "Role": ["Admin", "Faculty", "Technician", "Housekeeping", "Procurement Manager", "Procurement Executive", "Accounts", "Dean", "Director"],

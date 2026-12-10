@@ -26,7 +26,7 @@ export type FieldAsset = {
   id: string;
   code: string;
   name: string;
-  status: "operational" | "under_maintenance" | "in_storage" | "retired";
+  status: "operational" | "under_maintenance" | "retired";
   model: string | null;
   serial: string | null;
   priority: "critical" | "high" | "medium" | "low" | null;
