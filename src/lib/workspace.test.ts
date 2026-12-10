@@ -37,7 +37,7 @@ describe("a field-app address on a computer", () => {
   const to = (p: string, procurement = false) => desktopHref(p, { procurement });
   it("procurement and service requests open their desktop page", () => {
     expect(to("/mobile/purchases")).toBe("/admin/procurement");
-    expect(to("/mobile/purchases/new")).toBe("/admin/procurement/requisitions?create=1");
+    expect(to("/mobile/purchases/new")).toBe("/admin/procurement/new");
     expect(to(`/mobile/purchases/${id}`)).toBe(`/admin/procurement/${id}`);
     expect(to(`/mobile/purchases/po/${id}`)).toBe(`/admin/procurement/${id}`);
     expect(to(`/mobile/purchases/payments/${id}`, true)).toBe(`/admin/procurement/${id}`);

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Boxes, ChevronLeft, ChevronRight, CircleCheck, Clock, Copy, PackagePlus, Paperclip, Pencil, Stamp, X } from "lucide-react";
 import { CategoryDialog, SubCategoryDialog } from "@/components/categories/taxonomy-dialogs";
@@ -43,6 +44,10 @@ const RECEIVABLE = ["issued", "acknowledged", "part_received"];
  *  27-11-2026): the Executive records the delivery against the PO (with
  *  photos of the goods), marks it received, then adds the accepted goods to
  *  the inventory under a category and sub-category. */
+/** Pages for the bigger jobs (the purchase file, owner 10-12-2026): when
+ *  given, these buttons lead there instead of opening a window. */
+export type ReceiptLinks = { record: string; change: (receiptId: string) => string; stock: (receiptId: string) => string };
+
 export function ReceiptsSection({
   po,
   documents = [],
@@ -51,8 +56,10 @@ export function ReceiptsSection({
   sparesOn,
   today,
   timeZone,
+  links,
   onNotice,
 }: {
+  links?: ReceiptLinks;
   po: PoDetail;
   /** What the vendor must provide on this order: those still to come can be
    *  recorded with the delivery (owner, 10-12-2026). */
@@ -185,9 +192,17 @@ export function ReceiptsSection({
                 <Button size="sm" disabled={busy} onClick={() => setMarking(g)}>
                   <Stamp aria-hidden /> Mark as received
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => setEditing({ receipt: g })}>
-                  <Pencil aria-hidden /> Change
-                </Button>
+                {links ? (
+                  <Button size="sm" variant="secondary" asChild>
+                    <Link href={links.change(g.id)}>
+                      <Pencil aria-hidden /> Change
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="secondary" onClick={() => setEditing({ receipt: g })}>
+                    <Pencil aria-hidden /> Change
+                  </Button>
+                )}
                 <Button size="sm" variant="ghost" onClick={() => setCancelling(g)}>
                   <X aria-hidden /> Cancel
                 </Button>
@@ -195,9 +210,17 @@ export function ReceiptsSection({
             )}
             {waiting.length > 0 && access.canRecord && (
               <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" disabled={!sparesOn} onClick={() => setStocking(g)}>
-                  <Boxes aria-hidden /> Add to inventory
-                </Button>
+                {links && sparesOn ? (
+                  <Button size="sm" asChild>
+                    <Link href={links.stock(g.id)}>
+                      <Boxes aria-hidden /> Add to inventory
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button size="sm" disabled={!sparesOn} onClick={() => setStocking(g)}>
+                    <Boxes aria-hidden /> Add to inventory
+                  </Button>
+                )}
                 {!sparesOn && <span className="text-xs text-text-3">Spares &amp; inventory has to be switched on first.</span>}
               </div>
             )}
@@ -206,9 +229,17 @@ export function ReceiptsSection({
       })}
 
       {canReceive && (
-        <Button variant="secondary" className="w-fit" onClick={() => setEditing({ receipt: null })}>
-          <PackagePlus aria-hidden /> Record goods received
-        </Button>
+        links ? (
+          <Button variant="secondary" className="w-fit" asChild>
+            <Link href={links.record}>
+              <PackagePlus aria-hidden /> Record goods received
+            </Link>
+          </Button>
+        ) : (
+          <Button variant="secondary" className="w-fit" onClick={() => setEditing({ receipt: null })}>
+            <PackagePlus aria-hidden /> Record goods received
+          </Button>
+        )
       )}
       {access.canRecord && drafts.length > 0 && RECEIVABLE.includes(po.status) && (
         <p className="text-xs text-text-3">Mark the delivery above as received, or cancel it, before recording another.</p>
@@ -279,7 +310,7 @@ export function ReceiptsSection({
   );
 }
 
-function ReceiptDialog({
+export function ReceiptDialog({
   po,
   documents,
   receipt,
@@ -457,7 +488,7 @@ function ReceiptDialog({
 }
 
 /** The page's lists plus what was added in the popups (no repeats), by name. */
-function mergeChoices(base: InventoryChoices, added: Pick<InventoryChoices, "categories" | "subCategories">): InventoryChoices {
+export function mergeChoices(base: InventoryChoices, added: Pick<InventoryChoices, "categories" | "subCategories">): InventoryChoices {
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "en", { sensitivity: "base" });
   const newCats = added.categories.filter((c) => !base.categories.some((x) => x.id === c.id));
   const newSubs = added.subCategories.filter((c) => !base.subCategories.some((x) => x.id === c.id));
@@ -475,7 +506,7 @@ type Popup = { kind: "category" } | { kind: "sub"; categoryId: string } | null;
  *  added in a popup) → an existing inventory item, or a new one with the
  *  sub-category's extra fields. An item can be left for later. The last
  *  step shows everything before it is added. */
-function InventoryDialog({
+export function InventoryDialog({
   po,
   receipt,
   lists,

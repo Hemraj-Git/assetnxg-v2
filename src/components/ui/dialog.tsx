@@ -7,10 +7,32 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
+// A dialog shown as a page (owner, 10-12-2026: bigger jobs on the purchase
+// file open as pages, not windows). Inside <DialogAsPage>, the first dialog
+// renders in place: no window, no overlay, its title as the page heading.
+// A dialog opened from inside it (a "new vendor" or "new category" popup)
+// is a real dialog again.
+type DialogMode = { mode: "page" | "inline"; heading: "h1" | "h2" } | null
+const DialogModeContext = React.createContext<DialogMode>(null)
+
+/** heading: "h1" when the dialog is the page; "h2" when the page has its own
+ *  heading and shows several forms. */
+function DialogAsPage({ children, heading = "h1" }: { children: React.ReactNode; heading?: "h1" | "h2" }) {
+  return <DialogModeContext.Provider value={{ mode: "page", heading }}>{children}</DialogModeContext.Provider>
+}
+
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  const mode = React.useContext(DialogModeContext)
+  if (mode?.mode === "page") {
+    return <DialogModeContext.Provider value={{ mode: "inline", heading: mode.heading }}>{props.children}</DialogModeContext.Provider>
+  }
+  return (
+    <DialogModeContext.Provider value={null}>
+      <DialogPrimitive.Root data-slot="dialog" {...props} />
+    </DialogModeContext.Provider>
+  )
 }
 
 function DialogTrigger({
@@ -70,6 +92,14 @@ function DialogContent({
   showCloseButton?: boolean
   size?: keyof typeof DIALOG_SIZE
 }) {
+  const mode = React.useContext(DialogModeContext)
+  if (mode?.mode === "inline") {
+    return (
+      <div data-slot="dialog-content" className="flex flex-col gap-5 rounded-md border border-border bg-surface p-6 text-body max-sm:p-4">
+        {children}
+      </div>
+    )
+  }
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -119,6 +149,14 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
 }) {
+  const mode = React.useContext(DialogModeContext)
+  if (mode?.mode === "inline") {
+    return (
+      <div data-slot="dialog-footer" className="sticky bottom-0 -mx-6 -mb-6 flex flex-row gap-2 rounded-b-md border-t border-border bg-raised px-6 py-3 max-sm:-mx-4 max-sm:-mb-4 max-sm:px-4 *:max-sm:flex-1 sm:justify-end sm:[&>:first-child:not(:only-child)]:mr-auto" {...props}>
+        {children}
+      </div>
+    )
+  }
   return (
     <div
       data-slot="dialog-footer"
@@ -144,6 +182,14 @@ function DialogTitle({
   className,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Title>) {
+  const mode = React.useContext(DialogModeContext)
+  if (mode?.mode === "inline") {
+    return mode.heading === "h1" ? (
+      <h1 data-slot="dialog-title" className="text-page">{props.children}</h1>
+    ) : (
+      <h2 data-slot="dialog-title" className="text-section">{props.children}</h2>
+    )
+  }
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
@@ -160,6 +206,10 @@ function DialogDescription({
   className,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Description>) {
+  const mode = React.useContext(DialogModeContext)
+  if (mode?.mode === "inline") {
+    return <p data-slot="dialog-description" className="text-small text-text-2">{props.children}</p>
+  }
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
@@ -174,6 +224,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogAsPage,
   DialogClose,
   DialogContent,
   DialogDescription,

@@ -247,8 +247,10 @@ export function RequisitionsView({
           </TableMessage>
         }
         toolbar={
-          <Button onClick={() => setForm({ editing: null })}>
-            <Plus aria-hidden /> New requisition
+          <Button asChild>
+            <Link href="/admin/procurement/new">
+              <Plus aria-hidden /> New purchase request
+            </Link>
           </Button>
         }
         renderCard={(r) => (

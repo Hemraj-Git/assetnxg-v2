@@ -69,6 +69,7 @@ export async function RequisitionsList({
   const wanted = typeof query.open === "string" && isId(query.open) ? query.open : null;
   // Each purchase has its own page now (owner, 10-12-2026): older links with ?open= go there.
   if (wanted) redirect(`/admin/procurement/${wanted}`);
+  if (query.create === "1") redirect("/admin/procurement/new");
   const page = wanted ? pageContaining(filtered, params, fns, (r) => r.id === wanted) : null;
   if (page) params = { ...params, page };
   const result = applyTableParams(filtered, params, fns);

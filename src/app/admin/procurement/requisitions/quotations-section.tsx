@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { BadgeCheck, Pencil, Plus, Send, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -32,8 +34,11 @@ export function QuotationsSection({
   isPm,
   canSelect,
   currency,
+  links,
   onNotice,
 }: {
+  /** Pages for adding and changing a quotation (the purchase file, owner 10-12-2026). */
+  links?: { add: string; change: (quoteId: string) => string };
   req: RequisitionDetail;
   vendors: Vendor[];
   /** The Procurement Executive or Manager. */
@@ -45,6 +50,7 @@ export function QuotationsSection({
   currency: string;
   onNotice: (n: Notice) => void;
 }) {
+  const router = useRouter();
   const [editing, setEditing] = useState<{ quote: Quotation | null } | null>(null);
   const [choosing, setChoosing] = useState<Quotation | null>(null);
   const [withdrawing, setWithdrawing] = useState<Quotation | null>(null);
@@ -91,9 +97,17 @@ export function QuotationsSection({
         </p>
         <span className="flex flex-wrap gap-2">
           {editable && (!req.urgent || live.length === 0) && (
-            <Button size="sm" variant="secondary" onClick={() => setEditing({ quote: null })}>
-              <Plus aria-hidden /> {req.urgent ? "Enter the vendor and prices" : "Add quotation"}
-            </Button>
+            links ? (
+              <Button size="sm" variant="secondary" asChild>
+                <Link href={links.add}>
+                  <Plus aria-hidden /> {req.urgent ? "Enter the vendor and prices" : "Add a quotation"}
+                </Link>
+              </Button>
+            ) : (
+              <Button size="sm" variant="secondary" onClick={() => setEditing({ quote: null })}>
+                <Plus aria-hidden /> {req.urgent ? "Enter the vendor and prices" : "Add quotation"}
+              </Button>
+            )
           )}
           {canSend && (
             <Button
@@ -203,7 +217,12 @@ export function QuotationsSection({
                             </Button>
                           )}
                           {editable && (
-                            <Button size="icon-sm" variant="ghost" aria-label={`Change ${q.code}`} onClick={() => setEditing({ quote: q })}>
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              aria-label={`Change ${q.code}`}
+                              onClick={() => (links ? router.push(links.change(q.id)) : setEditing({ quote: q }))}
+                            >
                               <Pencil aria-hidden />
                             </Button>
                           )}

@@ -53,7 +53,7 @@ export function desktopHref(pathname: string, who: { procurement: boolean }): st
   if (po) return `/admin/procurement/${po}`;
   const purchase = id("/mobile/purchases");
   if (purchase) return `/admin/procurement/${purchase}`;
-  if (pathname === "/mobile/purchases/new") return "/admin/procurement/requisitions?create=1";
+  if (pathname === "/mobile/purchases/new") return "/admin/procurement/new";
   if (pathname.startsWith("/mobile/purchases")) return "/admin/procurement";
   const request = id("/mobile/requests");
   if (request) return `/admin/my-requests?open=${request}`;

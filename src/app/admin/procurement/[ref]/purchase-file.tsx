@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { ArrowRight, Check, ChevronDown, Download, FileText, Pencil, Send, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import { DOCUMENT_STATUS_LABEL, documentsText, dueText, isDue, leftToRequest } f
 import { ITEM_TYPE_LABEL, PO_STATUS_LABEL, URGENT_BASIS_LABEL, isWithdrawable, quoteExpired, sendBackText, urgentClock } from "@/lib/procurement";
 import { journeyAt, myTasks, purchaseJourney, startSection, whoIsNext, WAITING_ON_VENDOR, type JourneyKey, type MyTask, type SectionKey } from "@/lib/purchase-file";
 import type { PurchaseFileData } from "@/lib/purchase-file-server";
-import { cancelPurchaseOrder, createPurchaseOrder, decidePurchaseOrder, issuePurchaseOrder, submitPurchaseOrder, updatePurchaseOrder } from "@/lib/po-actions";
+import { cancelPurchaseOrder, createPurchaseOrder, decidePurchaseOrder, issuePurchaseOrder, submitPurchaseOrder } from "@/lib/po-actions";
 import { decideApproval, submitRequisition, withdrawRequisition } from "@/lib/requisition-actions";
 import { cn } from "cn";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
@@ -25,12 +26,11 @@ import { IssueSection } from "../purchase-orders/issue-section";
 import { PaymentSection } from "../purchase-orders/payment-section";
 import { SimpleDialog } from "../purchase-orders/po-dialogs";
 import { PoTerms } from "../purchase-orders/po-terms";
-import { ChangeDialog, PoChip } from "../purchase-orders/po-view";
+import { PoChip } from "../purchase-orders/po-view";
 import { ReceiptsSection } from "../purchase-orders/receipts-section";
 import { ServiceSection } from "../purchase-orders/service-section";
 import { VendorUpdates } from "../purchase-orders/vendor-updates";
 import { QuotationsSection } from "../requisitions/quotations-section";
-import { RequisitionDialog } from "../requisitions/requisition-dialog";
 import { DecideDialog, Steps } from "../requisitions/requisitions-view";
 import { JourneyBar } from "./journey-bar";
 import { Decide, type Decision } from "./decide";
@@ -56,9 +56,10 @@ const SECTION_STEP: Record<SectionKey, JourneyKey> = {
  *  whose turn it is, then the purchase's story in order. */
 export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: string }) {
   const { req, po, schedule, payments, documents, evaluation, previous, plans, termChoices, inventory, vendors, currency, me, timeZone, roles } = data;
+  const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
   const [busy, start] = useTransition();
-  const [dialog, setDialog] = useState<"edit" | "withdraw" | "po_change" | "po_cancel" | null>(null);
+  const [dialog, setDialog] = useState<"withdraw" | "po_cancel" | null>(null);
   const run = (task: () => Promise<Notice>) => start(async () => setNotice(await task()));
   const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;
   const day = (ts: string | null) => (ts ? formatDate(ts, timeZone) : "");
@@ -268,17 +269,15 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
             onDecide={(decision, remarks) => run(() => decideApproval(req.myApprovalId!, decision, remarks))}
             onPoDecide={(decision, remarks) => run(() => decidePurchaseOrder(po!.myApprovalId!, decision, remarks))}
             onSubmit={() => run(() => submitRequisition(req.id))}
-            onEdit={() => setDialog("edit")}
             onWithdraw={() => setDialog("withdraw")}
             onGeneratePo={() =>
               start(async () => {
                 const r = await createPurchaseOrder(req.id);
                 setNotice(r);
-                if (!r.error) goTo("order");
+                if (!r.error) router.push(`/admin/procurement/${encodeURIComponent(req.code)}/order`);
               })
             }
             onPoSubmit={() => run(() => submitPurchaseOrder(po!.id))}
-            onPoChange={() => setDialog("po_change")}
             onPoSend={(to) => run(() => issuePurchaseOrder(po!.id, to))}
             goTo={goTo}
             expiredChosen={Boolean(chosen && quoteExpired(chosen.validUntil, data.todayIso))}
@@ -346,6 +345,7 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
               summary={chosen ? `${live} received · ${chosen.vendorName} selected (${money(chosen.total)})` : `${live} received`}
             >
               <QuotationsSection
+                links={{ add: `/admin/procurement/${encodeURIComponent(req.code)}/quotation`, change: (id) => `/admin/procurement/${encodeURIComponent(req.code)}/quotation?q=${id}` }}
                 key={req.id}
                 req={req}
                 vendors={vendors}
@@ -486,7 +486,22 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
               )}
               {po && withVendor && req.kind === "goods" && (
                 <Sub title="Goods received">
-                  <ReceiptsSection key={po.id} po={po} documents={documents} access={{ canRecord: roles.canAct }} inventory={inventory} sparesOn={roles.sparesOn} today={data.today} timeZone={timeZone} onNotice={setNotice} />
+                  <ReceiptsSection
+                    key={po.id}
+                    po={po}
+                    documents={documents}
+                    access={{ canRecord: roles.canAct }}
+                    inventory={inventory}
+                    sparesOn={roles.sparesOn}
+                    today={data.today}
+                    timeZone={timeZone}
+                    links={{
+                      record: `/admin/procurement/${encodeURIComponent(req.code)}/receive`,
+                      change: (id) => `/admin/procurement/${encodeURIComponent(req.code)}/receive?grn=${id}`,
+                      stock: (id) => `/admin/procurement/${encodeURIComponent(req.code)}/inventory?grn=${id}`,
+                    }}
+                    onNotice={setNotice}
+                  />
                 </Sub>
               )}
               {po && req.kind === "goods" && po.issueLines.some((l) => l.stocked > 0 || l.awaitingInventory > 0) && (
@@ -654,9 +669,6 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
         </aside>
       </div>
 
-      {dialog === "edit" && (
-        <RequisitionDialog editing={req} currency={currency} onClose={() => setDialog(null)} onDone={(message) => { setDialog(null); setNotice({ error: null, success: message }); }} />
-      )}
       {dialog === "withdraw" && (
         <DecideDialog
           decision="withdraw"
@@ -670,20 +682,6 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
             })
           }
           pending={busy}
-        />
-      )}
-      {dialog === "po_change" && po && (
-        <ChangeDialog
-          po={po}
-          pending={busy}
-          onClose={() => setDialog(null)}
-          onSave={(v) =>
-            start(async () => {
-              const r = await updatePurchaseOrder({ id: po.id, ...v });
-              setNotice(r);
-              if (!r.error) setDialog(null);
-            })
-          }
         />
       )}
       {dialog === "po_cancel" && po && (
@@ -787,11 +785,9 @@ function TaskBody({
   onDecide,
   onPoDecide,
   onSubmit,
-  onEdit,
   onWithdraw,
   onGeneratePo,
   onPoSubmit,
-  onPoChange,
   onPoSend,
   goTo,
 }: {
@@ -804,15 +800,14 @@ function TaskBody({
   onDecide: (d: Decision, remarks: string) => void;
   onPoDecide: (d: "approve" | "send_back", remarks: string) => void;
   onSubmit: () => void;
-  onEdit: () => void;
   onWithdraw: () => void;
   onGeneratePo: () => void;
   onPoSubmit: () => void;
-  onPoChange: () => void;
   onPoSend: (to: string) => void;
   goTo: (k: SectionKey) => void;
 }) {
   const { req, po } = data;
+  const base = `/admin/procurement/${encodeURIComponent(req.code)}`;
   switch (task.key) {
     case "decide_need":
       return (
@@ -835,10 +830,12 @@ function TaskBody({
     case "select":
       return (
         <div className="flex flex-col gap-3">
-          <p className="text-cell text-text-2">Compare the quotations below and select one, with your reason. Or ask the Procurement Executive for more.</p>
+          <p className="text-cell text-text-2">Compare the quotations side by side and select one, with your reason. Or ask the Procurement Executive for more.</p>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => goTo("quotations")}>
-              Compare and select <ArrowRight aria-hidden />
+            <Button asChild>
+              <Link href={`${base}/compare`}>
+                Compare and select <ArrowRight aria-hidden />
+              </Link>
             </Button>
           </div>
           <Decide busy={busy} noApprove sendBackLabel="Ask for more quotations" sendBackHint="Say what's missing." onDecide={onDecide} />
@@ -851,8 +848,10 @@ function TaskBody({
           <Button disabled={busy} onClick={onSubmit}>
             <Send aria-hidden /> Send for approval
           </Button>
-          <Button variant="secondary" onClick={onEdit}>
-            <Pencil aria-hidden /> Change
+          <Button variant="secondary" asChild>
+            <Link href={`${base}/edit`}>
+              <Pencil aria-hidden /> Change
+            </Link>
           </Button>
           <Button variant="ghost" onClick={onWithdraw}>
             Withdraw
@@ -874,15 +873,14 @@ function TaskBody({
     case "po_submit":
       return (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="flex-[1_1_320px] text-cell text-text-2">Items and prices come from the quotation. Check the delivery, terms and payment schedule below, then send it.</p>
-          <Button disabled={busy} onClick={onPoSubmit}>
+          <p className="flex-[1_1_320px] text-cell text-text-2">Items and prices come from the quotation. Set the delivery, terms and payment schedule, then send it to Accounts.</p>
+          <Button asChild>
+            <Link href={`${base}/order`}>
+              <Pencil aria-hidden /> Write the purchase order
+            </Link>
+          </Button>
+          <Button variant="secondary" disabled={busy} onClick={onPoSubmit}>
             <Send aria-hidden /> Send to Accounts
-          </Button>
-          <Button variant="secondary" onClick={onPoChange}>
-            <Pencil aria-hidden /> Change
-          </Button>
-          <Button variant="ghost" onClick={() => goTo("order")}>
-            See the order <ArrowRight aria-hidden />
           </Button>
         </div>
       );
