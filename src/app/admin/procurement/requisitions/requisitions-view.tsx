@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DetailDrawer, DrawerFacts, DrawerHeader, DrawerSection, DrawerTabs, StageBar } from "@/components/ui/detail-drawer";
 import { purchaseStages } from "@/lib/procurement-stages";
+import { purchaseJourney } from "@/lib/purchase-file";
 import { inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
@@ -176,7 +177,25 @@ export function RequisitionsView({
               <span className="text-text-2">{row.original.currentStep ?? "—"}</span>
             ),
         },
-    { id: "status", header: "Status", meta: { priority: 0 }, cell: ({ row }) => <RequisitionChip status={row.original.status} /> },
+    {
+      id: "status",
+      header: "Where it stands",
+      meta: { priority: 0 },
+      cell: ({ row }) => {
+        // The purchase file's journey, small (owner, 10-12-2026).
+        const steps = purchaseJourney({ status: row.original.status, poStatus: row.original.poStatus, kind: row.original.kind, urgent: row.original.urgent, showPayments: false });
+        return (
+          <span className="flex min-w-[150px] flex-col gap-1.5">
+            <span aria-hidden className="flex gap-0.5">
+              {steps.map((st) => (
+                <span key={st.key} className={cn("h-1 flex-1 rounded-full", st.state === "done" ? "bg-success" : st.state === "current" ? "bg-primary" : st.state === "stopped" ? "bg-danger" : "bg-border")} />
+              ))}
+            </span>
+            <RequisitionChip status={row.original.status} />
+          </span>
+        );
+      },
+    },
     { id: "raised", header: "Raised", meta: { priority: 3 }, cell: ({ row }) => <span className="tabular-nums text-text-2">{formatDate(row.original.createdAt, timeZone)}</span> },
   ];
 

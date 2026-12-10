@@ -55,7 +55,11 @@ describe("isActive", () => {
   it("lights the procurement overview only on itself, not on requisitions", () => {
     expect(isActive("/admin/procurement", "/admin/procurement")).toBe(true);
     expect(isActive("/admin/procurement", "/admin/procurement/requisitions")).toBe(false);
-    expect(breadcrumbsFor("/admin/procurement/requisitions")).toEqual([{ label: "Procurement" }, { label: "Requisitions" }]);
+    expect(breadcrumbsFor("/admin/procurement/requisitions")).toEqual([{ label: "Procurement" }, { label: "Purchases" }]);
+    // A purchase file sits under Purchases.
+    expect(breadcrumbsFor("/admin/procurement/REQ-2026-0014")).toEqual([{ label: "Procurement" }, { label: "Purchases" }]);
+    expect(breadcrumbsFor("/admin/procurement/REQ-2026-0014/receive")).toEqual([{ label: "Procurement" }, { label: "Purchases" }]);
+    expect(breadcrumbsFor("/admin/procurement/payments")).toEqual([{ label: "Procurement" }, { label: "Payments" }]);
   });
 
   it("does not confuse sections that share a prefix", () => {
@@ -147,12 +151,12 @@ describe("who sees the procurement pages", () => {
       ?.items.map((i) => i.label) ?? [];
 
   it("Admins see the overview and requisitions (owner, 21-11 and 27-11-2026)", () => {
-    expect(procurementPages({ admin: true, procurement: false, reports: true, inventory: true, staff: false })).toEqual(["Overview", "Requisitions", "Payments", "Assets to register", "PO terms"]);
+    expect(procurementPages({ admin: true, procurement: false, reports: true, inventory: true, staff: false })).toEqual(["Home", "Purchases", "Payments", "Assets to register", "PO terms"]);
   });
 
   it("procurement roles see the whole flow, the assets and inventory (10-12-2026), and no other Admin pages", () => {
     const manager = { admin: false, procurement: true, reports: true, inventory: true, staff: true };
-    expect(procurementPages(manager)).toEqual(["Overview", "Requisitions", "Waiting for me", "Purchase orders", "Payments", "Assets to register", "PO terms"]);
+    expect(procurementPages(manager)).toEqual(["Home", "Purchases", "Purchase orders", "Payments", "Assets to register", "PO terms"]);
     const all = labels(navForModules(["procurement", "spares"], NAV, manager));
     expect(all).toContain("Assets");
     expect(all).toContain("Spares & inventory");
@@ -170,7 +174,7 @@ describe("who sees the procurement pages", () => {
 
   it("other staff see only their own procurement pages and service requests (owner, 02-12-2026)", () => {
     const faculty: DeskAccess = { admin: false, procurement: false, reports: false, inventory: false, staff: true };
-    expect(labels(navForModules(ALL_MODULES, NAV, faculty))).toEqual(["Overview", "Requisitions", "Waiting for me", "Assets to register", "Service requests"]);
+    expect(labels(navForModules(ALL_MODULES, NAV, faculty))).toEqual(["Home", "Purchases", "Assets to register", "Service requests"]);
     // A head of department is in the procurement flow: assets and inventory too.
     const hod = labels(navForModules(ALL_MODULES, NAV, { ...faculty, hod: true }));
     expect(hod).toContain("My department");

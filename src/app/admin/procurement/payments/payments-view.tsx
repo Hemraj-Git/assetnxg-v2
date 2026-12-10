@@ -15,14 +15,15 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate, formatTime } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { cancelPayment, decidePayment, reversePayment } from "@/lib/payment-actions";
-import { PAYMENT_VIEWS, dueText, leftToRequest, partState, type PaymentView } from "@/lib/payments";
+import { PAYMENT_VIEWS, leftToRequest, type PaymentView } from "@/lib/payments";
 import type { PartToRequest, PaymentDetail, PaymentMade, PaymentRow } from "@/lib/payments-server";
 import { APPROVAL_STATUS_LABEL, PAYMENT_MODE_LABEL, type ApprovalStatus } from "@/lib/procurement";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
-import { PaymentChip, RecordPaymentDialog, RequestPaymentDialog, StateChip } from "../payment-parts";
+import { PaymentChip, RecordPaymentDialog, RequestPaymentDialog } from "../payment-parts";
 import { ProcurementFilesPanel } from "../procurement-files-panel";
 import { SimpleDialog } from "../purchase-orders/po-dialogs";
+import { BulkAsk } from "./bulk-ask";
 import { PAYMENTS_TABLE } from "./payments-table";
 
 type Notice = { error: string | null; success: string | null };
@@ -164,29 +165,7 @@ export function PaymentsView({
       </nav>
 
       {view === "to_request" && due.length > 0 && (
-        <section aria-label="Parts due" className="flex flex-col gap-2">
-          <h2 className="text-card-title">Due, not asked for ({formatCount(due.length)})</h2>
-          <ul className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface">
-            {due.map((d) => (
-              <li key={d.part.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{d.vendorName}</span>
-                  <span className="block text-small text-text-2">
-                    <PoCode id={d.poId} code={d.poCode} link={poDesk} />{" "}
-                    · {d.part.label} · {dueText(d.part, d.service)}
-                  </span>
-                </span>
-                <StateChip state={partState(d.part, today)} />
-                <span className="font-medium tabular-nums">{money(d.left)}</span>
-                {isPm && (
-                  <Button size="sm" onClick={() => setAsking(d)}>
-                    <Wallet aria-hidden /> Ask for payment
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <BulkAsk due={due} isPm={isPm} currency={currency} today={today} onAskOne={setAsking} onNotice={setNotice} />
       )}
 
       {(view !== "to_request" || total > 0 || due.length === 0) && (

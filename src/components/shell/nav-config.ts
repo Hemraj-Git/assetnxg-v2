@@ -5,7 +5,7 @@ import {
   ChartColumn,
   ClipboardCheck,
   FileText,
-  Hourglass,
+
   Inbox,
   LayoutDashboard,
   ListChecks,
@@ -95,10 +95,11 @@ export const NAV: NavGroup[] = [
     label: "Procurement",
     items: [
       // Everyone in the procurement flow on the desk starts here (owner, 27-11-2026).
-      { label: "Overview", href: "/admin/procurement", icon: LayoutDashboard, phase: 5, module: "procurement", audience: "staff", built: true },
-      { label: "Requisitions", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "staff", built: true },
+      // The redesign (owner, 10-12-2026): Home (your tasks) and Purchases (one
+      // list with views, each row opening its purchase file).
+      { label: "Home", href: "/admin/procurement", icon: LayoutDashboard, phase: 5, module: "procurement", audience: "staff", built: true },
+      { label: "Purchases", href: "/admin/procurement/requisitions", icon: ShoppingCart, phase: 5, module: "procurement", audience: "staff", built: true },
       // What every staff member works from (owner, 02-12-2026).
-      { label: "Waiting for me", href: "/admin/procurement/waiting", icon: Hourglass, phase: 5, module: "procurement", audience: "staff_not_admin", built: true },
       { label: "My department", href: "/admin/procurement/my-department", icon: Users, phase: 5, module: "procurement", audience: "hod", built: true },
       { label: "Purchase orders", href: "/admin/procurement/purchase-orders", icon: FileText, phase: 5, module: "procurement", audience: "procurement", built: true },
       { label: "Payments", href: "/admin/procurement/payments", icon: Wallet, phase: 5, module: "procurement", audience: "procurement_and_admin", built: true },
@@ -192,8 +193,18 @@ function normalise(pathname: string): string {
 /** Overview pages that sit above their siblings in the address: lit only on themselves. */
 const EXACT_ONLY = new Set([ADMIN_HOME, "/admin/procurement"]);
 
+/** The pages beside the purchase files under /admin/procurement. */
+const PROCUREMENT_PAGES = new Set(["requisitions", "waiting", "my-department", "purchase-orders", "payments", "assets-to-register", "po-terms", "approval-steps", "order"]);
+
+/** A purchase file (/admin/procurement/REQ-…), its job pages, or a new request. */
+export function isPurchaseFile(path: string): boolean {
+  const m = /^\/admin\/procurement\/([^/]+)/.exec(path);
+  return m !== null && !PROCUREMENT_PAGES.has(m[1]);
+}
+
 export function isActive(href: string, pathname: string): boolean {
   const path = normalise(pathname);
+  if (href === "/admin/procurement/requisitions" && isPurchaseFile(path)) return true;
   if (EXACT_ONLY.has(href)) return path === href;
   return path === href || path.startsWith(`${href}/`);
 }

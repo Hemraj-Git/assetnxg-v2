@@ -14,7 +14,7 @@ import { formatCount } from "@/lib/table-params";
 import { LatestSteps, StaffOverview } from "./staff-overview";
 import { WaitingTiles } from "./waiting-tiles";
 
-export const metadata: Metadata = { title: "Procurement" };
+export const metadata: Metadata = { title: "Procurement home" };
 
 // The procurement dashboard (owner, 27-11-2026), where everyone in the flow
 // starts on the desk: what is waiting for them by role, the open requisitions
@@ -42,7 +42,20 @@ export default async function ProcurementDashboardPage() {
 
   return (
     <PageBody>
-      <PageHeader title="Procurement" description={waiting ? `${formatCount(waiting)} waiting for you` : "Nothing is waiting for you"} />
+      <PageHeader
+        title="Home"
+        description={waiting ? `${formatCount(waiting)} waiting for you` : "Nothing is waiting for you"}
+        actions={
+          <>
+            <Link href="/admin/procurement/waiting" className="text-small">
+              Waiting for me, as a list
+            </Link>
+            <Link href="/admin/procurement/new" className="inline-flex h-9 items-center rounded-sm bg-primary px-3.5 text-[13.5px] font-medium text-on-primary hover:bg-primary-hover">
+              + New purchase request
+            </Link>
+          </>
+        }
+      />
 
       {tiles.length > 0 && (
         <section aria-label="Waiting for you" className="flex flex-col gap-3">

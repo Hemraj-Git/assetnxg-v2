@@ -18,7 +18,7 @@ export function StaffOverview({ input, events, currency, timeZone }: { input: Da
   return (
     <PageBody>
       <PageHeader
-        title="Overview"
+        title="Home"
         description={total ? `${formatCount(total)} waiting for you` : "Nothing is waiting for you"}
         actions={
           <Button asChild>

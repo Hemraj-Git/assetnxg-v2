@@ -101,7 +101,7 @@ export async function ModuleNav() {
     <SideNav
       modules={ctx.modules}
       access={{ ...access, hod: (headed.data ?? []).length > 0 }}
-      badges={{ "/admin/procurement/waiting": (waiting.data ?? []).length + work }}
+      badges={{ "/admin/procurement": (waiting.data ?? []).length + work }}
     />
   );
 }
