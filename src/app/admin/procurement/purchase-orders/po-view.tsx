@@ -216,7 +216,7 @@ export function PoView({
         defaults={{ sortable: ["code", "vendor", "total", "status", "raised"], sort: "raised", dir: "desc" }}
         searchPlaceholder="Search number, vendor or requisition"
         openRowId={open?.id ?? null}
-        onOpenRow={(r) => go({ open: open?.id === r.id ? null : r.id })}
+        onOpenRow={(r) => router.push(`/admin/procurement/${encodeURIComponent(r.requisitionCode)}`)}
         empty={<TableMessage icon={FileText}>No purchase orders yet. The Procurement Manager generates one once a requisition has every approval.</TableMessage>}
         renderCard={(r) => (
           <span className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1">
@@ -548,7 +548,7 @@ export function PoView({
   );
 }
 
-function ChangeDialog({
+export function ChangeDialog({
   po,
   pending,
   onClose,

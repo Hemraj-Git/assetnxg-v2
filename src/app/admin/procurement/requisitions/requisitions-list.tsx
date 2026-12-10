@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ReactNode } from "react";
+import { redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import type { requireProcurementStaff } from "@/lib/auth";
 import { isId } from "@/lib/form-actions";
@@ -66,6 +67,8 @@ export async function RequisitionsList({
   const waiting = only ? Boolean(only.waiting) : view === "waiting";
   let params = parseTableParams(query, waiting ? WAITING_TABLE : REQUISITIONS_TABLE);
   const wanted = typeof query.open === "string" && isId(query.open) ? query.open : null;
+  // Each purchase has its own page now (owner, 10-12-2026): older links with ?open= go there.
+  if (wanted) redirect(`/admin/procurement/${wanted}`);
   const page = wanted ? pageContaining(filtered, params, fns, (r) => r.id === wanted) : null;
   if (page) params = { ...params, page };
   const result = applyTableParams(filtered, params, fns);

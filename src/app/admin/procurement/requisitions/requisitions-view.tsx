@@ -240,7 +240,7 @@ export function RequisitionsView({
         defaults={waiting ? WAITING_TABLE : REQUISITIONS_TABLE}
         searchPlaceholder="Search number, title, department or person"
         openRowId={open?.id ?? null}
-        onOpenRow={(r) => go({ open: open?.id === r.id ? null : r.id })}
+        onOpenRow={(r) => router.push(`/admin/procurement/${encodeURIComponent(r.code)}`)}
         empty={
           <TableMessage icon={ShoppingCart}>
             {fixed ? fixed.empty : view === "waiting" ? "No requisition is waiting for you." : view === "mine" ? "You haven't raised a requisition yet." : view === "sent_back" ? "No request is with its requester to change." : "No requisitions here."}
@@ -570,7 +570,7 @@ export function RequisitionsView({
   );
 }
 
-function Steps({ steps, when }: { steps: ApprovalStep[]; when: (ts: string) => string }) {
+export function Steps({ steps, when }: { steps: ApprovalStep[]; when: (ts: string) => string }) {
   return (
     <ol className="flex flex-col gap-2.5">
       {steps.map((s) => (
@@ -604,7 +604,7 @@ const DECIDE_TEXT: Record<Decision | "withdraw", { title: string; label: string;
 };
 
 
-function DecideDialog({
+export function DecideDialog({
   decision,
   code,
   stage = null,

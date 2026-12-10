@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { requireProcurementDesk } from "@/lib/auth";
 import { formatDate, todayIso } from "@/lib/dates";
@@ -37,6 +38,8 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/a
   const fns = { searchText, sortValue };
   let params = parseTableParams(query, PO_TABLE);
   const wanted = typeof query.open === "string" && isId(query.open) ? query.open : null;
+  // The purchase file (owner, 10-12-2026) shows the order with everything else.
+  if (wanted) redirect(`/admin/procurement/${wanted}`);
   const page = wanted ? pageContaining(filtered, params, fns, (p) => p.id === wanted) : null;
   if (page) params = { ...params, page };
   const result = applyTableParams(filtered, params, fns);

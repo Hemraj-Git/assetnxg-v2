@@ -38,8 +38,8 @@ describe("a field-app address on a computer", () => {
   it("procurement and service requests open their desktop page", () => {
     expect(to("/mobile/purchases")).toBe("/admin/procurement");
     expect(to("/mobile/purchases/new")).toBe("/admin/procurement/requisitions?create=1");
-    expect(to(`/mobile/purchases/${id}`)).toBe(`/admin/procurement/requisitions?view=all&open=${id}`);
-    expect(to(`/mobile/purchases/po/${id}`)).toBe(`/admin/procurement/order/${id}`);
+    expect(to(`/mobile/purchases/${id}`)).toBe(`/admin/procurement/${id}`);
+    expect(to(`/mobile/purchases/po/${id}`)).toBe(`/admin/procurement/${id}`);
     expect(to(`/mobile/purchases/payments/${id}`, true)).toBe(`/admin/procurement/payments?open=${id}`);
     expect(to("/mobile/requests")).toBe("/admin/my-requests");
     expect(to(`/mobile/requests/${id}`)).toBe(`/admin/my-requests?open=${id}`);
@@ -65,9 +65,9 @@ describe("field-app addresses we accept", () => {
 describe("an alert on the desktop, for staff", () => {
   it("opens what they can open, and nothing else", () => {
     const staff = { procurement: false };
-    expect(staffAlertHref("requisitions", id, staff)).toBe(`/admin/procurement/requisitions?view=all&open=${id}`);
-    expect(staffAlertHref("purchase_orders", id, staff)).toBe(`/admin/procurement/order/${id}`);
-    expect(staffAlertHref("purchase_orders", id, { procurement: true })).toBe(`/admin/procurement/purchase-orders?open=${id}`);
+    expect(staffAlertHref("requisitions", id, staff)).toBe(`/admin/procurement/${id}`);
+    expect(staffAlertHref("purchase_orders", id, staff)).toBe(`/admin/procurement/${id}`);
+    expect(staffAlertHref("purchase_orders", id, { procurement: true })).toBe(`/admin/procurement/${id}`);
     expect(staffAlertHref("payment_requests", id, { procurement: true })).toBe(`/admin/procurement/payments?open=${id}`);
     expect(staffAlertHref("payment_requests", id, staff)).toBe(onPhoneHref(`/mobile/purchases/payments/${id}`));
     expect(staffAlertHref("service_requests", id, staff)).toBe(`/admin/my-requests?open=${id}`);
