@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireProcurementStaff } from "@/lib/auth";
-import { formatCount } from "@/lib/table-params";
 import { RequisitionsList } from "../requisitions/requisitions-list";
 import { departmentsUnder } from "../requisitions/requisitions-table";
 
@@ -20,11 +19,7 @@ export default async function MyDepartmentPage({ searchParams }: PageProps<"/adm
       member={member}
       query={await searchParams}
       title="My department"
-      describe={(_counts, _all, shown) => `${formatCount(shown)} ${shown === 1 ? "requisition" : "requisitions"}`}
-      only={{
-        keep: (r) => mine.has(r.departmentId) && (r.status !== "draft" || r.requesterId === ctx.user.id),
-        empty: "Your department hasn't raised a requisition yet.",
-      }}
+      mode={{ kind: "department", departmentIds: [...mine] }}
     />
   );
 }

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { BadgeCheck, CircleCheck, CircleX, FileText, Hourglass, Mail, PackageCheck, Send, Truck, type LucideIcon } from "lucide-react";
+import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function PoView({
   view,
   counts,
   currency,
+  inBrowser = false,
 }: {
   rows: PoRow[];
   total: number;
@@ -57,6 +59,8 @@ export function PoView({
   view: "open" | "all";
   counts: { open: number; all: number };
   currency: string;
+  /** Every order is in the browser (TanStack Query). */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [notice] = useState<Notice>({ error: null, success: null });
@@ -68,6 +72,7 @@ export function PoView({
       if (v) next.set(k, v);
       else next.delete(k);
     }
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     start(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   };
@@ -134,6 +139,7 @@ export function PoView({
         params={params}
         defaults={{ sortable: ["code", "vendor", "total", "status", "raised"], sort: "raised", dir: "desc" }}
         searchPlaceholder="Search number, vendor or requisition"
+        inBrowser={inBrowser}
         openRowId={null}
         onOpenRow={(r) => router.push(`/admin/procurement/${encodeURIComponent(r.requisitionCode)}`)}
         empty={<TableMessage icon={FileText}>No purchase orders yet. The Procurement Manager generates one once a requisition has every approval.</TableMessage>}

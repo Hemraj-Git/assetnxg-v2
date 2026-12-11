@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { ArrowDown, ArrowUp, Download, Printer, RefreshCw, Star } from "lucide-react";
@@ -101,7 +100,6 @@ export function ReportFilters({
   people: { id: string; name: string }[];
   departments?: { id: string; name: string }[];
 }) {
-  const router = useRouter();
   const [pending, start] = useTransition();
   const [from, setFrom] = useState(formatDate(values.from));
   const [to, setTo] = useState(formatDate(values.to));
@@ -128,7 +126,10 @@ export function ReportFilters({
     if (filters.includes("department") && department) q.set("department", department);
     if (filters.includes("type") && type) q.set("type", type);
     setError(null);
-    start(() => router.push(`${window.location.pathname}?${q.toString()}`));
+    // The report is kept in the browser (TanStack Query): a new address is a
+    // new query, fetched without re-rendering the page. A history entry, so
+    // Back returns to the previous filters.
+    start(() => window.history.pushState(null, "", `${window.location.pathname}?${q.toString()}`));
   }
 
   if (filters.length === 0) return null;
@@ -237,9 +238,20 @@ function show(v: ReportValue, kind: ReportColumn["kind"], timeZone: string): str
 const numeric = (k: ReportColumn["kind"]) => k === "number" || k === "money" || k === "percent";
 const ROW_BATCH = 200;
 
-export function ReportTable({ result, timeZone, csvHref }: { result: ReportResult; timeZone: string; csvHref: string }) {
-  const router = useRouter();
-  const [refreshing, start] = useTransition();
+export function ReportTable({
+  result,
+  timeZone,
+  csvHref,
+  onRefresh,
+  refreshing = false,
+}: {
+  result: ReportResult;
+  timeZone: string;
+  csvHref: string;
+  /** Load the report again (its TanStack query). */
+  onRefresh: () => void;
+  refreshing?: boolean;
+}) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const rows = useMemo(() => {
     if (!sort) return result.rows;
@@ -275,7 +287,7 @@ export function ReportTable({ result, timeZone, csvHref }: { result: ReportResul
           {result.columns.some((c) => c.kind === "money") ? ` · amounts in ${currencySymbol()}` : ""}
         </span>
         <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" size="sm" loading={refreshing} onClick={() => start(() => router.refresh())}>
+          <Button variant="ghost" size="sm" loading={refreshing} onClick={onRefresh}>
             <RefreshCw aria-hidden /> Refresh
           </Button>
           <Button variant="secondary" size="sm" onClick={print}>
