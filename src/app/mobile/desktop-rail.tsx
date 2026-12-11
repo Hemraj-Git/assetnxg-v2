@@ -1,10 +1,10 @@
 import { SideNav } from "@/components/field/SideNav";
 import { getOrgContext } from "@/lib/auth";
 import { fieldRole } from "@/lib/field";
-import { loadBell } from "@/lib/notifications-server";
-import { createClient } from "@/lib/supabase/server";
+import { myPendingApprovals } from "@/lib/approvals-server";
+import { loadMyBell } from "@/lib/notifications-server";
 import { onComputerWithDesktop } from "./device-gate";
-import { openWorkCounts } from "./work-counts";
+import { myOpenWorkCounts } from "./work-counts";
 
 /** The side menu for the field app on a desktop (hidden below 1024 px).
  *  Nothing for someone signed out, or an Admin (they use the desk). */
@@ -13,12 +13,14 @@ export async function DesktopRail() {
   if (ctx.status !== "ok") return null;
   const role = fieldRole(ctx.roles);
   if (!role || (await onComputerWithDesktop())) return null;
-  const supabase = await createClient({ orgId: ctx.brand.id });
   const purchasesOn = role !== "Guest" && ctx.modules.includes("procurement");
+  // Shared with the tab frame in the same request (React cache), so a phone
+  // that never shows this menu doesn't pay for it twice.
   const [bell, counts, waiting] = await Promise.all([
-    loadBell(supabase, ctx.brand.id, ctx.user.id),
-    openWorkCounts(supabase, ctx.brand.id, ctx.user.id),
-    purchasesOn ? supabase.rpc("my_pending_approvals", { p_org: ctx.brand.id }) : Promise.resolve({ data: [] }),
+    loadMyBell(ctx.brand.id, ctx.user.id),
+    myOpenWorkCounts(ctx.brand.id, ctx.user.id),
+    // A badge that can't be counted shows none rather than breaking the menu.
+    purchasesOn ? myPendingApprovals(ctx.brand.id).catch(() => []) : Promise.resolve([]),
   ]);
   return (
     <SideNav
@@ -26,7 +28,7 @@ export async function DesktopRail() {
       orgName={ctx.brand.name}
       unread={bell.unread}
       badges={counts}
-      purchases={purchasesOn ? { waiting: (waiting.data ?? []).length } : null}
+      purchases={purchasesOn ? { waiting: waiting.length } : null}
     />
   );
 }

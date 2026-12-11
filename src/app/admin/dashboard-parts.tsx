@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { Inbox, X } from "lucide-react";
-import { ChartCard, StackedColumns, type Series } from "@/components/charts/charts";
+import dynamic from "next/dynamic";
+import type { Series } from "@/components/charts/charts";
+import { Skel } from "@/components/shell/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
 import { PERIODS, PERIOD_LABEL, type Period } from "@/lib/dashboard";
@@ -103,10 +105,12 @@ export function NewRequestsBanner({ count, newest }: { count: number; newest: st
   );
 }
 
-export function JobsRaisedChart({ data, series, subtitle }: { data: Record<string, string | number>[]; series: Series[]; subtitle: string }) {
-  return (
-    <ChartCard title="Jobs raised" subtitle={subtitle} series={series} data={data} categoryKey="period" categoryLabel="Period">
-      {(visible) => <StackedColumns data={data} categoryKey="period" series={visible} />}
-    </ChartCard>
-  );
+// The chart library is large: it loads after the rest of the dashboard.
+const JobsRaisedChartBody = dynamic(() => import("./jobs-raised-chart").then((m) => m.JobsRaisedChartBody), {
+  ssr: false,
+  loading: () => <Skel className="h-[320px] w-full" />,
+});
+
+export function JobsRaisedChart(props: { data: Record<string, string | number>[]; series: Series[]; subtitle: string }) {
+  return <JobsRaisedChartBody {...props} />;
 }

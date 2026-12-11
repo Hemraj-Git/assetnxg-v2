@@ -26,6 +26,8 @@ const plexSans = localFont({
 const plexMono = localFont({
   variable: "--font-plex-mono",
   display: "swap",
+  // Only record IDs use it: fetched when a page shows one, not on every load.
+  preload: false,
   src: [
     { path: "./fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400", style: "normal" },
     { path: "./fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" },

@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import { AppBar, BottomNav } from "@/components/field";
 import { formatTime } from "@/lib/dates";
-import { loadBell } from "@/lib/notifications-server";
+import { loadMyBell } from "@/lib/notifications-server";
 import { requireField } from "../field-context";
 import { FieldSkeleton } from "../field-skeleton";
 import { LiveRefresh } from "../live-refresh";
-import { openWorkCounts } from "../work-counts";
+import { myOpenWorkCounts } from "../work-counts";
 import { CheckedInBanner } from "./checked-in-banner";
 import { DoneToast } from "./done-toast";
 import { OnlineBanner } from "./online-banner";
@@ -24,7 +24,7 @@ export default function TabsLayout({ children }: { children: React.ReactNode }) 
 async function Chrome({ children }: { children: React.ReactNode }) {
   const { ctx, supabase, role } = await requireField();
   const [bell, open, counts] = await Promise.all([
-    loadBell(supabase, ctx.brand.id, ctx.user.id),
+    loadMyBell(ctx.brand.id, ctx.user.id),
     supabase
       .from("room_access_logs")
       .select("checked_in_at, room_id")
@@ -32,7 +32,7 @@ async function Chrome({ children }: { children: React.ReactNode }) {
       .eq("user_id", ctx.user.id)
       .is("checked_out_at", null)
       .maybeSingle(),
-    openWorkCounts(supabase, ctx.brand.id, ctx.user.id),
+    myOpenWorkCounts(ctx.brand.id, ctx.user.id),
   ]);
   const room = open.data ? await supabase.from("rooms").select("name").eq("id", open.data.room_id).maybeSingle() : null;
 

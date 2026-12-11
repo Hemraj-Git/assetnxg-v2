@@ -1,10 +1,10 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requirePlatformAdmin } from "@/lib/auth";
+import { BRAND_TAG, requirePlatformAdmin } from "@/lib/auth";
 import { parseModules } from "@/lib/modules";
 import { clientOrigin, isValidOrgSlug } from "@/lib/org-slug";
 import { requestHost } from "@/lib/request-host";
@@ -149,6 +149,8 @@ export async function createOrganization(_prev: CreateResult, formData: FormData
     p_modules: parseModules(formData.getAll("modules")),
   });
   if (error || !orgId) return fail(error?.message ?? "The client could not be created.");
+  // Its address may have been looked up (and found empty) before it existed.
+  updateTag(BRAND_TAG);
 
   const adminEmail = field(formData, "admin_email").trim();
   let note = "created";
@@ -183,6 +185,7 @@ export async function updateOrganization(orgId: string, _prev: ActionState, form
     p_time_zone: parsed.data.time_zone,
   });
   if (error) return fail(error.message);
+  updateTag(BRAND_TAG);
   refresh();
   return ok("Details saved.");
 }
@@ -202,6 +205,7 @@ export async function setStatus(orgId: string, status: "active" | "suspended"): 
   const { supabase } = await requirePlatformAdmin();
   const { error } = await supabase.rpc("platform_set_status", { p_org: orgId, p_status: status });
   if (error) return fail(error.message);
+  updateTag(BRAND_TAG);
   refresh();
   return ok(status === "suspended" ? "Client paused." : "Client resumed.");
 }
@@ -248,6 +252,7 @@ export async function uploadLogo(
   const { error } = await supabase.rpc("platform_set_logo", { p_org: orgId, p_kind: kind, p_url: data.publicUrl });
   if (error) return fail(error.message);
 
+  updateTag(BRAND_TAG);
   refresh();
   return ok(kind === "wide" ? "Logo updated." : "Logo mark updated.");
 }
@@ -261,6 +266,7 @@ export async function removeLogo(orgId: string, kind: "wide" | "mark"): Promise<
     p_url: null as unknown as string,
   });
   if (error) return fail(error.message);
+  updateTag(BRAND_TAG);
   refresh();
   return ok("Logo removed. The initials show instead.");
 }

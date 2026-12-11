@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { hasBothWorkspaces } from "@/lib/workspace-server";
+import { myPendingApprovals } from "@/lib/approvals-server";
 import { requireField } from "../../field-context";
 import { ProfileView } from "./profile-view";
 
@@ -14,7 +15,7 @@ export default async function ProfilePage() {
   const [profile, membership, waiting] = await Promise.all([
     supabase.from("profiles").select("full_name, email, phone").eq("id", ctx.user.id).maybeSingle(),
     supabase.from("memberships").select("department_id").eq("organization_id", ctx.brand.id).eq("user_id", ctx.user.id).maybeSingle(),
-    purchasesOn ? supabase.rpc("my_pending_approvals", { p_org: ctx.brand.id }) : Promise.resolve({ data: [] }),
+    purchasesOn ? myPendingApprovals(ctx.brand.id).then((data) => ({ data }), () => ({ data: [] })) : Promise.resolve({ data: [] }),
   ]);
   const dept = membership.data?.department_id
     ? await supabase.from("departments").select("name").eq("id", membership.data.department_id).maybeSingle()

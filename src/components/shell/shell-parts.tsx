@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cache, type ReactNode } from "react";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { getBrand, getOrgContext, isConsoleRequest, type Brand } from "@/lib/auth";
 import { initials } from "@/lib/initials";
 import { loadBell } from "@/lib/notifications-server";
 import { canUseAssistant, canUseDesk, deskAccess } from "@/lib/procurement";
-import { countRoleWork } from "@/lib/requisitions-server";
+import { makeQueryClient } from "@/lib/query/client";
+import { qk } from "@/lib/query/keys";
 import { roleSummary } from "@/lib/roles";
+import { loadNavBadges } from "@/lib/shell-server";
 import { createClient } from "@/lib/supabase/server";
 import { getDevice, hasBothWorkspaces } from "@/lib/workspace-server";
 import { formatDate, formatTime } from "@/lib/dates";
@@ -17,7 +20,7 @@ import { CheckedInBar } from "./checked-in-bar";
 import { CommandPalette } from "./command-palette";
 import { CreateMenu } from "./create-menu";
 import { ADMIN_HOME } from "./nav-config";
-import { AssistantPanel } from "./assistant-panel";
+import { AssistantLauncher } from "./assistant-launcher";
 import { NotificationBell } from "./notification-bell";
 import { SideNav } from "./side-nav";
 
@@ -90,19 +93,19 @@ export async function ModuleNav() {
   if (ctx.status !== "ok") return <div className="flex-1" />;
   const access = deskAccess(ctx.roles, ctx.modules);
   if (!ctx.modules.includes("procurement")) return <SideNav modules={ctx.modules} access={access} />;
-  // Heads a department? ("My department"), and how much waits for them.
+  // Heads a department? ("My department"), and how much waits for them. The
+  // badges are a TanStack query from here on (this is its first answer).
   const supabase = await createClient({ orgId: ctx.brand.id });
-  const [headed, waiting, work] = await Promise.all([
+  const [headed, badges] = await Promise.all([
     supabase.from("departments").select("id").eq("organization_id", ctx.brand.id).eq("head_user_id", ctx.user.id).limit(1),
-    supabase.rpc("my_pending_approvals", { p_org: ctx.brand.id }),
-    countRoleWork(supabase, ctx.brand.id, { me: ctx.user.id, roles: ctx.roles }),
+    loadNavBadges(ctx),
   ]);
+  const queries = makeQueryClient();
+  queries.setQueryData(qk.navBadges(ctx.brand.id), badges);
   return (
-    <SideNav
-      modules={ctx.modules}
-      access={{ ...access, hod: (headed.data ?? []).length > 0 }}
-      badges={{ "/admin/procurement": (waiting.data ?? []).length + work }}
-    />
+    <HydrationBoundary state={dehydrate(queries)}>
+      <SideNav modules={ctx.modules} access={{ ...access, hod: (headed.data ?? []).length > 0 }} badgesFor={ctx.brand.id} />
+    </HydrationBoundary>
   );
 }
 
@@ -142,23 +145,23 @@ export async function HeaderActions() {
   const access = deskAccess(ctx.roles, ctx.modules);
   if (!canUseDesk(access)) return null;
 
+  // The bell is a TanStack query from here on; this is its first answer.
   const supabase = await createClient({ orgId: ctx.brand.id });
-  const bell = await loadBell(supabase, ctx.brand.id, ctx.user.id);
+  const queries = makeQueryClient();
+  queries.setQueryData(qk.bell(ctx.brand.id), await loadBell(supabase, ctx.brand.id, ctx.user.id));
 
   return (
-    <>
+    <HydrationBoundary state={dehydrate(queries)}>
       <CommandPalette modules={ctx.modules} access={access} />
       {access.admin && <CreateMenu modules={ctx.modules} />}
-      {ctx.modules.includes("ai_assistant") && canUseAssistant(access) && <AssistantPanel timeZone={ctx.timeZone} />}
+      {ctx.modules.includes("ai_assistant") && canUseAssistant(access) && <AssistantLauncher timeZone={ctx.timeZone} />}
       <NotificationBell
         userId={ctx.user.id}
         orgId={ctx.brand.id}
         timeZone={ctx.timeZone}
-        items={bell.items}
-        unread={bell.unread}
         who={{ admin: access.admin, procurement: access.procurement }}
       />
-    </>
+    </HydrationBoundary>
   );
 }
 

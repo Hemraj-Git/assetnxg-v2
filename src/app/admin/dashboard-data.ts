@@ -5,6 +5,7 @@ import { addDays, dayBoundsUtc } from "@/lib/dates";
 import type { InspectionFact, JobFact, RepairFact, RequestFact } from "@/lib/dashboard";
 import type { AssetStatus } from "@/lib/assets";
 import type { AppModule } from "@/lib/modules";
+import type { BuildingRow, RoomRow } from "@/lib/rooms-in-use";
 import type { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -28,6 +29,8 @@ export type DashboardData = {
   expiring: { id: string; code: string; kind: ContractKind; vendorName: string | null; assetCount: number; daysLeft: number }[] | null;
   /** How far ahead "Expiring soon" looks (the furthest reminder day). */
   expiringWithin: number;
+  /** The client's rooms and buildings, also for "Rooms in use now". */
+  places: { rooms: RoomRow[]; buildings: BuildingRow[] };
 };
 
 /** Everything the dashboard counts: open work, and what was raised or
@@ -46,8 +49,8 @@ export async function loadDashboard(
 
   const [campuses, buildings, rooms, assets, jobs, requests, inspections, repairs, bookings, contracts, vendors, org] = await Promise.all([
     supabase.from("campuses").select("id, name").eq("organization_id", orgId),
-    supabase.from("buildings").select("id, campus_id").eq("organization_id", orgId),
-    supabase.from("rooms").select("id, building_id").eq("organization_id", orgId),
+    supabase.from("buildings").select("id, name, campus_id").eq("organization_id", orgId),
+    supabase.from("rooms").select("id, code, name, building_id").eq("organization_id", orgId),
     supabase.from("assets").select("id, name, status, room_id").eq("organization_id", orgId),
     has("maintenance") || has("housekeeping")
       ? supabase
@@ -143,5 +146,6 @@ export async function loadDashboard(
     contractsEnding,
     expiring,
     expiringWithin,
+    places: { rooms: rooms.data ?? [], buildings: buildings.data ?? [] },
   };
 }

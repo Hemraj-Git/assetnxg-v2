@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   Box,
@@ -47,21 +48,24 @@ import {
   type NotificationItem,
   type NotificationType,
 } from "@/lib/notifications";
+import { applyChange, type BellChange as Change } from "@/lib/bell-state";
+import { bellQuery, type BellData } from "@/lib/query/shell";
+import { qk } from "@/lib/query/keys";
 import { useNotificationChanges } from "@/lib/supabase/use-notification-changes";
 import { staffAlertHref } from "@/lib/workspace";
 import { playChime, unlockAudio, useSoundPreference } from "./use-sound";
 
 // Canvas · Header menus › Notifications (Radix Popover, 380 wide).
-// The list comes from the server (layout); Realtime tells us when it changed
-// and the page refreshes. Mark read / dismiss show at once (useOptimistic) and
-// the Server Action refreshes with the real state.
+// The list is a TanStack query (the layout puts the first answer in the page).
+// Realtime says when it changed: a new notification refreshes the page, since
+// it usually means new work on screen; a read or dismissed one reloads only
+// the bell. Mark read / dismiss show at once and the Server Action saves;
+// nothing else reloads.
 
 export type BellProps = {
   userId: string;
   orgId: string;
   timeZone: string;
-  items: NotificationItem[];
-  unread: number;
   /** Where alerts lead: Admins have every page, other staff their own. */
   who: { admin: boolean; procurement: boolean };
 };
@@ -109,30 +113,14 @@ const EMPTY: Record<NotificationFilter, string> = {
   assigned: "Nothing has been assigned to you.",
 };
 
-type Bell = { items: NotificationItem[]; unread: number };
-type Change = { kind: "read"; ids: string[] } | { kind: "read-all" } | { kind: "dismiss"; id: string };
+type Bell = BellData;
 
-function applyChange(state: Bell, change: Change): Bell {
-  if (change.kind === "read-all") {
-    return { items: state.items.map((n) => ({ ...n, read: true })), unread: 0 };
-  }
-  if (change.kind === "read") {
-    const hits = state.items.filter((n) => !n.read && change.ids.includes(n.id)).length;
-    return {
-      items: state.items.map((n) => (change.ids.includes(n.id) ? { ...n, read: true } : n)),
-      unread: Math.max(0, state.unread - hits),
-    };
-  }
-  const gone = state.items.find((n) => n.id === change.id);
-  return {
-    items: state.items.filter((n) => n.id !== change.id),
-    unread: Math.max(0, state.unread - (gone && !gone.read ? 1 : 0)),
-  };
-}
+const NONE: Bell = { items: [], unread: 0 };
 
-export function NotificationBell({ userId, orgId, timeZone, items, unread, who }: BellProps) {
+export function NotificationBell({ userId, orgId, timeZone, who }: BellProps) {
   const router = useRouter();
-  const [bell, change] = useOptimistic<Bell, Change>({ items, unread }, applyChange);
+  const queryClient = useQueryClient();
+  const bell = useQuery(bellQuery(orgId)).data ?? NONE;
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [filter, setFilter] = useState<NotificationFilter>("all");
@@ -151,22 +139,28 @@ export function NotificationBell({ userId, orgId, timeZone, items, unread, who }
     };
   }, [soundOn]);
 
-  // Live updates: any change to this person's notifications refreshes the
-  // page data. Rows for their other clients are ignored here (and the server
-  // only ever lists this client's).
+  // Live updates. Rows for their other clients are ignored by the hook (and
+  // the server only ever lists this client's).
   const refreshTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(refreshTimer.current), []);
   useNotificationChanges(userId, orgId, (change) => {
     if (change === "INSERT" && soundRef.current) playChime();
-    clearTimeout(refreshTimer.current);
-    refreshTimer.current = setTimeout(() => router.refresh(), 250);
+    if (change === "INSERT" || change === "RECONNECTED") {
+      // New work may be on screen: refresh the page (the bell comes with it).
+      clearTimeout(refreshTimer.current);
+      refreshTimer.current = setTimeout(() => router.refresh(), 250);
+    } else {
+      // Read or dismissed (here or on another device): only the bell. If it is
+      // already reloading, that answer will do.
+      void queryClient.invalidateQueries({ queryKey: qk.bell(orgId) }, { cancelRefetch: false });
+    }
   });
 
+  /** Show the change at once, then save it. If saving fails, reload the bell
+   *  so it shows the real state again. */
   function run(c: Change, action: () => Promise<void>) {
-    startTransition(async () => {
-      change(c);
-      await action();
-    });
+    queryClient.setQueryData<Bell>(qk.bell(orgId), (old) => applyChange(old ?? NONE, c));
+    action().catch(() => queryClient.invalidateQueries({ queryKey: qk.bell(orgId) }));
   }
 
   const badge = unreadBadge(bell.unread);
@@ -216,7 +210,7 @@ export function NotificationBell({ userId, orgId, timeZone, items, unread, who }
             variant="ghost"
             size="sm"
             disabled={bell.unread === 0}
-            onClick={() => run({ kind: "read-all" }, markAllNotificationsRead)}
+            onClick={() => run({ kind: "read-all" }, () => markAllNotificationsRead({ quiet: true }))}
           >
             <CheckCheck aria-hidden />
             Mark all read
@@ -271,10 +265,10 @@ export function NotificationBell({ userId, orgId, timeZone, items, unread, who }
                       timeZone={timeZone}
                       onOpen={() => {
                         setOpen(false);
-                        if (!n.read) run({ kind: "read", ids: [n.id] }, () => markNotificationsRead([n.id]));
+                        if (!n.read) run({ kind: "read", ids: [n.id] }, () => markNotificationsRead([n.id], { quiet: true }));
                       }}
-                      onMarkRead={() => run({ kind: "read", ids: [n.id] }, () => markNotificationsRead([n.id]))}
-                      onDismiss={() => run({ kind: "dismiss", id: n.id }, () => dismissNotification(n.id))}
+                      onMarkRead={() => run({ kind: "read", ids: [n.id] }, () => markNotificationsRead([n.id], { quiet: true }))}
+                      onDismiss={() => run({ kind: "dismiss", id: n.id }, () => dismissNotification(n.id, { quiet: true }))}
                     />
                   ))}
                 </ul>

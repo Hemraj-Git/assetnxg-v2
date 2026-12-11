@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { BellRing, KeyRound, LifeBuoy, LogOut, Monitor, Moon, Smartphone, Sun, Volume2 } from "lucide-react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
+import { clearQueryCache } from "@/components/query-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Captcha, useCaptchaGate } from "@/components/ui/captcha";
@@ -159,6 +160,8 @@ export function AccountMenu({ account, about, canSwitch = false }: { account: Ac
             disabled={signingOut}
             onSelect={(e) => {
               e.preventDefault();
+              // Nothing kept in the browser outlives the session.
+              clearQueryCache();
               startSignOut(() => signOut());
             }}
           >

@@ -4,6 +4,7 @@ import { ChevronRight, ClipboardCheck, DoorOpen, Inbox, ScanLine, ShoppingCart, 
 import { Card, CardTitle } from "@/components/field";
 import { formatDate, todayIso } from "@/lib/dates";
 import { cn } from "cn";
+import { myPendingApprovals } from "@/lib/approvals-server";
 import { requireField } from "../../field-context";
 
 export const metadata: Metadata = { title: "Home" };
@@ -18,7 +19,7 @@ export default async function HomePage() {
   const purchases = ctx.modules.includes("procurement");
   const inspections = ctx.modules.includes("inspections");
   const [waiting, due] = await Promise.all([
-    purchases ? supabase.rpc("my_pending_approvals", { p_org: ctx.brand.id }) : Promise.resolve({ data: [] }),
+    purchases ? myPendingApprovals(ctx.brand.id).then((data) => ({ data }), () => ({ data: [] })) : Promise.resolve({ data: [] }),
     inspections
       ? supabase
           .from("inspections")

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { Skel } from "@/components/shell/page-skeleton";
 import { GroupBars, KpiTile, StageBar } from "@/components/charts/figures";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Panel } from "@/components/ui/panel";
@@ -32,8 +34,9 @@ export default async function ProcurementDashboardPage() {
   if (!access.procurement && !access.admin) return <StaffOverview input={input} events={events} currency={currency} timeZone={ctx.timeZone} />;
   // The financial year so far (from 1 April), by department (owner, 28-11-2026).
   const fyStart = Number(today.slice(5, 7)) >= 4 ? `${today.slice(0, 4)}-04-01` : `${Number(today.slice(0, 4)) - 1}-04-01`;
-  const analytics = await loadProcurementAnalytics(supabase, ctx.brand.id, ctx.timeZone, fyStart, today);
-  const departments = byDepartment(analytics.requisitions, analytics.lines).filter((d) => d.total > 0);
+  // Started now, shown in its own Suspense below: the rest of the page
+  // doesn't wait for the year's figures.
+  const analytics = loadProcurementAnalytics(supabase, ctx.brand.id, ctx.timeZone, fyStart, today);
   const tiles = waitingTiles(input);
   const stages = pipeline(input.requisitions);
   const open = stages.reduce((s, p) => s + p.value, 0);
@@ -101,19 +104,27 @@ export default async function ProcurementDashboardPage() {
           ) : undefined
         }
       >
-        {departments.length === 0 ? (
-          <p className="text-small text-text-3">Nothing sent to vendors yet this financial year.</p>
-        ) : (
-          <GroupBars
-            label="Department"
-            parts={["Assets", "Consumables", "Services"]}
-            rows={departments.map((d) => ({ key: d.department, label: d.department, values: [d.asset, d.consumable, d.service] }))}
-            format={(n) => `${currency} ${formatAmount(n)}`}
-          />
-        )}
+        <Suspense fallback={<Skel className="h-32 w-full" />}>
+          <DepartmentBars analytics={analytics} currency={currency} />
+        </Suspense>
       </Panel>
 
       <LatestSteps events={events} timeZone={ctx.timeZone} />
     </PageBody>
+  );
+}
+
+/** The year's orders by department, once the figures arrive. */
+async function DepartmentBars({ analytics, currency }: { analytics: ReturnType<typeof loadProcurementAnalytics>; currency: string }) {
+  const { requisitions, lines } = await analytics;
+  const departments = byDepartment(requisitions, lines).filter((d) => d.total > 0);
+  if (departments.length === 0) return <p className="text-small text-text-3">Nothing sent to vendors yet this financial year.</p>;
+  return (
+    <GroupBars
+      label="Department"
+      parts={["Assets", "Consumables", "Services"]}
+      rows={departments.map((d) => ({ key: d.department, label: d.department, values: [d.asset, d.consumable, d.service] }))}
+      format={(n) => `${currency} ${formatAmount(n)}`}
+    />
   );
 }

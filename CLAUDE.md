@@ -44,6 +44,11 @@ AssetNXG is a facility and asset management system (CAFM / CMMS) sold to institu
 - **UI:**
   - Tailwind v4 + shadcn/ui (Radix), TanStack Table and Query, React Hook Form + Zod, Recharts, lucide-react, date-fns.
   - Design tokens from the Claude Design canvas.
+- **Data in the browser (TanStack Query, owner 11-12-2026):**
+  - Reads go through `GET /api/q/…` route handlers built with `apiRoute()` (`src/lib/query/route.ts`). They reuse the server loaders with the user's session, so RLS and the loaders' own rules apply; the browser never queries Supabase for data.
+  - Keys are built only in `src/lib/query/keys.ts` and start with `["org", orgId]`. The cache is cleared on sign-out.
+  - The server puts a query's first answer in the page (`setQueryData` + `<HydrationBoundary>`); saving stays in Server Actions, followed by `invalidateQueries` on the affected keys.
+  - Never use a Server Action as a `queryFn`.
 - **Background work:** pg_cron + Supabase Edge Functions for reminders, overdue checks and auto check-out.
 - **Notifications:** an in-app table with Realtime, Web Push and email.
   - Rows are written only by `private.notify()` (from triggers and cron); people may only mark their own read or dismissed.

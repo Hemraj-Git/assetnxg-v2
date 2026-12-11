@@ -30,8 +30,8 @@ import { cn } from "cn";
 
 const EXAMPLES = ["Which jobs are overdue?", "What warranties or AMCs end in the next 60 days?", "Which store items are low?", "Give me last month's numbers."];
 
-export function AssistantPanel({ timeZone }: { timeZone: string }) {
-  const [open, setOpen] = useState(false);
+export function AssistantPanel({ timeZone, initiallyOpen = false }: { timeZone: string; initiallyOpen?: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen);
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");

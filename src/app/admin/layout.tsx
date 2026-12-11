@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { QueryProvider } from "@/components/query-provider";
 import { AppShell } from "@/components/shell/app-shell";
 import {
   AdminGate,
@@ -15,9 +16,11 @@ import { SectionErrorBoundary } from "@/components/ui/error-fallback";
 
 // The shell (sidebar, header, navigation) prerenders as the static frame;
 // everything that depends on the host or session streams in behind its own
-// Suspense boundary.
+// Suspense boundary. TanStack Query holds the data the browser keeps
+// between pages (CLAUDE.md, Architecture).
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
+    <QueryProvider>
     <AppShell
       brandWide={
         <Suspense fallback={<Skel className="h-8 w-40" />}>
@@ -58,5 +61,6 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         </Suspense>
       </SectionErrorBoundary>
     </AppShell>
+    </QueryProvider>
   );
 }
