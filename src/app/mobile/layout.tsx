@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
+import { QueryProvider } from "@/components/query-provider";
 import { DesktopRail, DesktopRailPlaceholder } from "./desktop-rail";
 import { DeviceGate } from "./device-gate";
 import { FieldSkeleton } from "./field-skeleton";
@@ -25,6 +26,7 @@ const READING_WIDTH = "lg:[&_main:not([data-wide])>*]:mx-auto lg:[&_main:not([da
 
 export default function FieldLayout({ children }: LayoutProps<"/mobile">) {
   return (
+    <QueryProvider>
     <div className="flex h-dvh justify-center bg-bg font-sans text-text lg:justify-start">
       <Suspense fallback={<DesktopRailPlaceholder />}>
         <DesktopRail />
@@ -37,5 +39,6 @@ export default function FieldLayout({ children }: LayoutProps<"/mobile">) {
         </Suspense>
       </div>
     </div>
+    </QueryProvider>
   );
 }
