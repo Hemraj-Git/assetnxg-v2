@@ -20,6 +20,9 @@ import { DateField,
   WorkStatusPill,
 } from "@/components/field";
 import { usePhotoSlots } from "@/components/field/use-photo-slots";
+import { useWatch, type Path } from "react-hook-form";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { fieldJobSchema, type FieldJobContext, type FieldJobValues } from "@/lib/schemas/field-job";
 import { formatDate, parseDisplayDate } from "@/lib/dates";
 import { draftProblems, floorText, jobDateText, JOB_KIND, preventiveLock, type DraftField, type SaveIntent } from "@/lib/field-jobs";
 import { formatAmount } from "@/lib/money";
@@ -110,19 +113,50 @@ export function JobForm({
   const [toast, setToast] = useState<{ text: string; tone: "success" | "error" } | null>(null);
   const showError = useCallback((text: string) => setToast({ text, tone: "error" }), [setToast]);
   const [vendors, setVendors] = useState(initialVendors);
-  const [doneBy, setDoneBy] = useState(job.doneBy);
-  const [responses, setResponses] = useState<Record<string, Answer>>(() => Object.fromEntries(items.map((i) => [i.key, { ...job.responses[i.key] }])));
-  const [remarks, setRemarks] = useState(job.remarks);
-  const [diagnosis, setDiagnosis] = useState(job.diagnosis);
-  const [solution, setSolution] = useState(job.solution);
-  const [parts, setParts] = useState<Part[]>(job.parts);
-  const [vendorId, setVendorId] = useState(job.vendorId);
-  const [ticket, setTicket] = useState(job.vendorTicketNo);
-  const [engineer, setEngineer] = useState(job.vendorTechName);
-  const [engineerPhone, setEngineerPhone] = useState(job.vendorTechPhone);
-  const [visitDate, setVisitDate] = useState(formatDate(job.vendorServiceOn ?? today));
-  const [cost, setCost] = useState(job.vendorCost === null ? "" : String(job.vendorCost));
-  const [vendorRemarks, setVendorRemarks] = useState(job.vendorRemarks);
+  // Everything typed is one React Hook Form; what stops a save is in
+  // src/lib/schemas/field-job.ts (with the photos, passed in below).
+  const live: { ctx: FieldJobContext } = {
+    ctx: { kind: job.kind, startPhoto: "", completionPhoto: "", uploading: 0, failed: 0, stillOut: null, intent: "progress" },
+  };
+  const form = useZodForm<FieldJobValues>(fieldJobSchema(() => live.ctx), {
+    doneBy: job.doneBy,
+    responses: Object.fromEntries(items.map((i) => [i.key, { ...job.responses[i.key] }])),
+    remarks: job.remarks,
+    diagnosis: job.diagnosis,
+    solution: job.solution,
+    parts: job.parts,
+    vendorId: job.vendorId,
+    ticket: job.vendorTicketNo,
+    engineer: job.vendorTechName,
+    engineerPhone: job.vendorTechPhone,
+    visitDate: formatDate(job.vendorServiceOn ?? today),
+    cost: job.vendorCost === null ? "" : String(job.vendorCost),
+    vendorRemarks: job.vendorRemarks,
+  });
+  const values = useWatch({ control: form.control }) as FieldJobValues;
+  /** A setter for one value, like useState's (a value or an update). */
+  function setter<K extends keyof FieldJobValues>(k: K) {
+    return (next: FieldJobValues[K] | ((prev: FieldJobValues[K]) => FieldJobValues[K])) => {
+      const value = typeof next === "function" ? (next as (prev: FieldJobValues[K]) => FieldJobValues[K])(form.getValues(k as Path<FieldJobValues>) as FieldJobValues[K]) : next;
+      form.setValue(k as Path<FieldJobValues>, value as never, { shouldDirty: true });
+    };
+  }
+  const { doneBy, remarks, diagnosis, solution, vendorId, ticket, engineer, engineerPhone, visitDate, cost, vendorRemarks } = values;
+  const responses = values.responses as Record<string, Answer>;
+  const parts = values.parts as Part[];
+  const setDoneBy = setter("doneBy");
+  const setResponses = setter("responses") as (next: (prev: Record<string, Answer>) => Record<string, Answer>) => void;
+  const setRemarks = setter("remarks");
+  const setDiagnosis = setter("diagnosis");
+  const setSolution = setter("solution");
+  const setParts = setter("parts") as (p: Part[]) => void;
+  const setVendorId = setter("vendorId");
+  const setTicket = setter("ticket");
+  const setEngineer = setter("engineer");
+  const setEngineerPhone = setter("engineerPhone");
+  const setVisitDate = setter("visitDate");
+  const setCost = setter("cost");
+  const setVendorRemarks = setter("vendorRemarks");
   const target = useMemo(() => ({ table: "work_orders" as const, recordId: job.id }), [job.id]);
   const photos = usePhotoSlots(
     target,
@@ -156,9 +190,13 @@ export function JobForm({
   const problems = attempt ? draftProblems(draft, attempt) : [];
   const err = (f: DraftField) => problems.find((p) => p.field === f)?.message;
 
+  live.ctx = { ...draft, kind: job.kind, intent: attempt ?? "progress" };
+
   const tryIntent = (intent: SaveIntent) => {
     setAttempt(intent);
-    const found = draftProblems(draft, intent);
+    // The schema's rules for this intent (the same as draftProblems).
+    const checked = fieldJobSchema(() => ({ ...live.ctx, intent })).safeParse(form.getValues());
+    const found = checked.success ? [] : checked.error.issues.map((i) => ({ field: String(i.path[0]) }));
     if (found.length) {
       document.getElementById(`wo-${found[0].field}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;

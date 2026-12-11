@@ -1,6 +1,10 @@
 "use client";
 
 import { useActionState, useState, useTransition, type ReactNode } from "react";
+import { FormProvider } from "react-hook-form";
+import { FormCheckList, FormSelect, FormText } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { clientDetailsSchema, inviteAdminSchema, modulesSchema, type ClientDetailsValues, type InviteAdminValues, type ModulesValues } from "@/lib/schemas/console";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CheckboxRow, FormMessage, SelectField, TextField } from "@/components/ui/field";
+import { FormMessage } from "@/components/ui/field";
 import { AccountDetailsDialog } from "@/components/ui/account-details-dialog";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { initials } from "@/lib/initials";
@@ -72,22 +76,35 @@ function Result({ state }: { state: ActionState }) {
 // ───────────── Details ─────────────
 
 export function DetailsPanel({ client }: { client: ConsoleClient }) {
-  const [state, action, pending] = useActionState(updateOrganization.bind(null, client.id), initial);
+  const form = useZodForm<ClientDetailsValues>(clientDetailsSchema, {
+    name: client.name,
+    shortName: client.shortName,
+    timeZone: client.timeZone,
+    currency: client.currency,
+    locale: client.locale,
+  });
+  const [state, setState] = useState<ActionState>(initial);
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) => start(async () => setState(await updateOrganization(client.id, v))));
   return (
     <Panel title="Details">
-      <form action={action} className="flex flex-col gap-4" noValidate>
-        <TextField label="Name" name="name" required defaultValue={client.name} />
-        <TextField label="Short name" name="short_name" required defaultValue={client.shortName} />
-        <SelectField label="Time zone" name="time_zone" defaultValue={client.timeZone} options={withCurrent(TIME_ZONES, client.timeZone)} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField label="Currency" name="currency" defaultValue={client.currency} options={withCurrent(CURRENCIES, client.currency)} />
-          <SelectField label="Language and formats" name="locale" defaultValue={client.locale} options={withCurrent(LOCALES, client.locale)} />
-        </div>
-        <Result state={state} />
-        <div>
-          <Button type="submit" loading={pending}>Save details</Button>
-        </div>
-      </form>
+      <FormProvider {...form}>
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <FormText label="Name" name="name" required />
+          <FormText label="Short name" name="shortName" required />
+          <FormSelect label="Time zone" name="timeZone" options={withCurrent(TIME_ZONES, client.timeZone)} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormSelect label="Currency" name="currency" options={withCurrent(CURRENCIES, client.currency)} />
+            <FormSelect label="Language and formats" name="locale" options={withCurrent(LOCALES, client.locale)} />
+          </div>
+          <Result state={state} />
+          <div>
+            <Button type="submit" loading={pending}>
+              Save details
+            </Button>
+          </div>
+        </form>
+      </FormProvider>
     </Panel>
   );
 }
@@ -100,30 +117,29 @@ function withCurrent(options: readonly { value: string; label: string }[], curre
 // ───────────── Modules ─────────────
 
 export function ModulesPanel({ client }: { client: ConsoleClient }) {
-  const [state, action, pending] = useActionState(setModules.bind(null, client.id), initial);
+  const form = useZodForm<ModulesValues>(modulesSchema, { modules: [...client.modules] });
+  const [state, setState] = useState<ActionState>(initial);
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) => start(async () => setState(await setModules(client.id, v))));
   return (
-    <Panel
-      title="Modules"
-      description="Switched-off modules disappear from the client's menu, and the database refuses their data."
-    >
-      <form action={action} className="flex flex-col gap-4">
-        <div className="grid gap-2">
-          {ALL_MODULES.map((m) => (
-            <CheckboxRow
-              key={m}
-              name="modules"
-              value={m}
-              title={MODULE_INFO[m].label}
-              description={MODULE_INFO[m].description}
-              defaultChecked={client.modules.includes(m)}
-            />
-          ))}
-        </div>
-        <Result state={state} />
-        <div>
-          <Button type="submit" loading={pending}>Save modules</Button>
-        </div>
-      </form>
+    <Panel title="Modules" description="Switched-off modules disappear from the client's menu, and the database refuses their data.">
+      <FormProvider {...form}>
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <FormCheckList
+            name="modules"
+            boxed
+            className="sm:grid-cols-1"
+            legend={<span className="sr-only">Modules</span>}
+            options={ALL_MODULES.map((m) => ({ value: m, label: MODULE_INFO[m].label, description: MODULE_INFO[m].description }))}
+          />
+          <Result state={state} />
+          <div>
+            <Button type="submit" loading={pending}>
+              Save modules
+            </Button>
+          </div>
+        </form>
+      </FormProvider>
     </Panel>
   );
 }
@@ -209,7 +225,16 @@ function LogoSlot({
 // ───────────── Admins ─────────────
 
 export function AdminsPanel({ client }: { client: ConsoleClient }) {
-  const [state, action, pending] = useActionState(inviteAdmin.bind(null, client.id, client.slug), initial as AdminResult);
+  const form = useZodForm<InviteAdminValues>(inviteAdminSchema, { email: "" });
+  const [state, setState] = useState<AdminResult>(initial);
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const r = await inviteAdmin(client.id, client.slug, v);
+      setState(r);
+      if (!r.error) form.reset({ email: "" });
+    }),
+  );
   // The modal closes on Done; the next result (a new object) opens it again.
   const [shown, setShown] = useState<AdminResult | null>(null);
   return (
@@ -223,21 +248,25 @@ export function AdminsPanel({ client }: { client: ConsoleClient }) {
         </>
       }
     >
-      <form action={action} className="flex flex-col gap-4" noValidate>
-        <TextField
-          label="Add an Admin"
-          name="email"
-          type="email"
-          required
-          autoComplete="off"
-          placeholder="name@client.edu"
-          help="With an AssetNXG account already, they get access straight away. Otherwise their account is made with a temporary password, sent by email; they choose their own when they first sign in. Enter someone again to send a new temporary password."
-        />
-        <Result state={state} />
-        <div>
-          <Button type="submit" loading={pending}>Add</Button>
-        </div>
-      </form>
+      <FormProvider {...form}>
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <FormText
+            label="Add an Admin"
+            name="email"
+            type="email"
+            required
+            autoComplete="off"
+            placeholder="name@client.edu"
+            help="With an AssetNXG account already, they get access straight away. Otherwise their account is made with a temporary password, sent by email; they choose their own when they first sign in. Enter someone again to send a new temporary password."
+          />
+          <Result state={state} />
+          <div>
+            <Button type="submit" loading={pending}>
+              Add
+            </Button>
+          </div>
+        </form>
+      </FormProvider>
       {state.account && shown !== state && <AccountDetailsDialog account={state.account} onClose={() => setShown(state)} />}
     </Panel>
   );

@@ -7,6 +7,8 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Captcha, useCaptchaGate } from "@/components/ui/captcha";
 import { inputClass } from "@/components/ui/field";
+import { useNativeZodForm } from "@/components/form/use-native-zod-form";
+import { resetRequestSchema, type ResetRequestValues } from "@/lib/schemas/auth";
 import { requestPasswordReset, type ResetState } from "./actions";
 
 const initial: ResetState = { error: null, sentTo: null, sentAt: null, email: "" };
@@ -28,6 +30,9 @@ export function ResetRequestForm({
 }) {
   const [state, action, pending] = useActionState(requestPasswordReset, initial);
   const gate = useCaptchaGate();
+  // React Hook Form checks the email before the post (src/lib/schemas/auth.ts).
+  const { form, guard } = useNativeZodForm<ResetRequestValues>(resetRequestSchema, { email: state.email }, { answer: state, after: () => ({ email: state.email }) });
+  const emailError = form.formState.errors.email?.message;
   // Clock for the resend countdown. 0 until the first tick (never read the
   // clock while rendering: Next.js prerenders this page).
   const [now, setNow] = useState(0);
@@ -70,7 +75,14 @@ export function ResetRequestForm({
   }
 
   return (
-    <form action={action} onSubmit={gate.onSubmit} className="flex flex-col gap-5" noValidate>
+    <form
+      action={action}
+      onSubmit={(e) => {
+        if (guard(e)) gate.onSubmit(e);
+      }}
+      className="flex flex-col gap-5"
+      noValidate
+    >
       <Link href="/sign-in" className="flex items-center gap-1 text-small">
         <ChevronLeft aria-hidden className="size-3.5" /> Back to sign in
       </Link>
@@ -86,15 +98,19 @@ export function ResetRequestForm({
         </label>
         <input
           id="email"
-          name="email"
           type="email"
           autoComplete="username"
           required
-          defaultValue={state.email}
-          aria-invalid={!!state.error || undefined}
-          aria-describedby={state.error ? "reset-error" : undefined}
+          aria-invalid={!!state.error || !!emailError || undefined}
+          aria-describedby={state.error ? "reset-error" : emailError ? "email-error" : undefined}
           className={`${inputClass} h-11`}
+          {...form.register("email")}
         />
+        {emailError && (
+            <p id="email-error" className="text-xs leading-4 font-medium text-danger dark:text-danger-ink">
+              {emailError}
+            </p>
+          )}
       </div>
       <Captcha action="reset_password" resetKey={state} onReady={gate.onReady} waiting={gate.waiting} />
       <Button type="submit" size="lg" className="h-11 w-full" loading={pending || gate.waiting}>

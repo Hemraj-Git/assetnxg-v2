@@ -17,6 +17,9 @@ import {
   WorkStatusPill,
 } from "@/components/field";
 import { usePhotoSlots } from "@/components/field/use-photo-slots";
+import { useWatch } from "react-hook-form";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { fieldInspectionSchema, type FieldInspectionContext, type FieldInspectionValues } from "@/lib/schemas/field";
 import { formatDate } from "@/lib/dates";
 import { inspectionLock, inspectionProblems, type CheckpointAnswer } from "@/lib/field-inspections";
 import { jobDateText } from "@/lib/field-jobs";
@@ -59,10 +62,18 @@ export function ConductForm({ inspection: i, today, backHref }: { inspection: Da
   const readOnly = finished || !!lock;
   const [toast, setToast] = useState<string | null>(null);
   const onInvalid = useCallback((t: string) => setToast(t), [setToast]);
-  const [answers, setAnswers] = useState<Record<string, CheckpointAnswer>>(() =>
-    Object.fromEntries(i.checklist.map((c) => [c.key, { value: i.answers[c.key]?.value as CheckpointAnswer["value"], remarks: i.answers[c.key]?.remarks ?? "" }])),
-  );
-  const [remarks, setRemarks] = useState(i.remarks);
+  // The answers and remarks are one React Hook Form; what stops a submit is
+  // in src/lib/schemas/field.ts (with the photos, passed in below).
+  const live: { ctx: FieldInspectionContext } = { ctx: { items: i.checklist, photos: {}, startPhoto: false, endPhoto: false, uploading: 0, failed: 0 } };
+  const form = useZodForm<FieldInspectionValues>(fieldInspectionSchema(() => live.ctx), {
+    answers: Object.fromEntries(i.checklist.map((c) => [c.key, { value: i.answers[c.key]?.value as CheckpointAnswer["value"], remarks: i.answers[c.key]?.remarks ?? "" }])),
+    remarks: i.remarks,
+  });
+  const answers = (useWatch({ control: form.control, name: "answers" }) ?? {}) as Record<string, CheckpointAnswer>;
+  const remarks = useWatch({ control: form.control, name: "remarks" }) ?? "";
+  const setRemarks = (v: string) => form.setValue("remarks", v, { shouldDirty: true });
+  const setAnswers = (next: (prev: Record<string, CheckpointAnswer>) => Record<string, CheckpointAnswer>) =>
+    form.setValue("answers", next(form.getValues("answers") as Record<string, CheckpointAnswer>), { shouldDirty: true });
   const target = useMemo(() => ({ table: "inspections" as const, recordId: i.id }), [i.id]);
   const photos = usePhotoSlots(
     target,
@@ -102,9 +113,12 @@ export function ConductForm({ inspection: i, today, backHref }: { inspection: Da
       router.push(`${backHref}?done=${encodeURIComponent(r.success ?? "Saved.")}`);
     });
   };
+  live.ctx = { items: draft.items, photos: draft.photos, startPhoto: draft.startPhoto, endPhoto: draft.endPhoto, uploading: draft.uploading, failed: draft.failed };
   const trySubmit = () => {
     setAttempt(true);
-    const found = inspectionProblems(draft);
+    // The schema's rules (the same as inspectionProblems).
+    const checked = fieldInspectionSchema(() => live.ctx).safeParse(form.getValues());
+    const found = checked.success ? [] : checked.error.issues.map((x) => ({ field: String(x.path[0]) }));
     if (found.length) {
       document.getElementById(`insp-${found[0].field}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;

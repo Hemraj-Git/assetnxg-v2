@@ -1,9 +1,9 @@
 "use server";
 
-import { z } from "zod";
 import { CAPTCHA_MESSAGE, captchaToken, isCaptchaError } from "@/lib/captcha";
 import { maskEmail } from "@/lib/mask-email";
 import { requestOrigin } from "@/lib/request-origin";
+import { resetRequestSchema } from "@/lib/schemas/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export type ResetState = { error: string | null; sentTo: string | null; sentAt: number | null; email: string };
@@ -13,8 +13,10 @@ export type ResetState = { error: string | null; sentTo: string | null; sentAt: 
 // The link lands on /auth/confirm (this client's address), then /set-password.
 export async function requestPasswordReset(_prev: ResetState, formData: FormData): Promise<ResetState> {
   const raw = String(formData.get("email") ?? "").trim().toLowerCase();
-  const email = z.email().safeParse(raw);
-  if (!email.success) return { error: "Enter your email address.", sentTo: null, sentAt: null, email: raw };
+  // The same rule as the form (src/lib/schemas/auth.ts).
+  const checked = resetRequestSchema.safeParse({ email: raw });
+  if (!checked.success) return { error: "Enter your email address.", sentTo: null, sentAt: null, email: raw };
+  const email = { data: raw };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email.data, {

@@ -2,13 +2,17 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { CalendarClock, PackageCheck, Truck } from "lucide-react";
-import { DateField, BottomSheet, Button, Card, CardTitle, PhotoCapture, SegmentedControl, SelectField, TextAreaField, TextButton, TextField, Timeline } from "@/components/field";
+import { BottomSheet, Button, Card, CardTitle, PhotoCapture, SegmentedControl, TextButton, Timeline } from "@/components/field";
 import { usePhotoSlots } from "@/components/field/use-photo-slots";
 import { addDays, formatDate } from "@/lib/dates";
 import { expectedBackText } from "@/lib/field-jobs";
 import { formatAmount } from "@/lib/money";
 import { OUTCOME_LABEL, type RepairOutcome } from "@/lib/outside-repairs";
 import { cn } from "cn";
+import { FormProvider, useWatch } from "react-hook-form";
+import { PhoneDate, PhoneSelect, PhoneText, PhoneTextArea } from "@/components/form/phone-fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { expectedBackSchema, returnRepairSchema, sendRepairSchema, type ExpectedBackValues, type ReturnRepairValues, type SendRepairValues } from "@/lib/schemas/repair";
 import { sendOutFromJob, updateRepairFromJob } from "../actions";
 import { StepError, type VendorOption } from "./sections";
 
@@ -127,49 +131,70 @@ export function RepairCard({
 }
 
 function SendSheet({ jobId, vendors, today, onClose, onDone, onError }: { jobId: string; vendors: VendorOption[]; today: string; onClose: () => void; onDone: (t: string) => void; onError: (t: string) => void }) {
-  const [scope, setScope] = useState<"component" | "complete_asset">("component");
-  const [component, setComponent] = useState("");
-  const [fault, setFault] = useState("");
-  const [sentBy, setSentBy] = useState<"technician" | "vendor">("technician");
-  const [vendorId, setVendorId] = useState("");
-  const [sentOn, setSentOn] = useState(formatDate(today));
-  const [backOn, setBackOn] = useState(formatDate(addDays(today, 7)));
-  const [ref, setRef] = useState("");
-  const [estimate, setEstimate] = useState("");
+  // The same rules as the desk's "Send outside for repair" (src/lib/schemas/repair.ts).
+  const form = useZodForm<SendRepairValues>(sendRepairSchema, {
+    workOrderId: jobId,
+    scope: "component",
+    componentName: "",
+    fault: "",
+    vendorId: "",
+    sentBy: "technician",
+    sentOn: formatDate(today),
+    expectedBackOn: formatDate(addDays(today, 7)),
+    dispatchRef: "",
+    vendorRef: "",
+    estimatedCost: "",
+  });
+  const scope = useWatch({ control: form.control, name: "scope" });
+  const sentBy = useWatch({ control: form.control, name: "sentBy" });
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const target = useMemo(() => ({ table: "work_orders" as const, recordId: jobId }), [jobId]);
   const photos = usePhotoSlots(target, {}, onError);
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const r = await sendOutFromJob(jobId, { ...v, photo: photos.pathOf("dispatch") });
+      if (r.error) setError(r.error);
+      else onDone(r.success ?? "Recorded.");
+    }),
+  );
   return (
     <BottomSheet title="Send for outside repair" onClose={onClose} preventClose={busy}>
       {photos.input}
       <h2 className="m-0 text-[22px] font-bold">Send for outside repair</h2>
-      <SegmentedControl label="What was sent" value={scope} onChange={setScope} options={[{ value: "component", label: "A part" }, { value: "complete_asset", label: "The whole asset" }]} />
-      {scope === "component" ? <TextField label="Part" required maxLength={120} value={component} onChange={(e) => setComponent(e.target.value)} placeholder="e.g. Compressor, PCB, motor" /> : null}
-      <TextAreaField label="Fault" rows={2} maxLength={1000} value={fault} onChange={(e) => setFault(e.target.value)} />
-      <SelectField label="Vendor" required placeholder="Choose the vendor" value={vendorId} onChange={(e) => setVendorId(e.target.value)} options={vendors.map((v) => ({ value: v.id, label: v.name }))} />
-      <SegmentedControl label="How it went" value={sentBy} onChange={setSentBy} options={[{ value: "technician", label: "I took it" }, { value: "vendor", label: "Vendor collected" }]} />
-      <div className="grid grid-cols-2 gap-3">
-        <DateField label="Sent on" value={sentOn} onChange={setSentOn} />
-        <DateField label="Expected back" value={backOn} onChange={setBackOn} />
-      </div>
-      <TextField label="Gate pass / challan no." maxLength={60} value={ref} onChange={(e) => setRef(e.target.value)} />
-      <TextField label="Estimated cost (₹)" inputMode="decimal" value={estimate} onChange={(e) => setEstimate(e.target.value)} />
+      <FormProvider {...form}>
+        <SegmentedControl
+          label="What was sent"
+          value={scope}
+          onChange={(x) => form.setValue("scope", x)}
+          options={[
+            { value: "component", label: "A part" },
+            { value: "complete_asset", label: "The whole asset" },
+          ]}
+        />
+        {scope === "component" ? <PhoneText name="componentName" label="Part" required maxLength={120} placeholder="e.g. Compressor, PCB, motor" /> : null}
+        <PhoneTextArea name="fault" label="Fault" rows={2} maxLength={1000} />
+        <PhoneSelect name="vendorId" label="Vendor" required placeholder="Choose the vendor" options={vendors.map((v) => ({ value: v.id, label: v.name }))} />
+        <SegmentedControl
+          label="How it went"
+          value={sentBy}
+          onChange={(x) => form.setValue("sentBy", x)}
+          options={[
+            { value: "technician", label: "I took it" },
+            { value: "vendor", label: "Vendor collected" },
+          ]}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <PhoneDate name="sentOn" label="Sent on" />
+          <PhoneDate name="expectedBackOn" label="Expected back" />
+        </div>
+        <PhoneText name="dispatchRef" label="Gate pass / challan no." maxLength={60} />
+        <PhoneText name="estimatedCost" label="Estimated cost (₹)" inputMode="decimal" />
+      </FormProvider>
       <PhotoCapture label="Photo of what was sent" state={photos.stateOf("dispatch")} onTake={() => photos.take("dispatch")} onRetry={() => photos.retry("dispatch")} />
       {error ? <StepError>{error}</StepError> : null}
       <div className="flex flex-col gap-2.5">
-        <Button
-          icon={Truck}
-          loading={busy}
-          disabled={photos.uploading > 0}
-          onClick={() =>
-            start(async () => {
-              const r = await sendOutFromJob(jobId, { scope, component, fault, sentBy, vendorId, sentOn, backOn, dispatchRef: ref, estimate, photo: photos.pathOf("dispatch") });
-              if (r.error) setError(r.error);
-              else onDone(r.success ?? "Recorded.");
-            })
-          }
-        >
+        <Button icon={Truck} loading={busy} disabled={photos.uploading > 0} onClick={() => void submit()}>
           Record send-out
         </Button>
         <Button variant="secondary" disabled={busy} onClick={onClose}>
@@ -181,14 +206,20 @@ function SendSheet({ jobId, vendors, today, onClose, onDone, onError }: { jobId:
 }
 
 function ReturnSheet({ jobId, repair, today, onClose, onDone, onError }: { jobId: string; repair: RepairItem; today: string; onClose: () => void; onDone: (t: string) => void; onError: (t: string) => void }) {
-  const [returnedOn, setReturnedOn] = useState(formatDate(today));
-  const [outcome, setOutcome] = useState<RepairOutcome | "">("");
-  const [actual, setActual] = useState("");
-  const [remarks, setRemarks] = useState("");
+  // The same rules as the desk's "Record return" (src/lib/schemas/repair.ts).
+  const form = useZodForm<ReturnRepairValues>(returnRepairSchema, { returnedOn: formatDate(today), outcome: "", actualCost: "", vendorRef: "", returnRemarks: "" });
+  const outcome = useWatch({ control: form.control, name: "outcome" });
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const target = useMemo(() => ({ table: "work_orders" as const, recordId: jobId }), [jobId]);
   const photos = usePhotoSlots(target, {}, onError);
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const r = await updateRepairFromJob(repair.id, { kind: "return", returnedOn: v.returnedOn, outcome: v.outcome, actual: v.actualCost, remarks: v.returnRemarks, photo: photos.pathOf("return") });
+      if (r.error) setError(r.error);
+      else onDone(r.success ?? "Recorded.");
+    }),
+  );
   return (
     <BottomSheet title="Received back" onClose={onClose} preventClose={busy}>
       {photos.input}
@@ -198,32 +229,22 @@ function ReturnSheet({ jobId, repair, today, onClose, onDone, onError }: { jobId
           {repair.what} from {repair.vendor}. Once recorded it can&apos;t be changed.
         </p>
       </div>
-      <DateField label="Came back on" value={returnedOn} onChange={setReturnedOn} />
-      <SelectField
-        label="Outcome"
-        required
-        placeholder="Choose the outcome"
-        value={outcome}
-        onChange={(e) => setOutcome(e.target.value as RepairOutcome)}
-        options={(["repaired", "replaced", "not_repairable"] as const).map((o) => ({ value: o, label: OUTCOME_LABEL[o] }))}
-      />
-      <TextField label="Actual cost (₹)" inputMode="decimal" value={actual} onChange={(e) => setActual(e.target.value)} placeholder={repair.estimate !== null ? String(repair.estimate) : undefined} />
-      <TextAreaField label="Remarks" rows={2} maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+      <FormProvider {...form}>
+        <PhoneDate name="returnedOn" label="Came back on" />
+        <PhoneSelect
+          name="outcome"
+          label="Outcome"
+          required
+          placeholder="Choose the outcome"
+          options={(["repaired", "replaced", "not_repairable"] as const).map((o) => ({ value: o, label: OUTCOME_LABEL[o] }))}
+        />
+        <PhoneText name="actualCost" label="Actual cost (₹)" inputMode="decimal" placeholder={repair.estimate !== null ? String(repair.estimate) : undefined} />
+        <PhoneTextArea name="returnRemarks" label="Remarks" rows={2} maxLength={1000} />
+      </FormProvider>
       <PhotoCapture label="Photo on return" state={photos.stateOf("return")} onTake={() => photos.take("return")} onRetry={() => photos.retry("return")} />
       {error ? <StepError>{error}</StepError> : null}
       <div className="flex flex-col gap-2.5">
-        <Button
-          icon={PackageCheck}
-          loading={busy}
-          disabled={!outcome || photos.uploading > 0}
-          onClick={() =>
-            start(async () => {
-              const r = await updateRepairFromJob(repair.id, { kind: "return", returnedOn, outcome, actual, remarks, photo: photos.pathOf("return") });
-              if (r.error) setError(r.error);
-              else onDone(r.success ?? "Recorded.");
-            })
-          }
-        >
+        <Button icon={PackageCheck} loading={busy} disabled={!outcome || photos.uploading > 0} onClick={() => void submit()}>
           Record return
         </Button>
         <Button variant="secondary" disabled={busy} onClick={onClose}>
@@ -235,25 +256,25 @@ function ReturnSheet({ jobId, repair, today, onClose, onDone, onError }: { jobId
 }
 
 function EtdSheet({ repair, onClose, onDone }: { repair: RepairItem; onClose: () => void; onDone: (t: string) => void }) {
-  const [backOn, setBackOn] = useState(formatDate(repair.expectedBackOn));
+  const form = useZodForm<ExpectedBackValues>(expectedBackSchema, { expectedBackOn: formatDate(repair.expectedBackOn) });
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const r = await updateRepairFromJob(repair.id, { kind: "etd", backOn: v.expectedBackOn });
+      if (r.error) setError(r.error);
+      else onDone(r.success ?? "Saved.");
+    }),
+  );
   return (
     <BottomSheet title="Change expected date" onClose={onClose} preventClose={busy}>
       <h2 className="m-0 text-[22px] font-bold">Change expected date</h2>
-      <DateField label="Expected back" value={backOn} onChange={setBackOn} hint="If this date passes too, the office is told again." />
+      <FormProvider {...form}>
+        <PhoneDate name="expectedBackOn" label="Expected back" hint="If this date passes too, the office is told again." />
+      </FormProvider>
       {error ? <StepError>{error}</StepError> : null}
       <div className="flex flex-col gap-2.5">
-        <Button
-          loading={busy}
-          onClick={() =>
-            start(async () => {
-              const r = await updateRepairFromJob(repair.id, { kind: "etd", backOn });
-              if (r.error) setError(r.error);
-              else onDone(r.success ?? "Saved.");
-            })
-          }
-        >
+        <Button loading={busy} onClick={() => void submit()}>
           Save
         </Button>
         <Button variant="secondary" disabled={busy} onClick={onClose}>

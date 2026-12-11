@@ -48,3 +48,7 @@ export const returnRepairSchema = z.object({
   returnRemarks: maxText(1000, "Keep the remarks under 1,000 characters."),
 });
 export type ReturnRepairValues = z.infer<typeof returnRepairSchema>;
+
+/** Only the expected date (the phone's "Change expected date"). */
+export const expectedBackSchema = editRepairSchema.pick({ expectedBackOn: true });
+export type ExpectedBackValues = z.infer<typeof expectedBackSchema>;

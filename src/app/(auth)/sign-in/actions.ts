@@ -5,6 +5,7 @@ import { getBrand, isConsoleRequest } from "@/lib/auth";
 import { CAPTCHA_MESSAGE, captchaToken, isCaptchaError } from "@/lib/captcha";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/safe-next-path";
+import { guestSchema, signInSchema } from "@/lib/schemas/auth";
 import { tempPasswordState } from "@/lib/temp-password";
 
 export type SignInState = { error: string | null; email: string };
@@ -15,9 +16,9 @@ export async function signIn(_prev: SignInState, formData: FormData): Promise<Si
   // Without a usable ?next=, home is the console on its address, else /admin.
   const next = safeNextPath(formData.get("next"), (await isConsoleRequest()) ? "/console" : "/admin");
 
-  if (!email || !password) {
-    return { error: "Enter your email and password.", email };
-  }
+  // The same rules as the form (src/lib/schemas/auth.ts).
+  const checked = signInSchema.safeParse({ email, password });
+  if (!checked.success) return { error: checked.error.issues[0]?.message ?? "Enter your email and password.", email };
 
   const supabase = await createClient({ writeCookies: true });
   const { data, error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: captchaToken(formData) } });
@@ -72,9 +73,9 @@ export async function guestSignIn(_prev: GuestState, formData: FormData): Promis
   const back = (error: string): GuestState => ({ error, name, email, phone });
   const brand = await getBrand();
   if (!brand || brand.status !== "active") return back("This address isn't taking visitors at the moment.");
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return back("Enter a valid email address.");
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length < 6 || digits.length > 15) return back("Enter your mobile number.");
+  // The same rules as the form (src/lib/schemas/auth.ts).
+  const checked = guestSchema.safeParse({ name, email, phone });
+  if (!checked.success) return back(checked.error.issues[0]?.message ?? "Check the details.");
 
   // guest_join refuses a staff email and says so; the email isn't checked
   // first, because a check anyone can call lets emails be tested one by one
