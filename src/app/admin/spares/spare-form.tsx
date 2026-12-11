@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
+import { FormProvider, useWatch } from "react-hook-form";
 import { CircleAlert, Plus } from "lucide-react";
 import { CategoryDialog, SubCategoryDialog } from "@/components/categories/taxonomy-dialogs";
 import { addInventoryCategory, addInventorySubCategory } from "@/lib/receipt-actions";
 import { Button } from "@/components/ui/button";
-import { DateField } from "@/components/ui/date-field";
-import { SelectField, TextField } from "@/components/ui/field";
+import { FormDate, FormSelect, FormText } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { TextField } from "@/components/ui/field";
 import { specInputValue } from "@/lib/assets";
 import { formatDate } from "@/lib/dates";
-import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { currencySymbol } from "@/lib/money";
+import { spareSchema, type SpareValues } from "@/lib/schemas/spare";
 import { DEFAULT_MIN_STOCK } from "@/lib/spares";
 import type { AssetRefs } from "../assets/data";
 import { saveSpare } from "./actions";
@@ -39,48 +41,80 @@ export function SpareForm({
   const refs = { ...start, categories: [...start.categories, ...added.categories], subCategories: [...start.subCategories, ...added.subCategories] };
   const startSub = spare ? refs.subCategories.find((s) => s.id === spare.subCategoryId) : undefined;
   const startRoom = spare?.roomId ? refs.rooms.find((r) => r.id === spare.roomId) : undefined;
+  // The sub-category chosen, as of this render (for the rules).
+  const liveSub = { id: startSub?.id ?? "" };
 
-  const [categoryId, setCategoryId] = useState(startSub?.categoryId ?? "");
-  const [subId, setSubId] = useState(startSub?.id ?? "");
-  const [buildingId, setBuildingId] = useState(startRoom?.buildingId ?? "");
+  const form = useZodForm<SpareValues>(
+    // The rules see the sub-category's fields as chosen (React Hook Form
+    // uses the latest render's resolver).
+    spareSchema(() => refs.subCategories.find((x) => x.id === liveSub.id)?.fields ?? []),
+    {
+      name: spare?.name ?? "",
+      categoryId: startSub?.categoryId ?? "",
+      subId: startSub?.id ?? "",
+      manufacturer: spare?.manufacturer ?? "",
+      model: spare?.model ?? "",
+      partNo: spare?.partNo ?? "",
+      serialNo: spare?.serialNo ?? "",
+      quantity: "0",
+      minStock: spare?.minStock != null ? String(spare.minStock) : "",
+      unitCost: spare?.unitCost != null ? String(spare.unitCost) : "",
+      buildingId: startRoom?.buildingId ?? "",
+      roomId: startRoom?.id ?? "",
+      storageNote: spare?.storageNote ?? "",
+      handlingNote: spare?.handlingNote ?? "",
+      vendorId: spare?.vendorId ?? "",
+      purchaseDate: formatDate(spare?.purchaseDate) || "",
+      warrantyTill: formatDate(spare?.warrantyTill) || "",
+      notes: spare?.notes ?? "",
+      specs: Object.fromEntries((startSub?.fields ?? []).map((f) => [f.key, spare ? specInputValue(f, spare.specValues[f.key]) : ""])),
+    },
+  );
+  const categoryId = useWatch({ control: form.control, name: "categoryId" });
+  const subId = useWatch({ control: form.control, name: "subId" });
+  const buildingId = useWatch({ control: form.control, name: "buildingId" });
+  liveSub.id = subId;
+  const setCategoryId = (v: string) => form.setValue("categoryId", v, { shouldDirty: true });
+  const setSubId = (v: string) => form.setValue("subId", v, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
 
   const subs = refs.subCategories.filter((s) => s.categoryId === categoryId);
   const sub = refs.subCategories.find((s) => s.id === subId);
   const rooms = refs.rooms.filter((r) => r.buildingId === buildingId);
   const campusName = new Map(refs.campuses.map((c) => [c.id, c.name]));
 
-  const [state, action, pending] = useActionState(
-    async (prev: ActionState, formData: FormData) => saveSpare(spare?.id ?? null, prev, formData),
-    initialActionState,
+  const [pending, startSave] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    startSave(async () => {
+      form.clearErrors("root.server");
+      // Saved: the action opens the spare's page.
+      const r = await saveSpare(spare?.id ?? null, v);
+      if (r?.error) form.setError("root.server", { message: r.error });
+    }),
   );
+  const serverError = form.formState.errors.root?.server?.message;
 
   return (
-    <form action={action} noValidate className="flex max-w-[760px] flex-col gap-5">
-      {state.error && (
+    <FormProvider {...form}>
+    <form onSubmit={submit} noValidate className="flex max-w-[760px] flex-col gap-5">
+      {serverError && (
         <div role="alert" className="flex gap-2 rounded-sm border border-danger/40 bg-danger-tint px-3 py-2 text-small text-danger-ink">
           <CircleAlert aria-hidden className="mt-0.5 size-4 flex-none" />
-          <span>{state.error}</span>
+          <span>{serverError}</span>
         </div>
       )}
 
       <Group title="What it is">
-        <TextField label="Spare name" name="name" required maxLength={120} defaultValue={spare?.name ?? ""} placeholder="e.g. Compressor 1.5 Ton" />
+        <FormText label="Spare name" name="name" required maxLength={120} placeholder="e.g. Compressor 1.5 Ton" />
         <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField
+          <FormSelect
             label="Category"
-            name="category_id"
-            value={categoryId}
-            onChange={(e) => {
-              setCategoryId(e.target.value);
-              setSubId("");
-            }}
+            name="categoryId"
+            onChange={() => form.setValue("subId", "")}
             options={[{ value: "", label: "Choose…" }, ...refs.categories.map((c) => ({ value: c.id, label: c.name }))]}
           />
-          <SelectField
+          <FormSelect
             label="Sub-category"
-            name="sub_category_id"
-            value={subId}
-            onChange={(e) => setSubId(e.target.value)}
+            name="subId"
             disabled={!categoryId}
             options={[{ value: "", label: categoryId ? "Choose…" : "Choose a category first" }, ...subs.map((s) => ({ value: s.id, label: s.name }))]}
             help="It decides the specifications, and the asset's kind when deployed."
@@ -135,10 +169,10 @@ export function SpareForm({
           />
         )}
         <div className="grid gap-4 sm:grid-cols-4">
-          <TextField label="Manufacturer" name="manufacturer" optional maxLength={80} defaultValue={spare?.manufacturer ?? ""} />
-          <TextField label="Model" name="model" optional maxLength={80} defaultValue={spare?.model ?? ""} />
-          <TextField label="Part number" name="part_no" optional maxLength={80} defaultValue={spare?.partNo ?? ""} />
-          <TextField label="Serial number" name="serial_no" optional maxLength={80} defaultValue={spare?.serialNo ?? ""} />
+          <FormText label="Manufacturer" name="manufacturer" optional maxLength={80} />
+          <FormText label="Model" name="model" optional maxLength={80} />
+          <FormText label="Part number" name="partNo" optional maxLength={80} />
+          <FormText label="Serial number" name="serialNo" optional maxLength={80} />
         </div>
       </Group>
 
@@ -153,71 +187,47 @@ export function SpareForm({
               help="Change it with Adjust stock on the spare's page."
             />
           ) : (
-            <TextField label="In stock now" name="quantity" inputMode="numeric" defaultValue="0" help="Recorded as the opening stock." />
+            <FormText label="In stock now" name="quantity" inputMode="numeric" help="Recorded as the opening stock." />
           )}
-          <TextField
-            label="Minimum stock"
-            name="min_stock"
-            optional
-            inputMode="numeric"
-            defaultValue={spare?.minStock ?? ""}
-            help={`At or below this it shows as low stock. Empty = ${DEFAULT_MIN_STOCK}.`}
-          />
-          <TextField label="Unit cost" name="unit_cost" optional inputMode="decimal" suffix={currencySymbol()} defaultValue={spare?.unitCost ?? ""} />
+          <FormText label="Minimum stock" name="minStock" optional inputMode="numeric" help={`At or below this it shows as low stock. Empty = ${DEFAULT_MIN_STOCK}.`} />
+          <FormText label="Unit cost" name="unitCost" optional inputMode="decimal" suffix={currencySymbol()} />
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
-          <SelectField
+          <FormSelect
             label="Store building"
-            name="building_id"
+            name="buildingId"
             optional
-            value={buildingId}
-            onChange={(e) => setBuildingId(e.target.value)}
+            onChange={() => form.setValue("roomId", "")}
             options={[
               { value: "", label: "Not recorded" },
               ...refs.buildings.map((b) => ({ value: b.id, label: `${b.name}${campusName.get(b.campusId) ? ` · ${campusName.get(b.campusId)}` : ""}` })),
             ]}
           />
-          <SelectField
-            key={buildingId}
+          <FormSelect
             label="Store room"
-            name="room_id"
+            name="roomId"
             optional
-            defaultValue={startRoom && startRoom.buildingId === buildingId ? startRoom.id : ""}
             disabled={!buildingId}
             options={[{ value: "", label: buildingId ? "Choose…" : "Choose a building first" }, ...rooms.map((r) => ({ value: r.id, label: `${r.name} · ${r.code}` }))]}
           />
-          <TextField label="Shelf or bin" name="storage_note" optional maxLength={120} defaultValue={spare?.storageNote ?? ""} placeholder="e.g. Rack B, shelf 3" />
+          <FormText label="Shelf or bin" name="storageNote" optional maxLength={120} placeholder="e.g. Rack B, shelf 3" />
         </div>
-        <TextField
-          label="Storage and handling"
-          name="handling_note"
-          optional
-          maxLength={500}
-          defaultValue={spare?.handlingNote ?? ""}
-          placeholder="e.g. Keep dry; store upright"
-        />
+        <FormText label="Storage and handling" name="handlingNote" optional maxLength={500} placeholder="e.g. Keep dry; store upright" />
       </Group>
 
       <Group title="Supplier and purchase">
         <div className="grid gap-4 sm:grid-cols-3">
-          <SelectField
+          <FormSelect
             label="Supplier"
-            name="vendor_id"
+            name="vendorId"
             optional
-            defaultValue={spare?.vendorId ?? ""}
             options={[{ value: "", label: "Not recorded" }, ...refs.vendors.map((x) => ({ value: x.id, label: `${x.name} · ${x.code}` }))]}
             help={refs.vendors.length === 0 ? <>No vendors yet. <Link href="/admin/vendors">Add them in Vendors</Link>.</> : undefined}
           />
-          <DateField label="Purchase date" name="purchase_date" optional defaultValue={formatDate(spare?.purchaseDate)} />
-          <DateField
-            label="Warranty until"
-            name="warranty_till"
-            optional
-            defaultValue={formatDate(spare?.warrantyTill)}
-            help="Carried to the asset as a warranty when deployed."
-          />
+          <FormDate label="Purchase date" name="purchaseDate" optional />
+          <FormDate label="Warranty until" name="warrantyTill" optional help="Carried to the asset as a warranty when deployed." />
         </div>
-        <TextField label="Note" name="notes" optional maxLength={1000} defaultValue={spare?.notes ?? ""} />
+        <FormText label="Note" name="notes" optional maxLength={1000} />
       </Group>
 
       <Group title="Specifications">
@@ -231,23 +241,16 @@ export function SpareForm({
           <div className="grid gap-4 sm:grid-cols-2">
             {sub.fields.map((f) =>
               f.type === "date" ? (
-                <DateField
-                  key={`${sub.id}-${f.key}`}
-                  label={f.label}
-                  name={`spec:${f.key}`}
-                  optional={!f.required}
-                  defaultValue={spare && spare.subCategoryId === sub.id ? specInputValue(f, spare.specValues[f.key]) : ""}
-                />
+                <FormDate key={`${sub.id}-${f.key}`} label={f.label} name={`specs.${f.key}`} optional={!f.required} />
               ) : (
-                <TextField
+                <FormText
                   key={`${sub.id}-${f.key}`}
                   label={f.label}
-                  name={`spec:${f.key}`}
+                  name={`specs.${f.key}`}
                   optional={!f.required}
                   maxLength={200}
                   inputMode={f.type === "number" ? "decimal" : undefined}
                   suffix={f.unit ?? undefined}
-                  defaultValue={spare && spare.subCategoryId === sub.id ? specInputValue(f, spare.specValues[f.key]) : ""}
                 />
               ),
             )}
@@ -266,6 +269,7 @@ export function SpareForm({
       </div>
       {!spare && <p className="text-small text-text-3">The number (INV-…) is given when you save. Attach documents on the spare&apos;s page next.</p>}
     </form>
+    </FormProvider>
   );
 }
 

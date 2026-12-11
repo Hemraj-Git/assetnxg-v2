@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useWatch, type Path } from "react-hook-form";
 import { Check, CircleAlert, FileText, ImagePlus, Library, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -13,27 +14,29 @@ import { uploadFile } from "@/app/admin/documents/upload-file";
 import { RoomDialog } from "@/app/admin/locations/rooms/room-dialog";
 import { TemplateEditor } from "@/app/admin/templates/template-editor";
 import { VendorDialog } from "@/app/admin/vendors/vendors-view";
-import { NO_EXTRAS, type AssetExtras } from "@/lib/asset-extras";
-import {
-  COVER_LENGTHS,
-  coverEnd,
-  coverMonths,
-  coverProblems,
-  customDueProblem,
-  dueFromInstallation,
-  firstDueFor,
-  purchaseDateProblems,
-  type CoverLength,
-  type FirstDueMode,
-} from "@/lib/asset-wizard";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { type AssetExtras } from "@/lib/asset-extras";
+import { COVER_LENGTHS, dueFromInstallation, firstDueFor, type CoverLength } from "@/lib/asset-wizard";
 import { specInputValue } from "@/lib/assets";
 import { PRIORITY_LABEL, SLA_PRIORITIES } from "@/lib/categories";
 import { KIND_LABEL } from "@/lib/contracts";
 import { addDays, formatDate, parseDisplayDate } from "@/lib/dates";
 import { DOC_TYPES, DOC_TYPE_LABEL, type DocumentType } from "@/lib/documents";
-import { initialActionState, type ActionState } from "@/lib/form-actions";
 import type { AppModule } from "@/lib/modules";
 import { currencySymbol } from "@/lib/money";
+import {
+  NO_COVER,
+  assetFormSchema,
+  assetProblems,
+  coverDates,
+  installationIsoOf,
+  type AssetFormValues,
+  type AssetRuleContext,
+  type AssetStep,
+  type Chosen,
+  type Cover,
+  type StepErrors,
+} from "@/lib/schemas/asset";
 import { REPEAT_LABEL } from "@/lib/templates";
 import { canStartFrom } from "@/lib/work-orders";
 import { cn } from "cn";
@@ -53,7 +56,7 @@ import { uploadAssetPhoto } from "./upload-photo";
 // problem. The fields are all controlled (React resets an uncontrolled form
 // after an action), and the save runs from onSubmit, not the form's action.
 
-type StepKey = "what" | "where" | "specs" | "cover" | "maintenance" | "documents" | "review";
+type StepKey = AssetStep;
 const STEP_INFO: Record<StepKey, { title: string; hint: string }> = {
   what: { title: "What it is", hint: "Name, photo, make, purchase" },
   where: { title: "Where it is", hint: "Campus › building › room" },
@@ -66,31 +69,14 @@ const STEP_INFO: Record<StepKey, { title: string; hint: string }> = {
 
 type Vendor = { id: string; code: string; name: string };
 type Template = WizardOptions["templates"][number];
-type Upload = AssetExtras["documents"]["uploads"][number] & { key: string };
+type Upload = AssetFormValues["uploads"][number];
 type VendorTarget = "purchase" | "warranty" | "extended" | "amc";
-type Errors = Record<string, string>;
-
-/** A warranty or extended warranty as typed. */
-type Cover = { on: boolean; length: CoverLength; customCount: string; customUnit: "months" | "years"; startsOn: string; endsOn: string; vendorId: string; contractNo: string };
-const NO_COVER: Cover = { on: false, length: "1y", customCount: "", customUnit: "years", startsOn: "", endsOn: "", vendorId: "", contractNo: "" };
-
-/** A checklist chosen for the asset, with how its first due date is set. */
-type Chosen = { templateId: string; mode: FirstDueMode; custom: string };
+type Errors = StepErrors;
+type V = AssetFormValues;
 
 /** Starting values for a new asset (equipment received on a purchase
  *  order: name, price, purchase date, vendor, a note). */
 export type AssetPrefill = Partial<Pick<AssetRecord, "name" | "model" | "price" | "purchaseDate" | "purchasedFromId" | "notes">>;
-
-const PRICE = /^\d{1,12}(\.\d{1,2})?$/;
-
-/** Cover dates as they will be saved: with a known start day the end follows
- *  the chosen length; otherwise both are typed. DD-MM-YYYY. */
-function coverDates(c: Cover, auto: boolean): { startsOn: string; endsOn: string } {
-  if (!auto) return { startsOn: c.startsOn, endsOn: c.endsOn };
-  const start = parseDisplayDate(c.startsOn);
-  const months = coverMonths(c.length, c.customCount, c.customUnit);
-  return { startsOn: c.startsOn, endsOn: start && months ? formatDate(coverEnd(start, months)) : "" };
-}
 
 export function AssetForm({
   refs,
@@ -143,57 +129,98 @@ export function AssetForm({
   const startRoom = asset ? refs.rooms.find((r) => r.id === asset.roomId) : undefined;
   const startBuilding = startRoom ? refs.buildings.find((b) => b.id === startRoom.buildingId) : undefined;
 
+  // Everything typed is one React Hook Form (it stays when going Back and
+  // forth); the rules are in src/lib/schemas/asset.ts.
+  // The rules' context (the sub-category's fields, the checklists) is filled
+  // in below, in this same render; React Hook Form uses the latest render's
+  // resolver, so a check always sees the current lists.
+  const live: { ctx: AssetRuleContext } = { ctx: { todayIso, installationLocked: Boolean(asset?.installationDate), specFields: [] } };
+  const form = useZodForm<V>(
+    assetFormSchema(() => live.ctx),
+    {
+      basics: {
+        name: seed?.name ?? "",
+        slaPriority: seed?.slaPriority ?? "",
+        manufacturer: seed?.manufacturer ?? "",
+        model: seed?.model ?? "",
+        serialNo: seed?.serialNo ?? "",
+        price: seed?.price != null ? String(seed.price) : "",
+        purchaseDate: formatDate(seed?.purchaseDate) || "",
+        installationDate: "",
+        assignedTo: seed?.assignedTo ?? "",
+        notes: seed?.notes ?? "",
+      },
+      categoryId: startSub?.categoryId ?? "",
+      subId: startSub?.id ?? "",
+      purchasedFrom: seed?.purchasedFromId ?? "",
+      campusId: startBuilding?.campusId ?? (refs.campuses.length === 1 ? refs.campuses[0].id : ""),
+      buildingId: startBuilding?.id ?? "",
+      roomId: asset?.roomId ?? "",
+      specs: Object.fromEntries((startSub?.fields ?? []).map((f) => [f.key, asset ? specInputValue(f, asset.specValues[f.key]) : ""])),
+      photoPath: asset?.photoPath ?? "",
+      warranty: NO_COVER,
+      extended: NO_COVER,
+      amcMode: "none",
+      amcExisting: "",
+      amc: { kind: "amc", vendorId: "", contractNo: "", startsOn: "", endsOn: "", cost: "" },
+      chosen: null,
+      libraryIds: [],
+      uploads: [],
+    },
+  );
+  const values = useWatch({ control: form.control }) as V;
+  /** A setter for one value, like useState's (a value or an update). */
+  function setter<K extends keyof V>(k: K) {
+    return (next: V[K] | ((prev: V[K]) => V[K])) => {
+      const value = typeof next === "function" ? (next as (prev: V[K]) => V[K])(form.getValues(k as Path<V>) as V[K]) : next;
+      form.setValue(k as Path<V>, value as never, { shouldDirty: true });
+    };
+  }
+
   // What it is.
-  const [basics, setBasics] = useState({
-    name: seed?.name ?? "",
-    slaPriority: seed?.slaPriority ?? "",
-    manufacturer: seed?.manufacturer ?? "",
-    model: seed?.model ?? "",
-    serialNo: seed?.serialNo ?? "",
-    price: seed?.price != null ? String(seed.price) : "",
-    purchaseDate: formatDate(seed?.purchaseDate) || "",
-    installationDate: "",
-    assignedTo: seed?.assignedTo ?? "",
-    notes: seed?.notes ?? "",
-  });
-  const setBasic = (k: keyof typeof basics, v: string) => {
-    setBasics((b) => ({ ...b, [k]: v }));
+  const basics = values.basics;
+  const setBasic = (k: keyof V["basics"], v: string) => {
+    form.setValue(`basics.${k}`, v, { shouldDirty: true });
     touch(k);
   };
-  const [categoryId, setCategoryId] = useState(startSub?.categoryId ?? "");
-  const [subId, setSubId] = useState(startSub?.id ?? "");
-  const [purchasedFrom, setPurchasedFrom] = useState(seed?.purchasedFromId ?? "");
+  const { categoryId, subId, purchasedFrom, campusId, buildingId, roomId, specs, warranty, extended, amcMode, amcExisting, amc, chosen, libraryIds, uploads } = values;
+  const setCategoryId = setter("categoryId");
+  const setSubId = setter("subId");
+  const setPurchasedFrom = setter("purchasedFrom");
 
   // Where it is.
-  const [campusId, setCampusId] = useState(startBuilding?.campusId ?? (refs.campuses.length === 1 ? refs.campuses[0].id : ""));
-  const [buildingId, setBuildingId] = useState(startBuilding?.id ?? "");
-  const [roomId, setRoomId] = useState(asset?.roomId ?? "");
+  const setCampusId = setter("campusId");
+  const setBuildingId = setter("buildingId");
+  const setRoomId = setter("roomId");
 
   // Specifications, by field key.
-  const [specs, setSpecs] = useState<Record<string, string>>(() =>
-    Object.fromEntries((startSub?.fields ?? []).map((f) => [f.key, asset ? specInputValue(f, asset.specValues[f.key]) : ""])),
-  );
+  const setSpecs = setter("specs");
 
   // Photo: uploaded straight to storage; the form sends its path.
-  const [photo, setPhoto] = useState<{ path: string; url: string | null }>({ path: asset?.photoPath ?? "", url: photoUrl ?? null });
+  const [photoUrl2, setPhotoUrl] = useState<string | null>(photoUrl ?? null);
+  const photo = { path: values.photoPath, url: photoUrl2 };
+  const setPhoto = (p: { path: string; url: string | null }) => {
+    form.setValue("photoPath", p.path, { shouldDirty: true });
+    setPhotoUrl(p.url);
+  };
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
   // Warranty, extended warranty and AMC.
-  const [warranty, setWarranty] = useState<Cover>(NO_COVER);
-  const [extended, setExtended] = useState<Cover>(NO_COVER);
-  const [amcMode, setAmcMode] = useState<"none" | "existing" | "new">("none");
-  const [amcExisting, setAmcExisting] = useState("");
-  const [amc, setAmc] = useState({ kind: "amc" as "amc" | "camc", vendorId: "", contractNo: "", startsOn: "", endsOn: "", cost: "" });
+  const setWarranty = setter("warranty");
+  const setExtended = setter("extended");
+  const setAmcMode = setter("amcMode");
+  const setAmcExisting = setter("amcExisting");
+  const setAmc = setter("amc");
 
   // Checklists: the sub-category's are ticked when the step is first shown.
-  const [chosen, setChosen] = useState<Chosen[] | null>(null);
+  const setChosen = setter("chosen");
   const [linking, setLinking] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
 
   // Documents.
-  const [libraryIds, setLibraryIds] = useState<string[]>([]);
-  const [uploads, setUploads] = useState<Upload[]>([]);
+  const setLibraryIds = setter("libraryIds");
+  const setUploads = setter("uploads");
   const [uploading, setUploading] = useState<string | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
 
@@ -215,7 +242,7 @@ export function AssetForm({
   const picks = chosen ?? [];
 
   const purchaseIso = parseDisplayDate(basics.purchaseDate);
-  const installationIso = installationLocked ? (asset?.installationDate ?? null) : parseDisplayDate(basics.installationDate);
+  const installationIso = installationIsoOf(values, { installationLocked, lockedInstallationIso: asset?.installationDate ?? null });
 
   // Cover: the warranty's end follows its length when the purchase date is
   // known; the extended warranty's, when it starts after the warranty.
@@ -233,70 +260,18 @@ export function AssetForm({
 
   // ───────────── Problems, by step and field ─────────────
 
-  const problems: Record<StepKey, Errors> = (() => {
-    const what: Errors = {};
-    if (!basics.name.trim()) what.name = "Enter the asset's name.";
-    if (!categoryId) what.category_id = "Choose a category.";
-    else if (!subId) what.sub_category_id = "Choose a sub-category. It decides the specifications.";
-    if (basics.price.trim() && !PRICE.test(basics.price.replace(/,/g, "").trim())) what.price = "Enter the price as a number, without the ₹ sign.";
-    Object.assign(what, purchaseDateProblems(basics.purchaseDate, installationLocked ? "" : basics.installationDate, todayIso));
-    if (photoBusy) what.photo = "Wait for the photo to finish uploading.";
-
-    const where: Errors = {};
-    if (!roomId) where.room_id = "Choose the room or area where the asset is.";
-
-    const spec: Errors = {};
-    for (const f of sub?.fields ?? []) {
-      const v = (specs[f.key] ?? "").trim();
-      const k = `spec:${f.key}`;
-      if (!v) {
-        if (f.required) spec[k] = "Fill this in.";
-      } else if (f.type === "number" && !/^-?\d+(\.\d+)?$/.test(v.replace(/,/g, ""))) spec[k] = "Enter a number.";
-      else if (f.type === "date" && !parseDisplayDate(v)) spec[k] = "Enter the date as DD-MM-YYYY.";
-    }
-
-    const cover: Errors = {};
-    if (warranty.on) {
-      if (warrantyAuto && coverMonths(warranty.length, warranty.customCount, warranty.customUnit) === null) cover.w_count = "Enter a whole number, up to 50 years.";
-      const p = coverProblems(w.startsOn, w.endsOn);
-      if (p.startsOn) cover.w_starts = p.startsOn;
-      if (p.endsOn && !(warrantyAuto && (cover.w_count || p.startsOn))) cover.w_ends = p.endsOn;
-    }
-    if (extended.on) {
-      if (extendedAuto && coverMonths(extended.length, extended.customCount, extended.customUnit) === null) cover.x_count = "Enter a whole number, up to 50 years.";
-      const p = coverProblems(x.startsOn, x.endsOn, warrantyEndIso);
-      if (p.startsOn) cover.x_starts = p.startsOn;
-      if (p.endsOn && !(extendedAuto && (cover.x_count || p.startsOn))) cover.x_ends = p.endsOn;
-    }
-    if (amcMode === "existing" && !amcExisting) cover.amc_existing = "Choose the AMC to add this asset to.";
-    if (amcMode === "new") {
-      if (!amc.vendorId) cover.amc_vendor = "Choose the AMC vendor, or add one.";
-      const p = coverProblems(amc.startsOn, amc.endsOn);
-      if (p.startsOn) cover.amc_starts = p.startsOn;
-      if (p.endsOn) cover.amc_ends = p.endsOn;
-      if (amc.cost.trim() && !PRICE.test(amc.cost.replace(/,/g, "").trim())) cover.amc_cost = "Enter the cost as a number, without the ₹ sign.";
-    }
-
-    const maintenance: Errors = {};
-    for (const c of picks) {
-      const t = templateById.get(c.templateId);
-      if (!t) continue;
-      const k = `due:${c.templateId}`;
-      if (c.mode === "custom") {
-        const p = customDueProblem(c.custom, todayIso);
-        if (p) maintenance[k] = p;
-      } else if (c.mode === "installation" && !dueFromInstallation(installationIso, t.repeats, todayIso)) {
-        maintenance[k] = installationIso ? "No date in the installation's cycle within 2 years. Choose another." : "Enter the installation date in step 1, or choose another.";
-      }
-    }
-    if (linking) maintenance.linking = "Wait for the checklist to be added.";
-
-    const documents: Errors = {};
-    if (uploading) documents.uploading = "Wait for the document to finish uploading.";
-    for (const u of uploads) if (!u.title.trim()) documents[`doc:${u.key}`] = "Give it a title.";
-
-    return { what, where, specs: spec, cover, maintenance, documents, review: {} };
-  })();
+  const ruleCtx: AssetRuleContext = {
+    todayIso,
+    installationLocked,
+    lockedInstallationIso: asset?.installationDate ?? null,
+    specFields: sub?.fields ?? [],
+    templates: templateById,
+  };
+  live.ctx = ruleCtx;
+  const problems: Record<StepKey, Errors> = assetProblems(values, ruleCtx);
+  if (photoBusy) problems.what.photo = "Wait for the photo to finish uploading.";
+  if (linking) problems.maintenance.linking = "Wait for the checklist to be added.";
+  if (uploading) problems.documents.uploading = "Wait for the document to finish uploading.";
 
   /** A field's problem, once it's been typed in or Continue was pressed. */
   const err = (s: StepKey, k: string) => ((tried.has(s) || touched.has(k)) && problems[s][k]) || undefined;
@@ -328,11 +303,8 @@ export function AssetForm({
     setStep(next);
   }
 
-  const [state, dispatch, pending] = useActionState(
-    async (prev: ActionState, formData: FormData) => saveAsset(asset?.id ?? null, prev, formData),
-    initialActionState,
-  );
-  const [, startSave] = useTransition();
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [pending, startSave] = useTransition();
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -345,14 +317,32 @@ export function AssetForm({
         return;
       }
     }
-    const formData = new FormData(e.currentTarget);
-    startSave(() => dispatch(formData));
+    setServerError(null);
+    // The rules once more through the form's resolver (the same schema),
+    // then the Server Action, which checks steps 1–3 again.
+    void form.handleSubmit((v) =>
+      startSave(async () => {
+        const r = await saveAsset(asset?.id ?? null, {
+          basics: v.basics,
+          categoryId: v.categoryId,
+          subId: v.subId,
+          roomId: v.roomId,
+          specs: v.specs,
+          purchasedFrom: v.purchasedFrom,
+          photoPath: v.photoPath,
+          extras: asset ? null : extras,
+          receiptLine: (!asset && receiptLine) || null,
+        });
+        // Saved: the action opens the asset's page.
+        if (r?.error) setServerError(r.error);
+      }),
+    )();
   }
 
   // ───────────── What the save sends ─────────────
 
-  const extras: AssetExtras = asset
-    ? NO_EXTRAS
+  const extras: AssetExtras | null = asset
+    ? null
     : {
         warranty: warranty.on ? { vendorId: warranty.vendorId || null, contractNo: warranty.contractNo, startsOn: w.startsOn, endsOn: w.endsOn } : null,
         extended: extended.on ? { vendorId: extended.vendorId || null, contractNo: extended.contractNo, startsOn: x.startsOn, endsOn: x.endsOn } : null,
@@ -421,7 +411,6 @@ export function AssetForm({
     <AddButton onClick={() => setVendorFor(target)}>Add a vendor</AddButton>
   );
   const vendorName = (id: string) => vendors.find((v) => v.id === id)?.name;
-  const serverError = state.error;
   const showStepNote = tried.has(key) && stepHasProblems(key);
 
   return (
@@ -458,10 +447,6 @@ export function AssetForm({
       </ol>
 
       <div className="flex min-w-0 flex-col gap-5">
-        {receiptLine && !asset && <input type="hidden" name="receipt_line" value={receiptLine} />}
-        <input type="hidden" name="photo_path" value={photo.path} />
-        {!asset && <input type="hidden" name="extras" value={JSON.stringify(extras)} />}
-        <input type="hidden" name="purchased_from_id" value={purchasedFrom} />
         {(showStepNote || serverError) && (
           <div role="alert" className="flex gap-2 rounded-sm border border-danger/40 bg-danger-tint px-3 py-2 text-small text-danger-ink">
             <CircleAlert aria-hidden className="mt-0.5 size-4 flex-none" />

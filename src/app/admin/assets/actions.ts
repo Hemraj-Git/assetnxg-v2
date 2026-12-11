@@ -2,17 +2,18 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
-import { ASSET_STATUSES, parseSpecInputs, type AssetStatus } from "@/lib/assets";
+import { parseSpecInputs, type AssetStatus } from "@/lib/assets";
 import { requireAdmin } from "@/lib/auth";
 import { SLA_PRIORITIES, storedAssetFields, type SlaPriority } from "@/lib/categories";
 import { saveContract } from "@/app/admin/contracts/actions";
 import { linkDocuments, saveDocument } from "@/app/admin/documents/actions";
 import { startSchedules } from "@/app/admin/work-orders/schedule-actions";
 import { NO_EXTRAS, readExtras, type AssetExtras } from "@/lib/asset-extras";
-import { daysBetween, parseDisplayDate, todayIso } from "@/lib/dates";
+import { assetCoreSchema, assetStatusSchema, type AssetCoreValues } from "@/lib/schemas/asset";
+import { firstIssue } from "@/lib/schemas/common";
+import { parseDisplayDate, todayIso } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, initialActionState, isId, ok, optionalId, optionalNumber, text, type ActionState } from "@/lib/form-actions";
+import { TRY_AGAIN, fail, initialActionState, isId, ok, type ActionState } from "@/lib/form-actions";
 
 // Assets (Admins only). The database numbers them (AST-), checks the
 // specifications against the sub-category, locks the installation date,
@@ -22,64 +23,18 @@ export type { ActionState };
 
 const GONE = "This asset was changed or removed meanwhile. Refresh the page.";
 
-const schema = z.object({
-  name: z.string().min(1, "Enter the asset's name.").max(120, "Keep the name under 120 characters."),
-  manufacturer: z.string().max(80, "Keep the manufacturer under 80 characters."),
-  model: z.string().max(80, "Keep the model under 80 characters."),
-  serial_no: z.string().max(80, "Keep the serial number under 80 characters."),
-  notes: z.string().max(1000, "Keep the note under 1,000 characters."),
-});
-
-function dateField(formData: FormData, name: string, label: string): { value: string | null } | { error: string } {
-  const raw = text(formData, name);
-  if (!raw) return { value: null };
-  const iso = parseDisplayDate(raw);
-  return iso ? { value: iso } : { error: `Enter the ${label} as DD-MM-YYYY.` };
-}
+/** What the wizard sends: steps 1–3 as typed, the bought-from vendor, the
+ *  photo's path, a new asset's extras, and the goods-receipt line. */
+export type AssetSaveInput = AssetCoreValues & { purchasedFrom: string; photoPath: string; extras: AssetExtras | null; receiptLine: string | null };
 
 /** Add (id = null) or edit an asset. Adding opens the new asset's page. */
-export async function saveAsset(id: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function saveAsset(id: string | null, input: AssetSaveInput): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (id !== null && !isId(id)) return fail(TRY_AGAIN);
+  const subCategoryId = String(input?.subId ?? "");
+  if (!isId(subCategoryId)) return fail("Choose a sub-category. It decides the specifications.");
 
-  const parsed = schema.safeParse({
-    name: text(formData, "name"),
-    manufacturer: text(formData, "manufacturer"),
-    model: text(formData, "model"),
-    serial_no: text(formData, "serial_no"),
-    notes: text(formData, "notes"),
-  });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
-
-  const subCategoryId = optionalId(formData, "sub_category_id");
-  if (!subCategoryId) return fail("Choose a sub-category. It decides the specifications.");
-  const roomId = optionalId(formData, "room_id");
-  if (!roomId) return fail("Choose the room or area where the asset is.");
-  const vendorId = optionalId(formData, "purchased_from_id");
-  const assignedTo = optionalId(formData, "assigned_to");
-  if (vendorId === undefined || assignedTo === undefined) return fail("Choose from the lists.");
-
-  const rawPriority = text(formData, "sla_priority");
-  if (rawPriority && !(SLA_PRIORITIES as readonly string[]).includes(rawPriority)) return fail("Choose a priority from the list.");
-  const priority = (rawPriority || null) as SlaPriority | null;
-
-  const price = optionalNumber(formData, "price");
-  if (price === undefined || (price !== null && price > 999_999_999_999)) return fail("Enter the price as a number, without the ₹ sign.");
-
-  // The form no longer asks for "Last serviced" (owner, 10-12-2026); an older
-  // asset keeps the date it has.
-  const purchase = dateField(formData, "purchase_date", "purchase date");
-  const installation = dateField(formData, "installation_date", "installation date");
-  for (const d of [purchase, installation]) if ("error" in d) return fail(d.error);
-  const p = (purchase as { value: string | null }).value;
-  const i = (installation as { value: string | null }).value;
-  const today = todayIso(ctx.timeZone);
-  if (p && daysBetween(today, p) > 0) return fail("The purchase date can't be after today.");
-  if (i && daysBetween(today, i) > 0) return fail("The installation date can't be after today.");
-  if (p && i && daysBetween(p, i) < 0) return fail("The installation date can't be before the purchase date.");
-
-  // Specifications: the chosen sub-category's fields (read here, checked
-  // again by the database).
+  // The chosen sub-category's fields (read here, checked again by the database).
   const sub = await supabase
     .from("sub_categories")
     .select("asset_fields")
@@ -87,33 +42,60 @@ export async function saveAsset(id: string | null, _prev: ActionState, formData:
     .eq("organization_id", ctx.brand.id)
     .maybeSingle();
   if (sub.error || !sub.data) return fail("Choose a sub-category from the list.");
-  const specs = parseSpecInputs(storedAssetFields(sub.data.asset_fields), (key) => text(formData, `spec:${key}`));
+  const fields = storedAssetFields(sub.data.asset_fields);
+
+  // The same rules as the wizard's steps 1–3 (src/lib/schemas/asset.ts).
+  const today = todayIso(ctx.timeZone);
+  const parsed = assetCoreSchema({ todayIso: today, installationLocked: false, specFields: fields }).safeParse(input);
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  const b = parsed.data.basics;
+
+  const roomId = parsed.data.roomId;
+  if (!isId(roomId)) return fail("Choose the room or area where the asset is.");
+  const idOrNull = (v: string) => (v ? (isId(v) ? v : undefined) : null);
+  const vendorId = idOrNull(String(input.purchasedFrom ?? ""));
+  const assignedTo = idOrNull(b.assignedTo);
+  if (vendorId === undefined || assignedTo === undefined) return fail("Choose from the lists.");
+
+  const rawPriority = b.slaPriority;
+  if (rawPriority && !(SLA_PRIORITIES as readonly string[]).includes(rawPriority)) return fail("Choose a priority from the list.");
+  const priority = (rawPriority || null) as SlaPriority | null;
+
+  const price = b.price.trim() ? Number(b.price.replace(/,/g, "").trim()) : null;
+  if (price !== null && (!Number.isFinite(price) || price > 999_999_999_999)) return fail("Enter the price as a number, without the ₹ sign.");
+
+  // The form no longer asks for "Last serviced" (owner, 10-12-2026); an older
+  // asset keeps the date it has.
+  const p = b.purchaseDate.trim() ? parseDisplayDate(b.purchaseDate.trim()) : null;
+  const i = b.installationDate.trim() ? parseDisplayDate(b.installationDate.trim()) : null;
+
+  const specs = parseSpecInputs(fields, (key) => String(parsed.data.specs[key] ?? "").trim());
   if (!specs.ok) return fail(specs.error);
 
   // The main photo: uploaded to this client's folder ("" removes it on edit).
-  const photo = text(formData, "photo_path");
+  const photo = String(input.photoPath ?? "").trim();
   if (photo && !photo.startsWith(`${ctx.brand.id}/assets/`)) return fail("Upload the photo again.");
 
   // A new asset's warranty, AMC, schedules and documents, checked before it
   // is created (the database and the normal actions check them again).
-  const extras = id === null ? readExtras(formData.get("extras"), today) : { extras: NO_EXTRAS };
+  const extras = id === null ? readExtras(input.extras ?? null, today) : { extras: NO_EXTRAS };
   if ("error" in extras) return fail(extras.error);
 
   const values = {
-    name: parsed.data.name,
+    name: b.name.trim(),
     photo_path: photo || null,
     sub_category_id: subCategoryId,
     room_id: roomId,
     sla_priority: priority,
-    manufacturer: parsed.data.manufacturer || null,
-    model: parsed.data.model || null,
-    serial_no: parsed.data.serial_no || null,
+    manufacturer: b.manufacturer.trim() || null,
+    model: b.model.trim() || null,
+    serial_no: b.serialNo.trim() || null,
     price,
     purchase_date: p,
     purchased_from_id: vendorId,
     assigned_to: assignedTo,
     spec_values: specs.values,
-    notes: parsed.data.notes || null,
+    notes: b.notes.trim() || null,
   };
 
   if (id === null) {
@@ -125,7 +107,7 @@ export async function saveAsset(id: string | null, _prev: ActionState, formData:
     if (error) return fail(plainDbError(error, TRY_AGAIN));
     // Registered from equipment received on a purchase order: link it, and
     // its warranty becomes a warranty contract (procurement, 5.8).
-    const line = text(formData, "receipt_line");
+    const line = String(input.receiptLine ?? "");
     let receipt = "";
     if (line && isId(line)) {
       const linked = await supabase.rpc("link_receipt_asset", { p_org: ctx.brand.id, p_line: line, p_asset: data.id });
@@ -235,10 +217,10 @@ export async function prepareAssetPhoto(file: { name: string; type: string; size
 export async function setAssetStatus(ids: string[], status: AssetStatus, reason: string): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 500 || !ids.every(isId)) return fail(TRY_AGAIN);
-  if (!ASSET_STATUSES.includes(status)) return fail("Choose a status from the list.");
-  const why = typeof reason === "string" ? reason.trim() : "";
-  if (status === "retired" && !why) return fail("Say why the asset is being retired.");
-  if (why.length > 200) return fail("Keep the reason under 200 characters.");
+  // The same rules as the dialog (src/lib/schemas/asset.ts).
+  const parsed = assetStatusSchema.safeParse({ status, reason: typeof reason === "string" ? reason : "" });
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  const why = parsed.data.reason.trim();
 
   const { data, error } = await supabase
     .from("assets")

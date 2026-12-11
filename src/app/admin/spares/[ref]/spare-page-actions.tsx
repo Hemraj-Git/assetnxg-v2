@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { FormProvider, useWatch } from "react-hook-form";
 import { ArrowLeftRight, MonitorUp, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -13,11 +14,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DateField } from "@/components/ui/date-field";
-import { FormMessage, SelectField, TextField } from "@/components/ui/field";
+import { FormDate, FormRootError, FormSelect, FormText } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
+import { deploySchema, stockSchema, type DeployValues, type StockValues } from "@/lib/schemas/spare";
 import { cn } from "cn";
 import { deleteSpare, deploySpare, recordStock } from "../actions";
 
@@ -118,73 +120,68 @@ function StockDialog({
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
-  const [choice, setChoice] = useState<(typeof STOCK_CHOICES)[number]["value"]>("received");
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await recordStock(spare.id, prev, formData);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initialActionState);
+  const form = useZodForm<StockValues>(stockSchema, { action: "received", quantity: "", note: "" });
+  const choice = useWatch({ control: form.control, name: "action" });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await recordStock(spare.id, v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Saved.");
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">Adjust stock · {spare.code}</DialogTitle>
-            <DialogDescription>
-              {spare.name} · {spare.quantity.toLocaleString("en-IN")} in stock now. Every change is kept in the stock history.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <fieldset className="grid gap-2 sm:grid-cols-3">
-              <legend className="mb-1.5 text-[13px] leading-[18px] font-medium">What happened</legend>
-              {STOCK_CHOICES.map((c) => (
-                <label
-                  key={c.value}
-                  className={cn(
-                    "flex cursor-pointer flex-col rounded-sm border border-border px-3 py-2 hover:bg-sunken",
-                    choice === c.value && "border-primary bg-primary-weak",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="action"
-                    value={c.value}
-                    checked={choice === c.value}
-                    onChange={() => setChoice(c.value)}
-                    className="sr-only"
-                  />
-                  <span className="text-[13.5px] font-medium">{c.title}</span>
-                  <span className="text-xs text-text-3">{c.hint}</span>
-                </label>
-              ))}
-            </fieldset>
-            <TextField
-              key={choice}
-              label={choice === "adjusted" ? "Quantity counted" : choice === "received" ? "How many received" : "How many taken out"}
-              name="quantity"
-              inputMode="numeric"
-              autoFocus
-              className="sm:max-w-[220px]"
-            />
-            <TextField
-              label="Note"
-              name="note"
-              optional
-              maxLength={200}
-              placeholder={choice === "received" ? "e.g. Invoice 4471" : choice === "issued" ? "e.g. AC repair, Block B" : "e.g. Monthly count"}
-            />
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">Adjust stock · {spare.code}</DialogTitle>
+              <DialogDescription>
+                {spare.name} · {spare.quantity.toLocaleString("en-IN")} in stock now. Every change is kept in the stock history.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <fieldset className="grid gap-2 sm:grid-cols-3">
+                <legend className="mb-1.5 text-[13px] leading-[18px] font-medium">What happened</legend>
+                {STOCK_CHOICES.map((c) => (
+                  <label
+                    key={c.value}
+                    className={cn("flex cursor-pointer flex-col rounded-sm border border-border px-3 py-2 hover:bg-sunken", choice === c.value && "border-primary bg-primary-weak")}
+                  >
+                    <input type="radio" value={c.value} className="sr-only" {...form.register("action")} />
+                    <span className="text-[13.5px] font-medium">{c.title}</span>
+                    <span className="text-xs text-text-3">{c.hint}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <FormText
+                label={choice === "adjusted" ? "Quantity counted" : choice === "received" ? "How many received" : "How many taken out"}
+                name="quantity"
+                inputMode="numeric"
+                autoFocus
+                className="sm:max-w-[220px]"
+              />
+              <FormText
+                label="Note"
+                name="note"
+                optional
+                maxLength={200}
+                placeholder={choice === "received" ? "e.g. Invoice 4471" : choice === "issued" ? "e.g. AC repair, Block B" : "e.g. Monthly count"}
+              />
+              <FormRootError />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                Save
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
@@ -201,68 +198,67 @@ function DeployDialog({
   today: string;
   onClose: () => void;
 }) {
-  const [buildingId, setBuildingId] = useState("");
+  const form = useZodForm<DeployValues>(deploySchema, {
+    name: spare.name,
+    buildingId: "",
+    roomId: "",
+    serialNo: spare.quantity === 1 ? (spare.serialNo ?? "") : "",
+    installationDate: formatDate(today),
+  });
+  const buildingId = useWatch({ control: form.control, name: "buildingId" });
   const rooms = places.rooms.filter((r) => r.buildingId === buildingId);
-  const [state, action, pending] = useActionState(
-    async (prev: ActionState, formData: FormData) => deploySpare(spare.id, prev, formData),
-    initialActionState,
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      // Deployed: the action opens the new asset's page.
+      const result = await deploySpare(spare.id, v);
+      if (result?.error) form.setError("root.server", { message: result.error });
+    }),
   );
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">Deploy as asset · {spare.code}</DialogTitle>
-            <DialogDescription>
-              {`Makes a new asset with this spare's details, specifications and documents, and takes 1 from stock (${spare.quantity.toLocaleString("en-IN")} → ${(spare.quantity - 1).toLocaleString("en-IN")}). A warranty still running is added to the asset.`}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <TextField label="Asset name" name="name" maxLength={120} defaultValue={spare.name} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <SelectField
-                label="Building or block"
-                name="building_id"
-                value={buildingId}
-                onChange={(e) => setBuildingId(e.target.value)}
-                options={[{ value: "", label: "Choose…" }, ...places.buildings.map((b) => ({ value: b.id, label: b.name }))]}
-              />
-              <SelectField
-                key={buildingId}
-                label="Room or area"
-                name="room_id"
-                disabled={!buildingId}
-                options={[{ value: "", label: buildingId ? "Choose…" : "Choose a building first" }, ...rooms.map((r) => ({ value: r.id, label: `${r.name} · ${r.code}` }))]}
-              />
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">Deploy as asset · {spare.code}</DialogTitle>
+              <DialogDescription>
+                {`Makes a new asset with this spare's details, specifications and documents, and takes 1 from stock (${spare.quantity.toLocaleString("en-IN")} → ${(spare.quantity - 1).toLocaleString("en-IN")}). A warranty still running is added to the asset.`}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <FormText label="Asset name" name="name" maxLength={120} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormSelect
+                  label="Building or block"
+                  name="buildingId"
+                  onChange={() => form.setValue("roomId", "")}
+                  options={[{ value: "", label: "Choose…" }, ...places.buildings.map((b) => ({ value: b.id, label: b.name }))]}
+                />
+                <FormSelect
+                  label="Room or area"
+                  name="roomId"
+                  disabled={!buildingId}
+                  options={[{ value: "", label: buildingId ? "Choose…" : "Choose a building first" }, ...rooms.map((r) => ({ value: r.id, label: `${r.name} · ${r.code}` }))]}
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormText label="Serial number" name="serialNo" optional maxLength={80} help="Of this unit." />
+                <FormDate label="Installation date" name="installationDate" help="Locked once saved." />
+              </div>
+              <FormRootError />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                label="Serial number"
-                name="serial_no"
-                optional
-                maxLength={80}
-                defaultValue={spare.quantity === 1 ? (spare.serialNo ?? "") : ""}
-                help="Of this unit."
-              />
-              <DateField
-                label="Installation date"
-                name="installation_date"
-                defaultValue={formatDate(today)}
-                help="Locked once saved."
-              />
-            </div>
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              Deploy
-            </Button>
-          </DialogFooter>
-        </form>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                Deploy
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
