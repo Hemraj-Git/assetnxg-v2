@@ -1,8 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { FormProvider, useWatch } from "react-hook-form";
 import { CircleCheck, Star, TriangleAlert } from "lucide-react";
-import { Button, Card, CardTitle, TextAreaField, Toast } from "@/components/field";
+import { Button, Card, CardTitle, Toast } from "@/components/field";
+import { PhoneTextArea } from "@/components/form/phone-fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { checkWorkSchema, type CheckWorkValues } from "@/lib/schemas/procurement-forms";
 import type { ProcurementFile } from "@/lib/purchase-orders-server";
 import { answerServiceCheck } from "@/lib/requisition-actions";
 import { ProcurementFilesPanel } from "@/app/admin/procurement/procurement-files-panel";
@@ -11,22 +15,26 @@ import { ProcurementFilesPanel } from "@/app/admin/procurement/procurement-files
  *  "Work done" (remarks, photos, a 1-5 rating) or "Not satisfactory"
  *  (what is wrong, and photos). */
 export function CheckWork({ checkId, poId, photos, where }: { checkId: string; poId: string; photos: ProcurementFile[]; where: string | null }) {
-  const [remarks, setRemarks] = useState("");
-  const [rating, setRating] = useState<number | null>(null);
-  const [tried, setTried] = useState(false);
+  const form = useZodForm<CheckWorkValues>(checkWorkSchema, { decision: "done", remarks: "", rating: null });
+  const rating = useWatch({ control: form.control, name: "rating" });
+  const setRating = (n: number | null) => form.setValue("rating", n, { shouldDirty: true });
   const [toast, setToast] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [busy, start] = useTransition();
 
-  const answer = (decision: "done" | "not_satisfactory") => {
-    setTried(decision === "not_satisfactory");
-    if (decision === "not_satisfactory" && !remarks.trim()) return;
-    start(async () => {
-      const r = await answerServiceCheck(checkId, decision, remarks, rating);
-      setToast(r.error ? { tone: "error", text: r.error } : { tone: "success", text: r.success ?? "Done." });
-    });
+  const answer = (decision: CheckWorkValues["decision"]) => {
+    form.setValue("decision", decision);
+    // "Work done" never needs remarks: clear an earlier "say what is wrong".
+    if (decision === "done") form.clearErrors("remarks");
+    void form.handleSubmit((v) =>
+      start(async () => {
+        const r = await answerServiceCheck(checkId, v.decision, v.remarks, v.rating);
+        setToast(r.error ? { tone: "error", text: r.error } : { tone: "success", text: r.success ?? "Done." });
+      }),
+    )();
   };
 
   return (
+    <FormProvider {...form}>
     <Card className="border-primary/40">
       <CardTitle>Check the work</CardTitle>
       <p className="m-0 text-[15px] text-text-2">
@@ -36,15 +44,7 @@ export function CheckWork({ checkId, poId, photos, where }: { checkId: string; p
         <span className="text-sm font-medium text-text-2">Photos of the work</span>
         <ProcurementFilesPanel table="purchase_orders" recordId={poId} files={photos} kinds={["photo"]} canAdd photos />
       </div>
-      <TextAreaField
-        label="Remarks"
-        rows={3}
-        maxLength={1000}
-        value={remarks}
-        onChange={(e) => setRemarks(e.target.value)}
-        hint="Needed if something isn't right: say what, so the vendor can fix it."
-        error={tried && !remarks.trim() ? "Say what is wrong." : undefined}
-      />
+      <PhoneTextArea name="remarks" label="Remarks" rows={3} maxLength={1000} hint="Needed if something isn't right: say what, so the vendor can fix it." />
       <div className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-text-2">How was it? (optional)</span>
         <div className="flex gap-1" role="radiogroup" aria-label="Rating, 1 to 5">
@@ -77,5 +77,6 @@ export function CheckWork({ checkId, poId, photos, where }: { checkId: string; p
         </Toast>
       ) : null}
     </Card>
+    </FormProvider>
   );
 }

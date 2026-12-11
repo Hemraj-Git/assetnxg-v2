@@ -7,6 +7,8 @@ import { plainDbError } from "@/lib/db-errors";
 import { parseSpecInputs } from "@/lib/assets";
 import { type AssetField, parseAssetFields, storedAssetFields } from "@/lib/categories";
 import { type ActionState, TRY_AGAIN, isId } from "@/lib/form-actions";
+import { firstIssueIn } from "@/lib/schemas/common";
+import { issueSchema, receiptSchema, type ReceiptLineValues } from "@/lib/schemas/receipt";
 import type { Json } from "@/lib/supabase/database.types";
 
 // Goods received, added to the inventory and issued (owner's workflow,
@@ -19,17 +21,7 @@ import type { Json } from "@/lib/supabase/database.types";
 export type ReceiptResult = { error: string | null; success: string | null; id?: string };
 const fail = (error: string) => ({ error, success: null });
 
-export type ReceiptLineInput = {
-  poItemId: string;
-  received: string;
-  accepted: string;
-  rejected: string;
-  /** Required when anything is rejected: why. */
-  condition: string;
-  isEquipment: boolean;
-  /** DD-MM-YYYY, or blank. */
-  warrantyUntil: string;
-};
+export type ReceiptLineInput = ReceiptLineValues;
 
 const qty = (s: string) => String(s ?? "").trim() || "0";
 
@@ -43,17 +35,20 @@ export async function saveReceipt(input: {
 }): Promise<ReceiptResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if ((input.id !== null && !isId(input.id)) || !isId(input.poId)) return fail(TRY_AGAIN);
-  const on = parseDisplayDate(String(input.receivedOn ?? "").trim());
-  if (!on) return fail("Enter the date the goods arrived as DD-MM-YYYY.");
+  // The same rules as the form (src/lib/schemas/receipt.ts); the database
+  // checks again, with what is still due.
+  const parsed = receiptSchema().safeParse({
+    receivedOn: String(input.receivedOn ?? ""),
+    deliveryNoteNo: String(input.deliveryNoteNo ?? ""),
+    notes: String(input.notes ?? ""),
+    lines: Array.isArray(input.lines) ? input.lines : [],
+  });
+  if (!parsed.success) return fail(firstIssueIn(parsed.error, { lines: "Line" }));
+  const on = parseDisplayDate(parsed.data.receivedOn.trim())!;
   const lines: Json[] = [];
-  for (const [i, l] of (Array.isArray(input.lines) ? input.lines : []).entries()) {
+  for (const l of parsed.data.lines) {
     if (!isId(l.poItemId)) return fail(TRY_AGAIN);
-    let warranty: string | null = null;
-    if (String(l.warrantyUntil ?? "").trim()) {
-      warranty = parseDisplayDate(String(l.warrantyUntil).trim());
-      if (!warranty) return fail(`Line ${i + 1}: enter the warranty date as DD-MM-YYYY.`);
-    }
-    if (String(l.condition ?? "").length > 500) return fail(`Line ${i + 1}: keep the condition under 500 characters.`);
+    const warranty = l.warrantyUntil.trim() ? parseDisplayDate(l.warrantyUntil.trim()) : null;
     lines.push({
       po_item_id: l.poItemId,
       received: qty(l.received),
@@ -210,17 +205,18 @@ export type IssueLineInput = { requisitionItemId: string; quantity: string };
 export async function issueToRequester(requisitionId: string, lines: IssueLineInput[], note: string): Promise<ReceiptResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if (!isId(requisitionId)) return fail(TRY_AGAIN);
+  // The same rules as the form (src/lib/schemas/receipt.ts); the database
+  // checks what is left to issue.
+  const parsed = issueSchema().safeParse({ lines: Array.isArray(lines) ? lines : [], note: String(note ?? "") });
+  if (!parsed.success) return fail(firstIssueIn(parsed.error, { lines: "Line" }));
   const out: Json[] = [];
-  for (const l of Array.isArray(lines) ? lines : []) {
+  for (const l of parsed.data.lines) {
     if (!isId(l.requisitionItemId)) return fail(TRY_AGAIN);
-    const q = String(l.quantity ?? "").trim() || "0";
-    if (!/^\d{1,6}(\.\d{1,2})?$/.test(q)) return fail("Enter how many, as numbers (up to 2 decimals).");
+    const q = l.quantity.trim() || "0";
     if (Number(q) === 0) continue;
     out.push({ requisition_item_id: l.requisitionItemId, quantity: q });
   }
-  if (out.length === 0) return fail("Enter how many you are giving on at least one item.");
-  const why = String(note ?? "").trim();
-  if (why.length > 500) return fail("Keep the note under 500 characters.");
+  const why = parsed.data.note.trim();
   const { data, error } = await supabase.rpc("issue_to_requester", { p_org: ctx.brand.id, p_req: requisitionId, p_lines: out, p_note: why || null });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();

@@ -8,7 +8,10 @@ import { parseSpecInputs } from "@/lib/assets";
 import { storedAssetFields } from "@/lib/categories";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
 import type { Json } from "@/lib/supabase/database.types";
-import { isRequestKind, itemProblem, parseAmount, type ItemDraft, type RequestKind, type UrgentBasis } from "@/lib/procurement";
+import { parseAmount, type ItemDraft, type RequestKind, type UrgentBasis } from "@/lib/procurement";
+import { requisitionFields } from "@/lib/schemas/requisition";
+import { firstIssue } from "@/lib/schemas/common";
+import { checkWorkSchema } from "@/lib/schemas/procurement-forms";
 
 // Requisitions and their approvals, from the desk and the phone. The
 // database checks who may do what (only the requester edits, sends or
@@ -39,33 +42,37 @@ export type RequisitionInput = {
 export async function saveRequisition(input: RequisitionInput): Promise<RequisitionResult> {
   const { ctx, supabase } = await requireModule("procurement");
   if (input.id !== null && !isId(input.id)) return fail(TRY_AGAIN);
-  const title = String(input.title ?? "").trim();
-  if (!title) return fail("Give it a short title.");
-  if (title.length > 160) return fail("Keep the title under 160 characters.");
-  const justification = String(input.justification ?? "").trim();
-  if (justification.length > 2000) return fail("Keep the reason under 2,000 characters.");
-  let neededBy: string | null = null;
-  if (String(input.neededBy ?? "").trim()) {
-    neededBy = parseDisplayDate(String(input.neededBy).trim());
-    if (!neededBy) return fail("Enter the \"needed by\" date as DD-MM-YYYY.");
+  // The same rules as the form (src/lib/schemas/requisition.ts).
+  const parsed = requisitionFields.safeParse({
+    kind: input.kind,
+    title: String(input.title ?? ""),
+    justification: String(input.justification ?? ""),
+    neededBy: String(input.neededBy ?? ""),
+    items: (Array.isArray(input.items) ? input.items.slice(0, 51) : []).map((i) => ({
+      description: String(i.description ?? ""),
+      specs: String(i.specs ?? ""),
+      quantity: String(i.quantity ?? ""),
+      unit: String(i.unit ?? ""),
+      estUnitCost: String(i.estUnitCost ?? ""),
+      itemType: input.kind === "service" ? ("service" as const) : i.itemType === "asset" ? ("asset" as const) : ("consumable" as const),
+      roomId: i.roomId,
+    })),
+    urgent: Boolean(input.urgent),
+    urgentBasis: input.urgentBasis === "critical_item" || input.urgentBasis === "dean_or_director" ? input.urgentBasis : "",
+    urgentImpact: String(input.urgentImpact ?? ""),
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const item = issue?.path[0] === "items" && typeof issue.path[1] === "number" ? `Item ${issue.path[1] + 1}: ` : "";
+    return fail(`${item}${issue?.message ?? "Check the details."}`);
   }
-  if (!isRequestKind(input.kind)) return fail("Choose goods or a service.");
-  const items = (Array.isArray(input.items) ? input.items.slice(0, 51) : []).map((i) => ({
-    ...i,
-    itemType: input.kind === "service" ? ("service" as const) : i.itemType === "asset" ? ("asset" as const) : ("consumable" as const),
-  }));
-  if (items.length === 0) return fail("Add at least one item.");
-  if (items.length > 50) return fail("Up to 50 items on one requisition.");
-  for (const [i, item] of items.entries()) {
-    const problem = itemProblem(item);
-    if (problem) return fail(`Item ${i + 1}: ${problem}`);
-  }
-  const urgent = Boolean(input.urgent);
-  const basis = input.urgentBasis === "critical_item" || input.urgentBasis === "dean_or_director" ? input.urgentBasis : null;
-  const impact = String(input.urgentImpact ?? "").trim();
-  if (urgent && !basis) return fail("Say why it is urgent: a critical item, or asked for by the Dean or Director.");
-  if (urgent && !impact) return fail("Say what happens if it isn't bought now.");
-  if (impact.length > 1000) return fail("Keep the impact under 1,000 characters.");
+  const title = parsed.data.title.trim();
+  const justification = parsed.data.justification.trim();
+  const neededBy = parsed.data.neededBy.trim() ? parseDisplayDate(parsed.data.neededBy.trim()) : null;
+  const items = parsed.data.items;
+  const urgent = parsed.data.urgent;
+  const basis = parsed.data.urgentBasis || null;
+  const impact = parsed.data.urgentImpact.trim();
 
   const { data: id, error } = await supabase.rpc("save_requisition", {
     p_org: ctx.brand.id,
@@ -245,12 +252,12 @@ export async function answerServiceCheck(
   rating: number | null,
 ): Promise<RequisitionResult> {
   const { ctx, supabase } = await requireModule("procurement");
-  if (!isId(checkId) || (decision !== "done" && decision !== "not_satisfactory")) return fail(TRY_AGAIN);
-  const note = String(remarks ?? "").trim();
-  if (decision === "not_satisfactory" && !note) return fail("Say what is wrong, so the vendor can fix it.");
-  if (note.length > 1000) return fail("Keep it under 1,000 characters.");
-  const stars = rating === null || rating === undefined ? null : Math.round(Number(rating));
-  if (stars !== null && !(stars >= 1 && stars <= 5)) return fail("Rate it from 1 to 5.");
+  if (!isId(checkId)) return fail(TRY_AGAIN);
+  // The same rules as the form (src/lib/schemas/procurement-forms.ts).
+  const parsed = checkWorkSchema.safeParse({ decision, remarks: String(remarks ?? ""), rating: rating ?? null });
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  const note = parsed.data.remarks.trim();
+  const stars = parsed.data.rating;
   const { error } = await supabase.rpc("answer_service_check", {
     p_org: ctx.brand.id,
     p_check: checkId,

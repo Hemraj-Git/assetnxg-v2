@@ -1,15 +1,19 @@
 "use client";
 
+import { Controller, FormProvider } from "react-hook-form";
+import { FormRootError, useFieldError } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { poScheduleSchema, type PoScheduleValues } from "@/lib/schemas/payment";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Pencil, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FormMessage, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
 import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { savePaymentSchedule } from "@/lib/payment-actions";
-import { dueText, isDue, leftToRequest, partState, planForKind, scheduleProblem, type PartDraft, type SchedulePart } from "@/lib/payments";
+import { dueText, isDue, leftToRequest, partState, planForKind, type PartDraft, type SchedulePart } from "@/lib/payments";
 import type { PaymentRow } from "@/lib/payments-server";
 import type { PoDetail } from "@/lib/purchase-orders-server";
 import { cn } from "cn";
@@ -151,67 +155,71 @@ export function PaymentSection({
 
 function ScheduleDialog({ po, schedule, plans, currency, onClose, onDone }: { po: PoDetail; schedule: SchedulePart[]; plans: PaymentPlan[]; currency: string; onClose: () => void; onDone: (n: Notice) => void }) {
   const service = po.kind === "service";
-  const [parts, setParts] = useState<PartDraft[]>(
-    schedule.length
+  const [schema] = useState(() => poScheduleSchema(service));
+  const form = useZodForm<PoScheduleValues>(schema, {
+    parts: schedule.length
       ? schedule.map((p) => ({ label: p.label, percent: String(p.percent), due: p.due, days: String(p.daysAfter), date: p.dueDate ? formatDate(p.dueDate) : "" }))
       : planForKind(plans.find((p) => p.isDefault)?.parts ?? [{ label: "Full payment", percent: "100", due: "after_receipt", days: "30", date: "" }], service),
-  );
-  const [error, setError] = useState<string | null>(null);
+  });
+  const partsError = useFieldError("parts");
   const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) => {
+    form.clearErrors("root.server");
+    start(async () => {
+      const r = await savePaymentSchedule(po.id, v.parts);
+      if (r.error) form.setError("root.server", { message: r.error });
+      else onDone(r);
+    });
+  });
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">How {po.code} is paid</DialogTitle>
-          <DialogDescription>
-            {currency} {formatAmount(po.total)} in all. Accounts approves this with the purchase order; after that it can&apos;t change.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          {plans.length > 0 && (
-            <label className="flex flex-wrap items-center gap-2 text-[13px] font-medium">
-              Start from a plan
-              <select
-                value=""
-                onChange={(e) => {
-                  const plan = plans.find((p) => p.id === e.target.value);
-                  if (plan) setParts(planForKind(plan.parts, service));
-                }}
-                className={cn(inputClass, "h-9 w-auto cursor-pointer pr-8 font-normal")}
-              >
-                <option value="">Choose…</option>
-                {plans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                    {p.isDefault ? " (default)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <PartsEditor parts={parts} onChange={setParts} service={service} total={po.total} currency={currency} />
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            onClick={() => {
-              const problem = scheduleProblem(parts, { service });
-              if (problem) return setError(problem);
-              start(async () => {
-                const r = await savePaymentSchedule(po.id, parts);
-                if (r.error) setError(r.error);
-                else onDone(r);
-              });
-            }}
-          >
-            Save the schedule
-          </Button>
-        </DialogFooter>
+        <FormProvider {...form}>
+          <DialogHeader>
+            <DialogTitle className="text-card-title">How {po.code} is paid</DialogTitle>
+            <DialogDescription>
+              {currency} {formatAmount(po.total)} in all. Accounts approves this with the purchase order; after that it can&apos;t change.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <FormRootError />
+            {plans.length > 0 && (
+              <label className="flex flex-wrap items-center gap-2 text-[13px] font-medium">
+                Start from a plan
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const plan = plans.find((p) => p.id === e.target.value);
+                    if (plan) form.setValue("parts", planForKind(plan.parts, service), { shouldValidate: true, shouldDirty: true });
+                  }}
+                  className={cn(inputClass, "h-9 w-auto cursor-pointer pr-8 font-normal")}
+                >
+                  <option value="">Choose…</option>
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.isDefault ? " (default)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <Controller
+              control={form.control}
+              name="parts"
+              render={({ field }) => <PartsEditor parts={field.value} onChange={(p) => field.onChange(p)} service={service} total={po.total} currency={currency} />}
+            />
+            {partsError && <p className="text-xs font-medium text-danger">{partsError}</p>}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+              Back
+            </Button>
+            <Button type="button" loading={pending} onClick={() => void submit()}>
+              Save the schedule
+            </Button>
+          </DialogFooter>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );

@@ -1,10 +1,13 @@
 "use client";
 
+import { FormProvider } from "react-hook-form";
+import { FormCheckbox, FormRootError, FormSelect, FormText, FormTextarea } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { checklistItemSchema, poDetailsSchema, termTemplateSchema, type ChecklistItemValues, type PoDetailsValues, type TermTemplateValues } from "@/lib/schemas/procurement-forms";
 import { useState, useTransition } from "react";
 import { CircleCheck, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { Panel } from "@/components/ui/panel";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -160,55 +163,45 @@ export function PoTermsView({
 }
 
 function TemplateDialog({ section, template, onClose, onDone }: { section: TermSection; template: Template | null; onClose: () => void; onDone: (n: TermsResult) => void }) {
-  const [name, setName] = useState(template?.name ?? "");
-  const [body, setBody] = useState(template?.body ?? "");
-  const [isDefault, setIsDefault] = useState(template?.isDefault ?? false);
-  const [active, setActive] = useState(template?.active ?? true);
-  const [error, setError] = useState<string | null>(null);
+  const form = useZodForm<TermTemplateValues>(termTemplateSchema, {
+    name: template?.name ?? "",
+    body: template?.body ?? "",
+    isDefault: template?.isDefault ?? false,
+    active: template?.active ?? true,
+  });
   const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) => {
+    form.clearErrors("root.server");
+    start(async () => {
+      const r = await saveTermTemplate({ id: template?.id ?? null, section, ...v });
+      if (r.error) form.setError("root.server", { message: r.error });
+      else onDone(r);
+    });
+  });
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">{template ? `Change ${template.name}` : `Add ${TERM_SECTION_LABEL[section].toLowerCase()}`}</DialogTitle>
-          <DialogDescription>A purchase order can start from it; the Procurement Manager can still change the text on each order.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          <TextField label="Name" name="tt-name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. 30 days" />
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="tt-body" className="text-[13px] font-medium">
-              Text
-            </label>
-            <textarea id="tt-body" rows={6} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)} className={cn(inputClass, "h-auto py-2")} />
+        <FormProvider {...form}>
+          <DialogHeader>
+            <DialogTitle className="text-card-title">{template ? `Change ${template.name}` : `Add ${TERM_SECTION_LABEL[section].toLowerCase()}`}</DialogTitle>
+            <DialogDescription>A purchase order can start from it; the Procurement Manager can still change the text on each order.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <FormRootError />
+            <FormText label="Name" name="name" maxLength={80} placeholder="e.g. 30 days" />
+            <FormTextarea label="Text" name="body" rows={6} maxLength={4000} />
+            <FormCheckbox name="isDefault" label="Use it on new purchase orders (the default)" />
+            <FormCheckbox name="active" label="In use (untick to stop offering it)" />
           </div>
-          <label className="flex items-center gap-2 text-[13.5px]">
-            <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} className="accent-(--color-primary)" />
-            Use it on new purchase orders (the default)
-          </label>
-          <label className="flex items-center gap-2 text-[13.5px]">
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="accent-(--color-primary)" />
-            In use (untick to stop offering it)
-          </label>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            onClick={() =>
-              start(async () => {
-                const r = await saveTermTemplate({ id: template?.id ?? null, section, name, body, isDefault, active });
-                if (r.error) setError(r.error);
-                else onDone(r);
-              })
-            }
-          >
-            Save
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+              Back
+            </Button>
+            <Button type="button" loading={pending} onClick={() => void submit()}>
+              Save
+            </Button>
+          </DialogFooter>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
@@ -228,97 +221,71 @@ function CheckDialog({
   onDone: (n: TermsResult) => void;
 }) {
   const headings: CheckHeading[] = kind === "goods" ? ["delivery", "invoice"] : ["service", "invoice"];
-  const [heading, setHeading] = useState<CheckHeading>(check?.heading ?? headings[0]);
-  const [label, setLabel] = useState(check?.label ?? "");
-  const [defaultOn, setDefaultOn] = useState(check?.defaultOn ?? false);
-  const [active, setActive] = useState(check?.active ?? true);
-  const [error, setError] = useState<string | null>(null);
+  const form = useZodForm<ChecklistItemValues>(checklistItemSchema, {
+    heading: check?.heading ?? headings[0],
+    label: check?.label ?? "",
+    defaultOn: check?.defaultOn ?? false,
+    active: check?.active ?? true,
+  });
   const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) => {
+    form.clearErrors("root.server");
+    start(async () => {
+      const r = await saveChecklistItem({ id: check?.id ?? null, kind, heading: v.heading as CheckHeading, label: v.label, defaultOn: v.defaultOn, active: v.active, position: check?.position ?? nextPosition });
+      if (r.error) form.setError("root.server", { message: r.error });
+      else onDone(r);
+    });
+  });
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">{check ? "Change the item" : kind === "goods" ? "Add an item for goods" : "Add an item for a service"}</DialogTitle>
-          <DialogDescription>What the vendor must provide, ticked on each purchase order.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          {!check && (
-            <SelectField
-              label="Under"
-              name="ck-heading"
-              value={heading}
-              onChange={(e) => setHeading(e.target.value as CheckHeading)}
-              options={headings.map((h) => ({ value: h, label: CHECK_HEADING_LABEL[h] }))}
-            />
-          )}
-          <TextField label="Item" name="ck-label" maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Test certificate" />
-          <label className="flex items-center gap-2 text-[13.5px]">
-            <input type="checkbox" checked={defaultOn} onChange={(e) => setDefaultOn(e.target.checked)} className="accent-(--color-primary)" />
-            Ticked on new purchase orders
-          </label>
-          <label className="flex items-center gap-2 text-[13.5px]">
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="accent-(--color-primary)" />
-            In use
-          </label>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            onClick={() =>
-              start(async () => {
-                const r = await saveChecklistItem({ id: check?.id ?? null, kind, heading, label, defaultOn, active, position: check?.position ?? nextPosition });
-                if (r.error) setError(r.error);
-                else onDone(r);
-              })
-            }
-          >
-            Save
-          </Button>
-        </DialogFooter>
+        <FormProvider {...form}>
+          <DialogHeader>
+            <DialogTitle className="text-card-title">{check ? "Change the item" : kind === "goods" ? "Add an item for goods" : "Add an item for a service"}</DialogTitle>
+            <DialogDescription>What the vendor must provide, ticked on each purchase order.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <FormRootError />
+            {!check && <FormSelect label="Under" name="heading" options={headings.map((h) => ({ value: h, label: CHECK_HEADING_LABEL[h] }))} />}
+            <FormText label="Item" name="label" maxLength={120} placeholder="e.g. Test certificate" />
+            <FormCheckbox name="defaultOn" label="Ticked on new purchase orders" />
+            <FormCheckbox name="active" label="In use" />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+              Back
+            </Button>
+            <Button type="button" loading={pending} onClick={() => void submit()}>
+              Save
+            </Button>
+          </DialogFooter>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
 }
 
 function DetailsPanel({ details, canEdit, onNotice }: { details: Details; canEdit: boolean; onNotice: (n: TermsResult) => void }) {
-  const [v, setV] = useState(details);
+  const form = useZodForm<PoDetailsValues>(poDetailsSchema, { orgAddress: details.orgAddress, invoiceTo: details.invoiceTo, gstNo: details.gstNo, deliveryPhone: details.deliveryPhone });
   const [pending, start] = useTransition();
-  const area = (key: "orgAddress" | "invoiceTo", label: string) => (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={`pd-${key}`} className="text-[13px] font-medium">
-        {label}
-      </label>
-      <textarea
-        id={`pd-${key}`}
-        rows={3}
-        maxLength={500}
-        disabled={!canEdit}
-        value={v[key]}
-        onChange={(e) => setV({ ...v, [key]: e.target.value })}
-        className={cn(inputClass, "h-auto py-2 disabled:opacity-70")}
-      />
-    </div>
-  );
+  const submit = form.handleSubmit((v) => start(async () => onNotice(await savePoDetails({ ...v, gstNo: v.gstNo.trim().toUpperCase() }))));
   return (
     <Panel title="Your details on the purchase order">
-      <div className="grid gap-4 md:grid-cols-2">
-        {area("orgAddress", "Organisation's address (under the name)")}
-        {area("invoiceTo", "Invoice to")}
-        <TextField label="GST number" name="pd-gst" maxLength={15} disabled={!canEdit} value={v.gstNo} onChange={(e) => setV({ ...v, gstNo: e.target.value.toUpperCase() })} />
-        <TextField label="Phone for deliveries" name="pd-phone" maxLength={20} disabled={!canEdit} value={v.deliveryPhone} onChange={(e) => setV({ ...v, deliveryPhone: e.target.value })} />
-      </div>
-      {canEdit ? (
-        <Button className="mt-4 w-fit" loading={pending} onClick={() => start(async () => onNotice(await savePoDetails(v)))}>
-          Save details
-        </Button>
-      ) : (
-        <p className="mt-3 text-small text-text-3">An Admin changes these.</p>
-      )}
+      <FormProvider {...form}>
+        <div className="grid gap-4 md:grid-cols-2">
+          <FormTextarea label="Organisation's address (under the name)" name="orgAddress" rows={3} maxLength={500} disabled={!canEdit} />
+          <FormTextarea label="Invoice to" name="invoiceTo" rows={3} maxLength={500} disabled={!canEdit} />
+          <FormText label="GST number" name="gstNo" maxLength={15} disabled={!canEdit} className="[&_input]:uppercase" />
+          <FormText label="Phone for deliveries" name="deliveryPhone" maxLength={20} disabled={!canEdit} />
+        </div>
+        {canEdit ? (
+          <Button className="mt-4 w-fit" loading={pending} onClick={() => void submit()}>
+            Save details
+          </Button>
+        ) : (
+          <p className="mt-3 text-small text-text-3">An Admin changes these.</p>
+        )}
+      </FormProvider>
     </Panel>
   );
 }

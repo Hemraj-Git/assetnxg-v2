@@ -1,11 +1,15 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { FormProvider, useWatch } from "react-hook-form";
 import { MapPin } from "lucide-react";
-import { BottomSheet, Button, Card, CardTitle, DateField, SelectField, TextField, Toast } from "@/components/field";
+import { BottomSheet, Button, Card, CardTitle, Toast } from "@/components/field";
+import { PhoneDate, PhoneSelect, PhoneText } from "@/components/form/phone-fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { specInputValue } from "@/lib/assets";
 import { registerIssuedAsset } from "@/lib/requisition-actions";
 import type { UnitToRegister } from "@/lib/requisitions-server";
+import { registerAssetSchema, type RegisterAssetValues } from "@/lib/schemas/procurement-forms";
 
 export type Places = {
   buildings: { id: string; name: string }[];
@@ -75,75 +79,71 @@ function RegisterSheet({
   onClose: () => void;
   onDone: (text: string) => void;
 }) {
-  const [buildingId, setBuildingId] = useState("");
-  const [roomId, setRoomId] = useState("");
-  const [name, setName] = useState(unit.name);
-  const [serial, setSerial] = useState("");
-  const [installedOn, setInstalledOn] = useState(today);
-  const [spec, setSpec] = useState<Record<string, string>>(() =>
-    Object.fromEntries(unit.fields.map((f) => [f.key, specInputValue(f, unit.specValues[f.key])])),
-  );
+  // The same rules as the desk's (src/lib/schemas/procurement-forms.ts).
+  const form = useZodForm<RegisterAssetValues>(registerAssetSchema(unit.fields), {
+    buildingId: "",
+    roomId: "",
+    name: unit.name,
+    serial: "",
+    installedOn: today,
+    spec: Object.fromEntries(unit.fields.map((f) => [f.key, specInputValue(f, unit.specValues[f.key])])),
+  });
+  const buildingId = useWatch({ control: form.control, name: "buildingId" });
+  const roomId = useWatch({ control: form.control, name: "roomId" });
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const rooms = places.rooms.filter((r) => r.buildingId === buildingId);
+  const register = form.handleSubmit((v) =>
+    start(async () => {
+      const r = await registerIssuedAsset(unit.id, { roomId: v.roomId, name: v.name, serialNo: v.serial, installedOn: v.installedOn, spec: v.spec });
+      if (r.error) setError(r.error);
+      else onDone(r.success ?? "Registered.");
+    }),
+  );
 
   return (
     <BottomSheet title={`Register ${unit.name}`} onClose={() => !busy && onClose()} preventClose={busy}>
-      <div className="flex flex-col gap-4">
-        <SelectField
-          label="Building or block"
-          required
-          placeholder="Choose"
-          value={buildingId}
-          onChange={(e) => {
-            setBuildingId(e.target.value);
-            setRoomId("");
-          }}
-          options={places.buildings.map((b) => ({ value: b.id, label: b.name }))}
-        />
-        <SelectField
-          label="Room or area"
-          required
-          placeholder={buildingId ? "Choose" : "Choose a building first"}
-          disabled={!buildingId}
-          value={roomId}
-          onChange={(e) => setRoomId(e.target.value)}
-          options={rooms.map((r) => ({ value: r.id, label: `${r.name} (${r.code})` }))}
-        />
-        <TextField label="Serial number" maxLength={80} value={serial} onChange={(e) => setSerial(e.target.value)} hint="On the label of this unit. Optional." />
-        <DateField label="Installed on" value={installedOn} onChange={setInstalledOn} />
-        <TextField label="Name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} hint="How it shows in the asset list." />
-        {unit.fields.map((f) =>
-          f.type === "date" ? (
-            <DateField key={f.key} label={f.label} optional={!f.required} value={spec[f.key] ?? ""} onChange={(v) => setSpec((s) => ({ ...s, [f.key]: v }))} />
-          ) : (
-            <TextField
-              key={f.key}
-              label={f.unit ? `${f.label} (${f.unit})` : f.label}
-              required={f.required}
-              inputMode={f.type === "number" ? "decimal" : undefined}
-              maxLength={200}
-              value={spec[f.key] ?? ""}
-              onChange={(e) => setSpec((s) => ({ ...s, [f.key]: e.target.value }))}
-            />
-          ),
-        )}
-        {error ? <p className="m-0 text-[15px] font-medium text-danger">{error}</p> : null}
-        <Button
-          icon={MapPin}
-          loading={busy}
-          disabled={!roomId}
-          onClick={() =>
-            start(async () => {
-              const r = await registerIssuedAsset(unit.id, { roomId, name, serialNo: serial, installedOn, spec });
-              if (r.error) setError(r.error);
-              else onDone(r.success ?? "Registered.");
-            })
-          }
-        >
-          Register the asset
-        </Button>
-      </div>
+      <FormProvider {...form}>
+        <div className="flex flex-col gap-4">
+          <PhoneSelect
+            name="buildingId"
+            label="Building or block"
+            required
+            placeholder="Choose"
+            onChange={() => form.setValue("roomId", "")}
+            options={places.buildings.map((b) => ({ value: b.id, label: b.name }))}
+          />
+          <PhoneSelect
+            name="roomId"
+            label="Room or area"
+            required
+            placeholder={buildingId ? "Choose" : "Choose a building first"}
+            disabled={!buildingId}
+            options={rooms.map((r) => ({ value: r.id, label: `${r.name} (${r.code})` }))}
+          />
+          <PhoneText name="serial" label="Serial number" maxLength={80} hint="On the label of this unit. Optional." />
+          <PhoneDate name="installedOn" label="Installed on" />
+          <PhoneText name="name" label="Name" maxLength={120} hint="How it shows in the asset list." />
+          {unit.fields.map((f) =>
+            f.type === "date" ? (
+              <PhoneDate key={f.key} name={`spec.${f.key}`} label={f.label} optional={!f.required} />
+            ) : (
+              <PhoneText
+                key={f.key}
+                name={`spec.${f.key}`}
+                label={f.unit ? `${f.label} (${f.unit})` : f.label}
+                required={f.required}
+                inputMode={f.type === "number" ? "decimal" : undefined}
+                maxLength={200}
+              />
+            ),
+          )}
+          {error ? <p className="m-0 text-[15px] font-medium text-danger">{error}</p> : null}
+          <Button icon={MapPin} loading={busy} disabled={!roomId} onClick={() => void register()}>
+            Register the asset
+          </Button>
+        </div>
+      </FormProvider>
     </BottomSheet>
   );
 }

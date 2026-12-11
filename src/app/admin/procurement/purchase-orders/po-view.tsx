@@ -9,14 +9,16 @@ import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DateField } from "@/components/ui/date-field";
-import { inputClass } from "@/components/ui/field";
+import { FormProvider } from "react-hook-form";
+import { FormDate, FormTextarea } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { PO_STATUS_LABEL, PO_STATUS_TONE, type PoStatus } from "@/lib/procurement";
 import type { PoDetail, PoRow } from "@/lib/purchase-orders-server";
+import { poChangeSchema, type PoChangeValues } from "@/lib/schemas/procurement-forms";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
 import { KindChip } from "../requisition-chip";
@@ -172,43 +174,37 @@ export function ChangeDialog({
   onClose: () => void;
   onSave: (v: { deliverBy: string; address: string; terms: string; notes: string }) => void;
 }) {
-  const [deliverBy, setDeliverBy] = useState(po.deliverBy ? formatDate(po.deliverBy) : "");
-  const [address, setAddress] = useState(po.deliveryAddress ?? "");
-  const [terms, setTerms] = useState(po.terms ?? "");
-  const [notes, setNotes] = useState(po.notes ?? "");
+  const form = useZodForm<PoChangeValues>(poChangeSchema, {
+    deliverBy: po.deliverBy ? formatDate(po.deliverBy) : "",
+    address: po.deliveryAddress ?? "",
+    terms: po.terms ?? "",
+    notes: po.notes ?? "",
+  });
+  const save = form.handleSubmit((v) => onSave(v));
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">Change {po.code}</DialogTitle>
-          <DialogDescription>Items and prices come from the selected quotation and don&apos;t change here.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <DateField label="Deliver by" name="po-by" optional value={deliverBy} onChange={setDeliverBy} className="sm:max-w-48" />
-          <Area id="po-address" label="Deliver to" value={address} onChange={setAddress} max={500} rows={2} />
-          <Area id="po-terms" label="Terms and conditions" value={terms} onChange={setTerms} max={5000} rows={6} />
-          <Area id="po-notes" label="Notes" value={notes} onChange={setNotes} max={2000} rows={2} />
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Cancel
-          </Button>
-          <Button type="button" loading={pending} onClick={() => onSave({ deliverBy, address, terms, notes })}>
-            Save
-          </Button>
-        </DialogFooter>
+        <FormProvider {...form}>
+          <DialogHeader>
+            <DialogTitle className="text-card-title">Change {po.code}</DialogTitle>
+            <DialogDescription>Items and prices come from the selected quotation and don&apos;t change here.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <FormDate label="Deliver by" name="deliverBy" optional className="sm:max-w-48" />
+            <FormTextarea label="Deliver to" name="address" optional rows={2} maxLength={500} />
+            <FormTextarea label="Terms and conditions" name="terms" optional rows={6} maxLength={5000} />
+            <FormTextarea label="Notes" name="notes" optional rows={2} maxLength={2000} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+              Cancel
+            </Button>
+            <Button type="button" loading={pending} onClick={() => void save()}>
+              Save
+            </Button>
+          </DialogFooter>
+        </FormProvider>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Area({ id, label, value, onChange, max, rows }: { id: string; label: string; value: string; onChange: (v: string) => void; max: number; rows: number }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
-        {label} <span className="text-xs font-normal text-text-3">(optional)</span>
-      </label>
-      <textarea id={id} rows={rows} maxLength={max} value={value} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, "h-auto py-2")} />
-    </div>
   );
 }

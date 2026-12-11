@@ -45,3 +45,23 @@ export const endsBefore = (fromDisplay: string, toDisplay: string): boolean => {
 export function firstIssue(error: z.ZodError, fallback = "Check the details."): string {
   return error.issues[0]?.message ?? fallback;
 }
+
+/** firstIssue, with the row named when the problem is in a list
+ *  (e.g. { lines: "Line" } → "Line 2: …"). */
+export function firstIssueIn(error: z.ZodError, rows: Record<string, string>, fallback = "Check the details."): string {
+  const issue = error.issues[0];
+  if (!issue) return fallback;
+  const [list, index] = issue.path;
+  const word = typeof list === "string" ? rows[list] : undefined;
+  return word && typeof index === "number" ? `${word} ${index + 1}: ${issue.message}` : issue.message;
+}
+
+/** "Say why" (reject, send back, withdraw…): required or not, at most `max`. */
+export const reasonSchema = (required: boolean, max = 500, missing = "Say why, for the record.") =>
+  z.object({
+    reason: z
+      .string()
+      .refine((v) => !required || v.trim().length > 0, missing)
+      .refine((v) => v.length <= max, `Keep it under ${max.toLocaleString("en-IN")} characters.`),
+  });
+export type ReasonValues = z.infer<ReturnType<typeof reasonSchema>>;

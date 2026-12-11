@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
+import { FormProvider, useFormContext } from "react-hook-form";
 import { Send, Wallet } from "lucide-react";
+import { FormDate, FormTextarea, useFieldError } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { Button } from "@/components/ui/button";
-import { DateField } from "@/components/ui/date-field";
 import { inputClass } from "@/components/ui/field";
 import { formatAmount } from "@/lib/money";
 import { requestPayment } from "@/lib/payment-actions";
 import { dueText, partState } from "@/lib/payments";
 import type { PartToRequest } from "@/lib/payments-server";
+import { bulkAskSchema, type BulkAskValues } from "@/lib/schemas/payment";
 import { cn } from "cn";
 import { StateChip } from "../payment-parts";
 
 type Notice = { error: string | null; success: string | null };
-type Extra = { invoiceNo: string; invoiceDate: string };
 
 /** Payments due and not asked for (owner, 10-12-2026): the Manager ticks
  *  several and asks for their approval together. Each is the full part and
@@ -40,8 +42,8 @@ export function BulkAsk({
   const id = useId();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState(false);
-  const [extra, setExtra] = useState<Record<string, Extra>>({});
-  const [remarks, setRemarks] = useState("");
+  // The invoice details and remarks; a part unticked (or Cancel) drops its details.
+  const form = useZodForm<BulkAskValues>(bulkAskSchema, { rows: {}, remarks: "" }, { shouldUnregister: true });
   const [pending, start] = useTransition();
   const money = (n: number) => `${currency} ${formatAmount(n)}`;
   const chosen = due.filter((d) => picked.has(d.part.id));
@@ -54,16 +56,15 @@ export function BulkAsk({
       return n;
     });
   const all = due.length > 0 && chosen.length === due.length;
-  const ex = (partId: string): Extra => extra[partId] ?? { invoiceNo: "", invoiceDate: "" };
   const fileHref = (d: PartToRequest) => `/admin/procurement/${encodeURIComponent(d.poCode)}`;
 
-  const send = () =>
+  const send = form.handleSubmit((v) =>
     start(async () => {
       const ok: string[] = [];
       const failed: string[] = [];
       for (const d of chosen) {
-        const e = ex(d.part.id);
-        const r = await requestPayment(d.poId, d.part.id, { amount: String(d.left), remarks, invoiceNo: e.invoiceNo, invoiceDate: e.invoiceDate });
+        const e = v.rows[d.part.id] ?? { invoiceNo: "", invoiceDate: "" };
+        const r = await requestPayment(d.poId, d.part.id, { amount: String(d.left), remarks: v.remarks, invoiceNo: e.invoiceNo, invoiceDate: e.invoiceDate });
         if (r.error) failed.push(`${d.poCode} (${d.part.label}): ${r.error}`);
         else ok.push(d.part.id);
       }
@@ -74,7 +75,9 @@ export function BulkAsk({
           ? { error: `${ok.length ? `${ok.length} sent for approval. ` : ""}${failed.length} couldn't be: ${failed.join("; ")}`, success: null }
           : { error: null, success: `${ok.length} sent for approval. Each goes to the Dean, then the Director.` },
       );
-    });
+      if (!failed.length) form.reset({ rows: {}, remarks: "" });
+    }),
+  );
 
   return (
     <section aria-label="Parts due" className="flex flex-col gap-2">
@@ -139,6 +142,7 @@ export function BulkAsk({
       </ul>
 
       {isPm && open && chosen.length > 0 && (
+        <FormProvider {...form}>
         <section aria-label="Ask for approval" className="overflow-hidden rounded-md border-[1.5px] border-primary bg-surface">
           <h3 className="bg-primary-weak px-4 py-2.5 font-semibold text-primary-ink">Ask for approval of {chosen.length} payment{chosen.length === 1 ? "" : "s"}</h3>
           <div className="flex flex-col gap-3 px-4 py-3.5">
@@ -155,26 +159,11 @@ export function BulkAsk({
                   <span className="block text-small text-text-2">{d.part.label}</span>
                 </span>
                 <span className="text-right tabular-nums">{money(d.left)}</span>
-                <input
-                  aria-label={`${d.poCode}: invoice or proforma number`}
-                  maxLength={80}
-                  value={ex(d.part.id).invoiceNo}
-                  onChange={(e) => setExtra((x) => ({ ...x, [d.part.id]: { ...ex(d.part.id), invoiceNo: e.target.value } }))}
-                  className={inputClass}
-                />
-                <DateField
-                  label="Invoice date"
-                  name={`bulk-date-${d.part.id}`}
-                  optional
-                  value={ex(d.part.id).invoiceDate}
-                  onChange={(v) => setExtra((x) => ({ ...x, [d.part.id]: { ...ex(d.part.id), invoiceDate: v } }))}
-                />
+                <InvoiceNo partId={d.part.id} label={`${d.poCode}: invoice or proforma number`} />
+                <FormDate label="Invoice date" name={`rows.${d.part.id}.invoiceDate`} optional />
               </div>
             ))}
-            <label htmlFor={`${id}-remarks`} className="mt-1 text-[13px] font-medium">
-              Remarks for all <span className="font-normal text-text-3">(optional)</span>
-            </label>
-            <textarea id={`${id}-remarks`} rows={2} maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} className={cn(inputClass, "h-auto py-2")} />
+            <FormTextarea label="Remarks for all" name="remarks" optional rows={2} maxLength={1000} className="mt-1" />
             <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
               <p className="flex-[1_1_380px] text-small text-text-2">
                 Each becomes its own payment request, approved by the Dean, then the Director, and paid by Accounts. To ask for less than a full part, or attach a file, ask for it on its own.
@@ -182,13 +171,26 @@ export function BulkAsk({
               <Button variant="ghost" disabled={pending} onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button loading={pending} onClick={send}>
+              <Button loading={pending} onClick={() => void send()}>
                 <Send aria-hidden /> Ask for approval of {chosen.length}
               </Button>
             </div>
           </div>
         </section>
+        </FormProvider>
       )}
     </section>
+  );
+}
+
+function InvoiceNo({ partId, label }: { partId: string; label: string }) {
+  const name = `rows.${partId}.invoiceNo`;
+  const error = useFieldError(name);
+  const { register } = useFormContext();
+  return (
+    <span className="flex flex-col gap-1">
+      <input aria-label={label} maxLength={80} aria-invalid={error ? true : undefined} className={inputClass} {...register(name, { value: "" })} />
+      {error && <span className="text-xs font-medium text-danger">{error}</span>}
+    </span>
   );
 }

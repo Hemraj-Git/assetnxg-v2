@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown, Download, FileText, Pencil, Send, Undo2, X } from "lucide-react";
+import { FormProvider } from "react-hook-form";
+import { ArrowRight, Check, ChevronDown, Download, FileText, Pencil, Send, X } from "lucide-react";
+import { FormText } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { Button } from "@/components/ui/button";
 import { DrawerFacts } from "@/components/ui/detail-drawer";
-import { inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { CheckWork } from "@/components/procurement/check-work";
 import { formatDate, formatTime } from "@/lib/dates";
@@ -15,6 +17,7 @@ import { DOCUMENT_STATUS_LABEL, documentsText, dueText, isDue, leftToRequest } f
 import { ITEM_TYPE_LABEL, PO_STATUS_LABEL, URGENT_BASIS_LABEL, isWithdrawable, quoteExpired, sendBackText, urgentClock } from "@/lib/procurement";
 import { journeyAt, myTasks, purchaseJourney, startSection, stoppedAtOf, whoIsNext, WAITING_ON_VENDOR, type JourneyKey, type MyTask, type SectionKey } from "@/lib/purchase-file";
 import type { PurchaseFileData } from "@/lib/purchase-file-server";
+import { poSentSchema, type PoSentValues } from "@/lib/schemas/procurement-forms";
 import { cancelPurchaseOrder, createPurchaseOrder, decidePurchaseOrder, issuePurchaseOrder, submitPurchaseOrder } from "@/lib/po-actions";
 import { decideApproval, submitRequisition, withdrawRequisition } from "@/lib/requisition-actions";
 import { cn } from "cn";
@@ -878,11 +881,19 @@ function TaskBody({
       );
     case "po_approve":
       return po ? (
-        <PoDecide
+        <Decide
           busy={busy}
           intro={`${po.code} · ${po.vendorName} · ${data.currency} ${formatAmount(po.total)}. Approving fixes its payment schedule.`}
-          pdf={`/print/purchase-orders/${po.id}/pdf`}
-          onDecide={onPoDecide}
+          sendBackLabel="Send back to the Manager"
+          noReject
+          extra={
+            <Button variant="ghost" asChild>
+              <a href={`/print/purchase-orders/${po.id}/pdf`}>
+                <Download aria-hidden /> PDF
+              </a>
+            </Button>
+          }
+          onDecide={(d, remarks) => d !== "reject" && onPoDecide(d, remarks)}
         />
       ) : null;
     case "po_send":
@@ -946,73 +957,26 @@ const GO_LABEL: Record<SectionKey, string> = {
   rating: "Rate the vendor",
 };
 
-function PoDecide({ busy, intro, pdf, onDecide }: { busy: boolean; intro: string; pdf: string; onDecide: (d: "approve" | "send_back", remarks: string) => void }) {
-  const [remarks, setRemarks] = useState("");
-  const [tried, setTried] = useState(false);
-  return (
-    <div className="flex flex-wrap gap-4">
-      <p className="flex-[1_1_320px] text-cell text-text-2">{intro}</p>
-      <div className="flex flex-[1_1_340px] flex-col gap-2">
-        <label htmlFor="po-remarks" className="text-[13px] font-medium">
-          Remarks <span className="font-normal text-text-3">(needed to send back)</span>
-        </label>
-        <textarea id="po-remarks" rows={2} maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} aria-invalid={tried && !remarks.trim() ? true : undefined} className={cn(inputClass, "h-auto min-h-16 py-2")} />
-        {tried && !remarks.trim() && <p className="text-xs font-medium text-danger">Say what should change.</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={busy} onClick={() => onDecide("approve", remarks)}>
-            <Check aria-hidden /> Approve
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              setTried(true);
-              if (remarks.trim()) onDecide("send_back", remarks);
-            }}
-          >
-            <Undo2 aria-hidden /> Send back to the Manager
-          </Button>
-          <Button variant="ghost" asChild>
-            <a href={pdf}>
-              <Download aria-hidden /> PDF
-            </a>
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function SendPo({ busy, initial, pdf, onSend }: { busy: boolean; initial: string; pdf: string; onSend: (to: string) => void }) {
-  const [to, setTo] = useState(initial);
-  const [tried, setTried] = useState(false);
+  const form = useZodForm<PoSentValues>(poSentSchema, { sentTo: initial });
+  const send = form.handleSubmit((v) => onSend(v.sentTo.trim()));
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <p className="flex-[1_1_320px] text-cell text-text-2">
-        Accounts has approved it. Download the PDF and email it to the vendor, then record who it went to. The requester and the copy recipients are told.
-      </p>
-      <div className="flex flex-[1_1_260px] flex-col gap-1.5">
-        <label htmlFor="po-sent-to" className="text-[13px] font-medium">
-          Sent to
-        </label>
-        <input id="po-sent-to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="The vendor's email" aria-invalid={tried && !to.trim() ? true : undefined} className={inputClass} />
-        {tried && !to.trim() && <p className="text-xs font-medium text-danger">Say who it was sent to.</p>}
+    <FormProvider {...form}>
+      <div className="flex flex-wrap items-end gap-3">
+        <p className="flex-[1_1_320px] text-cell text-text-2">
+          Accounts has approved it. Download the PDF and email it to the vendor, then record who it went to. The requester and the copy recipients are told.
+        </p>
+        <FormText name="sentTo" label="Sent to" placeholder="The vendor's email" maxLength={300} className="flex-[1_1_260px]" />
+        <Button variant="secondary" asChild>
+          <a href={pdf}>
+            <Download aria-hidden /> Download the PDF
+          </a>
+        </Button>
+        <Button disabled={busy} onClick={() => void send()}>
+          <Send aria-hidden /> Mark as sent
+        </Button>
       </div>
-      <Button variant="secondary" asChild>
-        <a href={pdf}>
-          <Download aria-hidden /> Download the PDF
-        </a>
-      </Button>
-      <Button
-        disabled={busy}
-        onClick={() => {
-          setTried(true);
-          if (to.trim()) onSend(to.trim());
-        }}
-      >
-        <Send aria-hidden /> Mark as sent
-      </Button>
-    </div>
+    </FormProvider>
   );
 }
 

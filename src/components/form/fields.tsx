@@ -13,16 +13,19 @@ import { cn } from "cn";
 /** The error message for one field (re-renders only when it changes). */
 export function useFieldError(name: string): string | undefined {
   const { errors } = useFormState({ name });
-  const e = get(errors, name) as { message?: unknown } | undefined;
-  return typeof e?.message === "string" ? e.message : undefined;
+  // A list's own error (e.g. "add at least one") sits under .root once its rows are on screen.
+  const e = get(errors, name) as { message?: unknown; root?: { message?: unknown } } | undefined;
+  const message = e?.message ?? e?.root?.message;
+  return typeof message === "string" ? message : undefined;
 }
 
 type Base = { name: string; label: string; help?: ReactNode; optional?: boolean; className?: string };
 
-export function FormText({ name, label, help, optional, className, ...input }: Base & Omit<ComponentProps<"input">, "name"> & { suffix?: ReactNode }) {
+export function FormText({ name, label, help, optional, className, onChange, onBlur, ...input }: Base & Omit<ComponentProps<"input">, "name"> & { suffix?: ReactNode }) {
   const { register } = useFormContext();
   const error = useFieldError(name);
-  return <TextField label={label} help={help} optional={optional} className={className} error={error} {...input} {...register(name)} />;
+  // A passed onChange / onBlur runs as well as the form's own.
+  return <TextField label={label} help={help} optional={optional} className={className} error={error} {...input} {...register(name, { onChange, onBlur })} />;
 }
 
 export function FormSelect({
@@ -32,11 +35,14 @@ export function FormSelect({
   optional,
   className,
   options,
+  onChange,
+  onBlur,
   ...select
 }: Base & Omit<ComponentProps<"select">, "name"> & { options: readonly { value: string; label: string }[] }) {
   const { register } = useFormContext();
   const error = useFieldError(name);
-  return <SelectField label={label} help={help} optional={optional} className={className} error={error} options={options} {...select} {...register(name)} />;
+  // A passed onChange / onBlur runs as well as the form's own.
+  return <SelectField label={label} help={help} optional={optional} className={className} error={error} options={options} {...select} {...register(name, { onChange, onBlur })} />;
 }
 
 /** A date typed DD-MM-YYYY or picked from the calendar. */
@@ -121,4 +127,63 @@ export function FormRootError({ fallback }: { fallback?: string | null }) {
   const { errors } = useFormState();
   const message = (errors.root?.server?.message as string | undefined) ?? fallback ?? null;
   return message ? <FormMessage tone="error">{message}</FormMessage> : null;
+}
+
+/** A list of tick boxes whose value is the ticked options' values (string[]). */
+export function FormCheckList({
+  name,
+  legend,
+  options,
+  className,
+  empty,
+  help,
+}: {
+  name: string;
+  legend: ReactNode;
+  options: readonly { value: string; label: ReactNode; description?: ReactNode }[];
+  className?: string;
+  empty?: ReactNode;
+  help?: ReactNode;
+}) {
+  const error = useFieldError(name);
+  return (
+    <fieldset className="flex flex-col gap-1.5" aria-invalid={error ? true : undefined}>
+      <legend className="mb-1 text-[13px] font-medium">{legend}</legend>
+      {options.length === 0 ? (
+        empty
+      ) : (
+        <Controller
+          name={name}
+          render={({ field }) => {
+            const ticked: string[] = Array.isArray(field.value) ? field.value : [];
+            return (
+              <div className={cn("grid gap-1.5 sm:grid-cols-2", className)}>
+                {options.map((o) => (
+                  <label key={o.value} className="flex items-start gap-2 text-[13px]">
+                    <input
+                      type="checkbox"
+                      checked={ticked.includes(o.value)}
+                      onChange={(e) => field.onChange(e.target.checked ? [...ticked, o.value] : ticked.filter((x) => x !== o.value))}
+                      onBlur={field.onBlur}
+                      className="mt-0.5 accent-(--color-primary)"
+                    />
+                    <span>
+                      {o.label}
+                      {o.description && <span className="block text-xs text-text-3">{o.description}</span>}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            );
+          }}
+        />
+      )}
+      {error && (
+        <p className="text-xs leading-4 font-medium text-danger dark:text-danger-ink">
+          {error}
+        </p>
+      )}
+      {help && !error && <p className="text-xs text-text-3">{help}</p>}
+    </fieldset>
+  );
 }

@@ -1,14 +1,17 @@
 "use client";
 
+import { Controller, FormProvider } from "react-hook-form";
+import { FormCheckbox, FormRootError, FormText, useFieldError } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { paymentPlanSchema, type PaymentPlanValues } from "@/lib/schemas/payment";
 import { useState, useTransition } from "react";
 import { CircleCheck, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FormMessage, TextField } from "@/components/ui/field";
 import { Panel } from "@/components/ui/panel";
 import { StatusChip } from "@/components/ui/status-chip";
 import { savePaymentPlan } from "@/lib/payment-actions";
-import { dueText, scheduleProblem, type PartDraft } from "@/lib/payments";
+import { dueText, type PartDraft } from "@/lib/payments";
 import { cn } from "cn";
 import { PartsEditor } from "../parts-editor";
 
@@ -72,53 +75,47 @@ export function PaymentPlans({ plans, canEdit, onNotice }: { plans: PlanRow[]; c
 }
 
 function PlanDialog({ plan, onClose, onDone }: { plan: PlanRow | null; onClose: () => void; onDone: (n: Notice) => void }) {
-  const [name, setName] = useState(plan?.name ?? "");
-  const [parts, setParts] = useState<PartDraft[]>(plan?.parts.length ? plan.parts : [{ label: "Full payment", percent: "100", due: "after_receipt", days: "30", date: "" }]);
-  const [isDefault, setIsDefault] = useState(plan?.isDefault ?? false);
-  const [active, setActive] = useState(plan?.active ?? true);
-  const [error, setError] = useState<string | null>(null);
+  const form = useZodForm<PaymentPlanValues>(paymentPlanSchema, {
+    name: plan?.name ?? "",
+    parts: plan?.parts.length ? plan.parts : [{ label: "Full payment", percent: "100", due: "after_receipt", days: "30", date: "" }],
+    isDefault: plan?.isDefault ?? false,
+    active: plan?.active ?? true,
+  });
+  const partsError = useFieldError("parts");
   const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) => {
+    form.clearErrors("root.server");
+    start(async () => {
+      const r = await savePaymentPlan({ id: plan?.id ?? null, name: v.name, parts: v.parts, isDefault: v.isDefault, active: v.active });
+      if (r.error) form.setError("root.server", { message: r.error });
+      else onDone(r);
+    });
+  });
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">{plan ? `Change ${plan.name}` : "Add a payment plan"}</DialogTitle>
-          <DialogDescription>A purchase order can start from it; the Procurement Manager can still change the schedule on each order.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          <TextField label="Name" name="pp-name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. 50% advance, 50% after receipt" />
-          <PartsEditor parts={parts} onChange={setParts} />
-          <label className="flex items-center gap-2 text-[13.5px]">
-            <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} className="accent-(--color-primary)" />
-            Use it on new purchase orders (the default)
-          </label>
-          <label className="flex items-center gap-2 text-[13.5px]">
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="accent-(--color-primary)" />
-            In use (untick to stop offering it)
-          </label>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            onClick={() => {
-              if (!name.trim()) return setError("Give it a short name.");
-              const problem = scheduleProblem(parts, { plan: true });
-              if (problem) return setError(problem);
-              start(async () => {
-                const r = await savePaymentPlan({ id: plan?.id ?? null, name, parts, isDefault, active });
-                if (r.error) setError(r.error);
-                else onDone(r);
-              });
-            }}
-          >
-            Save the plan
-          </Button>
-        </DialogFooter>
+        <FormProvider {...form}>
+          <DialogHeader>
+            <DialogTitle className="text-card-title">{plan ? `Change ${plan.name}` : "Add a payment plan"}</DialogTitle>
+            <DialogDescription>A purchase order can start from it; the Procurement Manager can still change the schedule on each order.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <FormRootError />
+            <FormText label="Name" name="name" maxLength={80} placeholder="e.g. 50% advance, 50% after receipt" />
+            <Controller control={form.control} name="parts" render={({ field }) => <PartsEditor parts={field.value} onChange={(p) => field.onChange(p)} />} />
+            {partsError && <p className="text-xs font-medium text-danger">{partsError}</p>}
+            <FormCheckbox name="isDefault" label="Use it on new purchase orders (the default)" />
+            <FormCheckbox name="active" label="In use (untick to stop offering it)" />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+              Back
+            </Button>
+            <Button type="button" loading={pending} onClick={() => void submit()}>
+              Save the plan
+            </Button>
+          </DialogFooter>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
