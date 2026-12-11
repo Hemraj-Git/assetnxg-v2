@@ -1,12 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { SLA_PRIORITIES, type SlaPriority } from "@/lib/categories";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, isId, ok, optionalId, text, type ActionState } from "@/lib/form-actions";
+import { firstIssue, reasonSchema } from "@/lib/schemas/common";
+import { createWorkSchema, editWorkSchema, resolveSchema, type CreateWorkValues, type EditWorkValues, type ResolveValues } from "@/lib/schemas/work";
+import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions";
 import { WORK_KINDS, WORK_MODULE, parseParts, type WorkKind } from "@/lib/work-orders";
 
 // Work orders from the desk (Admins). The database numbers a job when it is
@@ -17,42 +17,29 @@ export type { ActionState };
 
 const GONE = "This job was changed or removed meanwhile. Refresh the page.";
 
-const details = z.object({
-  title: z.string().min(1, "Give the job a short title.").max(160, "Keep the title under 160 characters."),
-  issue_logged: z.string().max(2000, "Keep the description under 2,000 characters."),
-  instructions: z.string().max(2000, "Keep the instructions under 2,000 characters."),
-});
-
-function priorityOf(formData: FormData): SlaPriority | null {
-  const p = text(formData, "priority");
-  return (SLA_PRIORITIES as readonly string[]).includes(p) ? (p as SlaPriority) : null;
-}
+/** A picker's value: "" → null, an id → the id, anything else → undefined. */
+const idOrNull = (v: string): string | null | undefined => (v ? (isId(v) ? v : undefined) : null);
 
 /** Add a job of one kind. Assigning now gives it its number straight away. */
-export async function createWorkOrder(kind: WorkKind, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function createWorkOrder(input: CreateWorkValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
+  // The same rules as the dialog (src/lib/schemas/work.ts).
+  const checked = createWorkSchema.safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const v = checked.data;
+  const kind: WorkKind = v.kind;
   if (!WORK_KINDS.includes(kind) || !ctx.modules.includes(WORK_MODULE[kind])) return fail(TRY_AGAIN);
+  const parsed = { data: { title: v.title.trim(), issue_logged: v.issueLogged.trim(), instructions: v.instructions.trim() } };
 
-  const parsed = details.safeParse({
-    title: text(formData, "title"),
-    issue_logged: text(formData, "issue_logged"),
-    instructions: text(formData, "instructions"),
-  });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
-
-  const assetId = optionalId(formData, "asset_id");
-  const roomId = optionalId(formData, "room_id");
-  const assignee = optionalId(formData, "assigned_to");
-  const templateId = optionalId(formData, "template_id");
+  const assetId = idOrNull(v.assetId);
+  const roomId = idOrNull(v.roomId);
+  const assignee = idOrNull(v.assignedTo);
+  const templateId = idOrNull(v.templateId);
   if (assetId === undefined || roomId === undefined || assignee === undefined || templateId === undefined) {
     return fail("Choose from the lists.");
   }
-  if (kind === "housekeeping" && !roomId) return fail("Choose the room to clean.");
-  if (kind !== "housekeeping" && !assetId && !roomId) return fail("Choose the asset, or the room if it isn't about one asset.");
-  const priority = priorityOf(formData);
-  if (!priority) return fail("Choose a priority.");
-  const due = parseDisplayDate(text(formData, "due_on"));
-  if (!due) return fail("Enter the due date as DD-MM-YYYY.");
+  const priority = v.priority;
+  const due = parseDisplayDate(v.dueOn.trim())!;
 
   const { data, error } = await supabase
     .from("work_orders")
@@ -93,19 +80,16 @@ export async function assignWorkOrder(id: string, userId: string): Promise<Actio
 }
 
 /** Title, priority, due date and the office's notes. */
-export async function updateWorkOrder(id: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function updateWorkOrder(id: string, input: EditWorkValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (!isId(id)) return fail(TRY_AGAIN);
-  const parsed = details.safeParse({
-    title: text(formData, "title"),
-    issue_logged: text(formData, "issue_logged"),
-    instructions: text(formData, "instructions"),
-  });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
-  const priority = priorityOf(formData);
-  if (!priority) return fail("Choose a priority.");
-  const due = parseDisplayDate(text(formData, "due_on"));
-  if (!due) return fail("Enter the due date as DD-MM-YYYY.");
+  // The same rules as the dialog (src/lib/schemas/work.ts).
+  const checked = editWorkSchema.safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const v = checked.data;
+  const parsed = { data: { title: v.title.trim(), issue_logged: v.issueLogged.trim(), instructions: v.instructions.trim() } };
+  const priority = v.priority;
+  const due = parseDisplayDate(v.dueOn.trim())!;
 
   const { data, error } = await supabase
     .from("work_orders")
@@ -126,14 +110,15 @@ export async function updateWorkOrder(id: string, _prev: ActionState, formData: 
 }
 
 /** Corrective: "Log breakdown resolution" → Complete and return to service. */
-export async function resolveBreakdown(id: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function resolveBreakdown(id: string, input: ResolveValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (!isId(id)) return fail(TRY_AGAIN);
-  const diagnosis = text(formData, "diagnosis");
-  const solution = text(formData, "solution");
-  if (!solution) return fail("Say what was done to fix it.");
-  if (diagnosis.length > 2000 || solution.length > 2000) return fail("Keep each note under 2,000 characters.");
-  const parts = parseParts(text(formData, "parts"));
+  // The same rules as the dialog (src/lib/schemas/work.ts).
+  const checked = resolveSchema.safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const diagnosis = checked.data.diagnosis.trim();
+  const solution = checked.data.solution.trim();
+  const parts = parseParts(checked.data.parts);
   if ("error" in parts) return fail(parts.error);
 
   const { data, error } = await supabase
@@ -170,9 +155,9 @@ export async function setCleaningStatus(id: string, status: "in_progress" | "com
 export async function cancelWorkOrder(id: string, reason: string): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (!isId(id)) return fail(TRY_AGAIN);
-  const why = typeof reason === "string" ? reason.trim() : "";
-  if (!why) return fail("Say why the job is cancelled.");
-  if (why.length > 300) return fail("Keep the reason under 300 characters.");
+  const checked = reasonSchema(true, 300, "Say why the job is cancelled.").safeParse({ reason: typeof reason === "string" ? reason : "" });
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const why = checked.data.reason.trim();
   const { data, error } = await supabase
     .from("work_orders")
     .update({ status: "cancelled", cancel_reason: why })

@@ -4,7 +4,9 @@ import { refresh } from "next/cache";
 import { requireAdminModule } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, isId, ok, optionalId, text, type ActionState } from "@/lib/form-actions";
+import { firstIssue, reasonSchema } from "@/lib/schemas/common";
+import { assignInspectionSchema, conductSchema, createInspectionSchema, type ConductValues, type CreateInspectionValues } from "@/lib/schemas/inspection";
+import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions";
 import { readAnswers, type Answers } from "@/lib/inspections";
 
 // Inspections from the desk (Admins, Inspections module). The database
@@ -16,21 +18,24 @@ export type { ActionState };
 
 const GONE = "This inspection was changed or removed meanwhile. Refresh the page.";
 
-export async function createInspection(_prev: ActionState, formData: FormData): Promise<ActionState> {
+/** A picker's value: "" → null, an id → the id, anything else → undefined. */
+const idOrNull = (v: string): string | null | undefined => (v ? (isId(v) ? v : undefined) : null);
+
+export async function createInspection(input: CreateInspectionValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdminModule("inspections");
-  const templateId = optionalId(formData, "template_id");
+  // The same rules as the dialog (src/lib/schemas/inspection.ts).
+  const checked = createInspectionSchema.safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const v = checked.data;
+  const templateId = idOrNull(v.templateId);
   if (!templateId) return fail("Choose the inspection checklist.");
-  const assetId = optionalId(formData, "asset_id");
-  const roomId = optionalId(formData, "room_id");
-  const assignee = optionalId(formData, "assigned_to");
+  const assetId = idOrNull(v.assetId);
+  const roomId = idOrNull(v.roomId);
+  const assignee = idOrNull(v.assignedTo);
   if (assetId === undefined || roomId === undefined || assignee === undefined) return fail("Choose from the lists.");
-  if (!assetId && !roomId) return fail("Choose the asset, or the room if it isn't about one asset.");
-  const due = parseDisplayDate(text(formData, "due_on"));
-  if (!due) return fail("Enter the due date as DD-MM-YYYY.");
-  const title = text(formData, "title");
-  const instructions = text(formData, "instructions");
-  if (title.length > 160) return fail("Keep the title under 160 characters.");
-  if (instructions.length > 2000) return fail("Keep the instructions under 2,000 characters.");
+  const due = parseDisplayDate(v.dueOn.trim())!;
+  const title = v.title.trim();
+  const instructions = v.instructions.trim();
 
   const { data, error } = await supabase
     .from("inspections")
@@ -55,8 +60,9 @@ export async function createInspection(_prev: ActionState, formData: FormData): 
 export async function assignInspection(id: string, userId: string, instructions: string): Promise<ActionState> {
   const { ctx, supabase } = await requireAdminModule("inspections");
   if (!isId(id) || !isId(userId)) return fail("Choose someone from the list.");
-  const note = typeof instructions === "string" ? instructions.trim() : "";
-  if (note.length > 2000) return fail("Keep the instructions under 2,000 characters.");
+  const assignChecked = assignInspectionSchema.safeParse({ assignedTo: userId, instructions: typeof instructions === "string" ? instructions : "" });
+  if (!assignChecked.success) return fail(firstIssue(assignChecked.error));
+  const note = assignChecked.data.instructions.trim();
   const { data, error } = await supabase
     .from("inspections")
     .update({ assigned_to: userId, instructions: note || null })
@@ -71,9 +77,12 @@ export async function assignInspection(id: string, userId: string, instructions:
 
 /** Conduct from the desk: each checkpoint's answer and "What is wrong";
  *  photos already taken in the field are kept. `complete` submits it. */
-export async function conductInspection(id: string, complete: boolean, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function conductInspection(id: string, complete: boolean, input: ConductValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdminModule("inspections");
   if (!isId(id)) return fail(TRY_AGAIN);
+  // The same rules as the dialog (src/lib/schemas/inspection.ts).
+  const checked = conductSchema.safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
   const current = await supabase
     .from("inspections")
     .select("checklist, responses, status")
@@ -88,15 +97,12 @@ export async function conductInspection(id: string, complete: boolean, _prev: Ac
   for (const item of items) {
     const key = String(item.key ?? "");
     if (!key) continue;
-    const value = text(formData, `value:${key}`);
-    const remarks = text(formData, `remarks:${key}`);
-    if (value && !["pass", "fail", "na"].includes(value)) return fail(TRY_AGAIN);
-    if (remarks.length > 500) return fail("Keep each note under 500 characters.");
+    const value = checked.data.answers[key]?.value ?? "";
+    const remarks = (checked.data.answers[key]?.remarks ?? "").trim();
     const photo = before[key]?.photo;
     if (value || remarks || photo) answers[key] = { ...(value ? { value } : {}), ...(remarks ? { remarks } : {}), ...(photo ? { photo } : {}) };
   }
-  const remarks = text(formData, "remarks");
-  if (remarks.length > 2000) return fail("Keep the remarks under 2,000 characters.");
+  const remarks = checked.data.remarks.trim();
 
   const { data, error } = await supabase
     .from("inspections")
@@ -123,9 +129,9 @@ export async function conductInspection(id: string, complete: boolean, _prev: Ac
 export async function cancelInspection(id: string, reason: string): Promise<ActionState> {
   const { ctx, supabase } = await requireAdminModule("inspections");
   if (!isId(id)) return fail(TRY_AGAIN);
-  const why = typeof reason === "string" ? reason.trim() : "";
-  if (!why) return fail("Say why the inspection is cancelled.");
-  if (why.length > 300) return fail("Keep the reason under 300 characters.");
+  const reasonChecked = reasonSchema(true, 300, "Say why the inspection is cancelled.").safeParse({ reason: typeof reason === "string" ? reason : "" });
+  if (!reasonChecked.success) return fail(firstIssue(reasonChecked.error));
+  const why = reasonChecked.data.reason.trim();
   const { data, error } = await supabase
     .from("inspections")
     .update({ status: "cancelled", cancel_reason: why })

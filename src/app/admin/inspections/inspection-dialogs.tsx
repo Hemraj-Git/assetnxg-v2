@@ -1,6 +1,11 @@
 "use client";
 
-import { useActionState, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { FormProvider, useFormContext, useWatch } from "react-hook-form";
+import { FormDate, FormRootError, FormSelect, FormText, FormTextarea, useFieldError } from "@/components/form/fields";
+import { ReasonDialog } from "@/components/form/reason-dialog";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { assignInspectionSchema, conductSchema, createInspectionSchema, type AssignInspectionValues, type ConductValues, type CreateInspectionValues } from "@/lib/schemas/inspection";
 import { Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,10 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DateField } from "@/components/ui/date-field";
-import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
 import { formatDate } from "@/lib/dates";
-import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { CHECKPOINT_LABEL, RESULT_LABEL, inspectionGap, inspectionOutcome, type Answers, type CheckpointValue } from "@/lib/inspections";
 import { REPEAT_LABEL } from "@/lib/templates";
 import { cn } from "cn";
@@ -24,22 +27,27 @@ import type { InspectionRefs, InspectionRow } from "./data";
 
 type Done = (message: string) => void;
 
-function PersonSelect({ people, id, value, onChange, optional }: { people: Assignee[]; id: string; value?: string; onChange?: (v: string) => void; optional?: boolean }) {
+/** People to assign: invite-pending shown but not selectable. Inside a form. */
+function PersonSelect({ people, name, optional, label }: { people: Assignee[]; name: string; optional?: boolean; label: string }) {
+  const { register } = useFormContext();
+  const error = useFieldError(name);
   return (
-    <select
-      id={id}
-      name={id}
-      {...(onChange ? { value: value ?? "", onChange: (e) => onChange(e.target.value) } : { defaultValue: value ?? "" })}
-      className={cn(inputClass, "cursor-pointer pr-8")}
-    >
-      <option value="">{optional ? "No one yet" : "Choose…"}</option>
-      {people.map((p) => (
-        <option key={p.id} value={p.id} disabled={!p.canSignIn}>
-          {p.name}
-          {p.canSignIn ? "" : " · invite pending"}
-        </option>
-      ))}
-    </select>
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={name} className="flex items-baseline gap-1.5 text-[13px] leading-[18px] font-medium">
+        {label}
+        {optional && <span className="text-xs font-normal text-text-3">(optional)</span>}
+      </label>
+      <select id={name} aria-invalid={error ? true : undefined} className={cn(inputClass, "cursor-pointer pr-8")} {...register(name)}>
+        <option value="">{optional ? "No one yet" : "Choose…"}</option>
+        {people.map((p) => (
+          <option key={p.id} value={p.id} disabled={!p.canSignIn}>
+            {p.name}
+            {p.canSignIn ? "" : " · invite pending"}
+          </option>
+        ))}
+      </select>
+      {error && <p className="text-xs leading-4 font-medium text-danger dark:text-danger-ink">{error}</p>}
+    </div>
   );
 }
 
@@ -56,14 +64,30 @@ export function CreateInspectionDialog({
   onClose: () => void;
   onDone: Done;
 }) {
+  const form = useZodForm<CreateInspectionValues>(createInspectionSchema, {
+    templateId: "",
+    assetId: "",
+    buildingId: "",
+    roomId: "",
+    dueOn: formatDate(today),
+    assignedTo: "",
+    title: "",
+    instructions: "",
+  });
+  const assetId = useWatch({ control: form.control, name: "assetId" });
+  const buildingId = useWatch({ control: form.control, name: "buildingId" });
+  const assetError = useFieldError("assetId");
+  // The asset search only narrows the list; it isn't saved.
   const [assetQ, setAssetQ] = useState("");
-  const [assetId, setAssetId] = useState("");
-  const [buildingId, setBuildingId] = useState("");
-  const [state, action, pending] = useActionState(async (prev: ActionState, fd: FormData) => {
-    const result = await createInspection(prev, fd);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initialActionState);
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await createInspection(v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Created.");
+    }),
+  );
+
   const assets = useMemo(() => {
     const needle = assetQ.trim().toLowerCase();
     return refs.assets.filter((a) => !needle || `${a.code} ${a.name}`.toLowerCase().includes(needle)).slice(0, 200);
@@ -73,129 +97,112 @@ export function CreateInspectionDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">New inspection</DialogTitle>
-            <DialogDescription>A one-off inspection. For regular ones, start a schedule from the asset or the banner above.</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <SelectField
-              label="Checklist"
-              name="template_id"
-              defaultValue=""
-              options={[{ value: "", label: "Choose…" }, ...refs.templates.map((t) => ({ value: t.id, label: `${t.title} · ${REPEAT_LABEL[t.repeats]}` }))]}
-            />
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="asset_id" className="text-[13px] leading-[18px] font-medium">
-                Asset <span className="text-xs font-normal text-text-3">(or choose only a room below)</span>
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <input aria-label="Search assets" value={assetQ} onChange={(e) => setAssetQ(e.target.value)} placeholder="Search ID or name" className={cn(inputClass, "h-9 max-w-56")} />
-                <select id="asset_id" name="asset_id" value={assetId} onChange={(e) => setAssetId(e.target.value)} className={cn(inputClass, "min-w-0 flex-1 cursor-pointer pr-8")}>
-                  <option value="">No asset</option>
-                  {assets.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.code} · {a.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            {!assetId && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <SelectField
-                  label="Building"
-                  name="building_id"
-                  value={buildingId}
-                  onChange={(e) => setBuildingId(e.target.value)}
-                  options={[{ value: "", label: "Choose…" }, ...refs.buildings.map((b) => ({ value: b.id, label: b.name }))]}
-                />
-                <SelectField
-                  key={buildingId}
-                  label="Room"
-                  name="room_id"
-                  disabled={!buildingId}
-                  options={[{ value: "", label: buildingId ? "Choose…" : "Choose a building first" }, ...rooms.map((r) => ({ value: r.id, label: `${r.name} · ${r.code}` }))]}
-                />
-              </div>
-            )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <DateField label="Due date" name="due_on" defaultValue={formatDate(today)} />
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">New inspection</DialogTitle>
+              <DialogDescription>A one-off inspection. For regular ones, start a schedule from the asset or the banner above.</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <FormSelect
+                label="Checklist"
+                name="templateId"
+                options={[{ value: "", label: "Choose…" }, ...refs.templates.map((t) => ({ value: t.id, label: `${t.title} · ${REPEAT_LABEL[t.repeats]}` }))]}
+              />
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="assigned_to" className="flex items-baseline gap-1.5 text-[13px] leading-[18px] font-medium">
-                  Inspector <span className="text-xs font-normal text-text-3">(optional)</span>
+                <label htmlFor="assetId" className="text-[13px] leading-[18px] font-medium">
+                  Asset <span className="text-xs font-normal text-text-3">(or choose only a room below)</span>
                 </label>
-                <PersonSelect people={people} id="assigned_to" optional />
+                <div className="flex flex-wrap gap-2">
+                  <input aria-label="Search assets" value={assetQ} onChange={(e) => setAssetQ(e.target.value)} placeholder="Search ID or name" className={cn(inputClass, "h-9 max-w-56")} />
+                  <select id="assetId" aria-invalid={assetError ? true : undefined} className={cn(inputClass, "min-w-0 flex-1 cursor-pointer pr-8")} {...form.register("assetId")}>
+                    <option value="">No asset</option>
+                    {assets.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.code} · {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {assetError && <p className="text-xs leading-4 font-medium text-danger dark:text-danger-ink">{assetError}</p>}
               </div>
+              {!assetId && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormSelect
+                    label="Building"
+                    name="buildingId"
+                    onChange={() => form.setValue("roomId", "")}
+                    options={[{ value: "", label: "Choose…" }, ...refs.buildings.map((b) => ({ value: b.id, label: b.name }))]}
+                  />
+                  <FormSelect
+                    label="Room"
+                    name="roomId"
+                    disabled={!buildingId}
+                    onChange={() => form.clearErrors("assetId")}
+                    options={[{ value: "", label: buildingId ? "Choose…" : "Choose a building first" }, ...rooms.map((r) => ({ value: r.id, label: `${r.name} · ${r.code}` }))]}
+                  />
+                </div>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormDate label="Due date" name="dueOn" />
+                <PersonSelect people={people} name="assignedTo" label="Inspector" optional />
+              </div>
+              <FormText label="Title" name="title" optional maxLength={160} placeholder="The checklist's name is used if empty" />
+              <FormTextarea label="Instructions" name="instructions" optional maxLength={2000} help="Shown on the inspector's phone." />
+              <FormRootError />
             </div>
-            <TextField label="Title" name="title" optional maxLength={160} placeholder="The checklist's name is used if empty" />
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="instructions" className="flex items-baseline gap-1.5 text-[13px] leading-[18px] font-medium">
-                Instructions <span className="text-xs font-normal text-text-3">(optional)</span>
-              </label>
-              <textarea id="instructions" name="instructions" rows={3} maxLength={2000} className={cn(inputClass, "h-auto min-h-20 py-2")} />
-              <p className="text-xs leading-4 text-text-3">Shown on the inspector&apos;s phone.</p>
-            </div>
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              Create inspection
-            </Button>
-          </DialogFooter>
-        </form>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                Create inspection
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
 }
 
 export function AssignInspectionDialog({ inspection, people, onClose, onDone }: { inspection: InspectionRow; people: Assignee[]; onClose: () => void; onDone: Done }) {
-  const [userId, setUserId] = useState(inspection.assignedTo ?? "");
-  const [note, setNote] = useState(inspection.instructions ?? "");
-  const [error, setError] = useState<string | null>(null);
+  const form = useZodForm<AssignInspectionValues>(assignInspectionSchema, { assignedTo: inspection.assignedTo ?? "", instructions: inspection.instructions ?? "" });
+  const userId = useWatch({ control: form.control, name: "assignedTo" });
   const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const r = await assignInspection(inspection.id, v.assignedTo, v.instructions);
+      if (r.error) form.setError("root.server", { message: r.error });
+      else onDone(r.success ?? "Assigned.");
+    }),
+  );
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">
-            {inspection.assignedTo ? "Reassign" : "Assign"} · {inspection.code}
-          </DialogTitle>
-          <DialogDescription>Any staff member can inspect. They are notified.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <label htmlFor="inspector" className="sr-only">
-            Inspector
-          </label>
-          <PersonSelect people={people} id="inspector" value={userId} onChange={setUserId} />
-          <label htmlFor="assign-instructions" className="text-[13px] leading-[18px] font-medium">
-            Instructions <span className="text-xs font-normal text-text-3">(optional, shown on their phone)</span>
-          </label>
-          <textarea id="assign-instructions" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} className={cn(inputClass, "h-auto min-h-20 py-2")} />
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            disabled={!userId}
-            onClick={() =>
-              start(async () => {
-                const r = await assignInspection(inspection.id, userId, note);
-                if (r.error) setError(r.error);
-                else onDone(r.success ?? "Assigned.");
-              })
-            }
-          >
-            {inspection.assignedTo ? "Reassign" : "Assign"}
-          </Button>
-        </DialogFooter>
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">
+                {inspection.assignedTo ? "Reassign" : "Assign"} · {inspection.code}
+              </DialogTitle>
+              <DialogDescription>Any staff member can inspect. They are notified.</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-3">
+              <PersonSelect people={people} name="assignedTo" label="Inspector" />
+              <FormTextarea label="Instructions" name="instructions" optional maxLength={2000} help="Shown on their phone." />
+              <FormRootError />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending} disabled={!userId}>
+                {inspection.assignedTo ? "Reassign" : "Assign"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
@@ -205,151 +212,161 @@ export function AssignInspectionDialog({ inspection, people, onClose, onDone }: 
  *  Fail / N/A, "What is wrong" on Fail, overall remarks. Photos come from the
  *  field app; a checkpoint that needs one can't be passed here without it. */
 export function ConductDialog({ inspection, onClose, onDone }: { inspection: InspectionRow; onClose: () => void; onDone: Done }) {
-  const [answers, setAnswers] = useState<Answers>(inspection.answers);
-  const [submit, setSubmit] = useState(false);
-  const [state, action, pending] = useActionState(async (prev: ActionState, fd: FormData) => {
-    const result = await conductInspection(inspection.id, submit, prev, fd);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initialActionState);
+  const form = useZodForm<ConductValues>(conductSchema, {
+    answers: Object.fromEntries(
+      inspection.checklist.map((c) => {
+        const a = inspection.answers[c.key] ?? {};
+        return [c.key, { value: (a.value ?? "") as ConductValues["answers"][string]["value"], remarks: a.remarks ?? "" }];
+      }),
+    ),
+    remarks: inspection.remarks ?? "",
+  });
+  const typed = (useWatch({ control: form.control, name: "answers" }) ?? {}) as ConductValues["answers"];
+  // The answers as the rules read them, with photos already taken in the field.
+  const answers: Answers = Object.fromEntries(
+    inspection.checklist.map((c) => [c.key, { ...inspection.answers[c.key], value: typed[c.key]?.value || undefined, remarks: typed[c.key]?.remarks || undefined }]),
+  );
+  const [complete, setComplete] = useState(false);
+  const [pending, start] = useTransition();
+  const save = (submit: boolean) => {
+    setComplete(submit);
+    void form.handleSubmit((v) =>
+      start(async () => {
+        const result = await conductInspection(inspection.id, submit, v);
+        if (result.error) form.setError("root.server", { message: result.error });
+        else onDone(result.success ?? "Saved.");
+      }),
+    )();
+  };
   const gap = inspectionGap(inspection.checklist, answers);
   const outcome = inspectionOutcome(inspection.checklist, answers);
-  const set = (key: string, patch: Partial<{ value: CheckpointValue | ""; remarks: string }>) =>
-    setAnswers((a) => ({ ...a, [key]: { ...a[key], ...patch } }));
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">Conduct {inspection.code}</DialogTitle>
-            <DialogDescription>
-              {inspection.title}
-              {inspection.assetCode ? ` · ${inspection.assetCode} ${inspection.assetName}` : ` · ${inspection.place}`}
-              {inspection.templateVersion ? ` · checklist v${inspection.templateVersion}` : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <ol className="flex max-h-[55vh] flex-col overflow-y-auto rounded-sm border border-border">
-            {inspection.checklist.map((c, i) => {
-              const a = answers[c.key] ?? {};
-              const value = (a.value ?? "") as CheckpointValue | "";
-              return (
-                <li key={c.key} className="flex flex-col gap-2 border-b border-border px-3 py-3 last:border-b-0">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <span className="min-w-0 flex-1 text-cell">
-                      <span className="text-text-3 tabular-nums">{i + 1}.</span> {c.text}
-                      {c.mandatory && <span className="text-text-3"> · required</span>}
-                      {c.instructions && <span className="block text-small text-text-3">{c.instructions}</span>}
-                    </span>
-                    <input type="hidden" name={`value:${c.key}`} value={value} />
-                    <span role="radiogroup" aria-label={c.text} className="flex gap-1">
-                      {(["pass", "fail", "na"] as const).map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          role="radio"
-                          aria-checked={value === v}
-                          onClick={() => set(c.key, { value: value === v ? "" : v })}
-                          className={cn(
-                            "h-8 rounded-sm border px-3 text-[13px] font-medium",
-                            value === v
-                              ? v === "fail"
-                                ? "border-danger bg-danger-tint text-danger-ink"
-                                : v === "pass"
-                                  ? "border-success bg-success-tint text-success-ink"
-                                  : "border-border-strong bg-sunken"
-                              : "border-border hover:bg-sunken",
-                          )}
-                        >
-                          {CHECKPOINT_LABEL[v]}
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                  {(value === "fail" || a.remarks) && (
-                    <input
-                      name={`remarks:${c.key}`}
-                      aria-label={`What is wrong: ${c.text}`}
-                      value={a.remarks ?? ""}
-                      onChange={(e) => set(c.key, { remarks: e.target.value })}
-                      maxLength={500}
-                      placeholder="What is wrong"
-                      className={cn(inputClass, "h-8 text-[13px]")}
-                    />
-                  )}
-                  {c.photoRequired && (
-                    <span className="flex items-center gap-1.5 text-small text-text-3">
-                      <Camera aria-hidden className="size-3.5" />
-                      {a.photo ? "Photo taken in the field." : "Needs a photo, taken in the field app (N/A needs none)."}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="remarks" className="flex items-baseline gap-1.5 text-[13px] leading-[18px] font-medium">
-              Remarks <span className="text-xs font-normal text-text-3">(optional)</span>
-            </label>
-            <textarea id="remarks" name="remarks" rows={2} maxLength={2000} defaultValue={inspection.remarks ?? ""} className={cn(inputClass, "h-auto min-h-16 py-2")} />
-          </div>
-          <p className="text-small text-text-2">
-            {gap ? gap : `Ready to submit. The result will be ${RESULT_LABEL[outcome]}${outcome === "fail" ? ", and a corrective job is made for what failed" : ""}.`}
-          </p>
-          {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-              Close
-            </Button>
-            <Button type="submit" variant="secondary" loading={pending && !submit} onClick={() => setSubmit(false)}>
-              Save for later
-            </Button>
-            <Button type="submit" loading={pending && submit} disabled={Boolean(gap)} onClick={() => setSubmit(true)}>
-              Submit inspection
-            </Button>
-          </DialogFooter>
-        </form>
+        <FormProvider {...form}>
+          <form
+            noValidate
+            className="contents"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save(false);
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle className="text-card-title">Conduct {inspection.code}</DialogTitle>
+              <DialogDescription>
+                {inspection.title}
+                {inspection.assetCode ? ` · ${inspection.assetCode} ${inspection.assetName}` : ` · ${inspection.place}`}
+                {inspection.templateVersion ? ` · checklist v${inspection.templateVersion}` : ""}
+              </DialogDescription>
+            </DialogHeader>
+            <ol className="flex max-h-[55vh] flex-col overflow-y-auto rounded-sm border border-border">
+              {inspection.checklist.map((c, i) => {
+                const a = answers[c.key] ?? {};
+                const value = (typed[c.key]?.value ?? "") as CheckpointValue | "";
+                return (
+                  <li key={c.key} className="flex flex-col gap-2 border-b border-border px-3 py-3 last:border-b-0">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <span className="min-w-0 flex-1 text-cell">
+                        <span className="text-text-3 tabular-nums">{i + 1}.</span> {c.text}
+                        {c.mandatory && <span className="text-text-3"> · required</span>}
+                        {c.instructions && <span className="block text-small text-text-3">{c.instructions}</span>}
+                      </span>
+                      <span role="radiogroup" aria-label={c.text} className="flex gap-1">
+                        {(["pass", "fail", "na"] as const).map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            role="radio"
+                            aria-checked={value === v}
+                            onClick={() => form.setValue(`answers.${c.key}.value`, value === v ? "" : v, { shouldDirty: true })}
+                            className={cn(
+                              "h-8 rounded-sm border px-3 text-[13px] font-medium",
+                              value === v
+                                ? v === "fail"
+                                  ? "border-danger bg-danger-tint text-danger-ink"
+                                  : v === "pass"
+                                    ? "border-success bg-success-tint text-success-ink"
+                                    : "border-border-strong bg-sunken"
+                                : "border-border hover:bg-sunken",
+                            )}
+                          >
+                            {CHECKPOINT_LABEL[v]}
+                          </button>
+                        ))}
+                      </span>
+                    </div>
+                    {(value === "fail" || a.remarks) && (
+                      <input
+                        aria-label={`What is wrong: ${c.text}`}
+                        maxLength={500}
+                        placeholder="What is wrong"
+                        className={cn(inputClass, "h-8 text-[13px]")}
+                        {...form.register(`answers.${c.key}.remarks`)}
+                      />
+                    )}
+                    {c.photoRequired && (
+                      <span className="flex items-center gap-1.5 text-small text-text-3">
+                        <Camera aria-hidden className="size-3.5" />
+                        {a.photo ? "Photo taken in the field." : "Needs a photo, taken in the field app (N/A needs none)."}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+            <FormTextarea label="Remarks" name="remarks" optional rows={2} maxLength={2000} />
+            <p className="text-small text-text-2">
+              {gap ? gap : `Ready to submit. The result will be ${RESULT_LABEL[outcome]}${outcome === "fail" ? ", and a corrective job is made for what failed" : ""}.`}
+            </p>
+            <FormRootError />
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                Close
+              </Button>
+              <Button type="button" variant="secondary" loading={pending && !complete} onClick={() => save(false)}>
+                Save for later
+              </Button>
+              <Button type="button" loading={pending && complete} disabled={Boolean(gap)} onClick={() => save(true)}>
+                Submit inspection
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
 }
 
 export function CancelInspectionDialog({ inspection, onClose, onDone }: { inspection: InspectionRow; onClose: () => void; onDone: Done }) {
-  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">Cancel {inspection.code}?</DialogTitle>
-          <DialogDescription>It stays on record with your reason.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <TextField label="Why" name="reason" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-            Keep it
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            loading={pending}
-            disabled={!reason.trim()}
-            onClick={() =>
-              start(async () => {
-                const r = await cancelInspection(inspection.id, reason);
-                if (r.error) setError(r.error);
-                else onDone(r.success ?? "Cancelled.");
-              })
-            }
-          >
-            Cancel inspection
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ReasonDialog
+      title={`Cancel ${inspection.code}?`}
+      description={
+        <>
+          It stays on record with your reason.
+          {error && <span className="mt-2 block font-medium text-danger">{error}</span>}
+        </>
+      }
+      label="Why"
+      required
+      requiredMessage="Say why the inspection is cancelled."
+      max={300}
+      button="Cancel inspection"
+      backLabel="Keep it"
+      destructive
+      pending={pending}
+      onClose={onClose}
+      onConfirm={(reason) =>
+        start(async () => {
+          const r = await cancelInspection(inspection.id, reason);
+          if (r.error) setError(r.error);
+          else onDone(r.success ?? "Cancelled.");
+        })
+      }
+    />
   );
 }

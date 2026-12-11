@@ -4,8 +4,10 @@ import { refresh } from "next/cache";
 import { requireAdminModule } from "@/lib/auth";
 import { parseDisplayDate, todayIso } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, isId, ok, optionalId, text, type ActionState } from "@/lib/form-actions";
-import { MAX_ROWS, expandDates } from "@/lib/reservations";
+import { firstIssue } from "@/lib/schemas/common";
+import { bookSchema, cancelBookingSchema, type BookValues } from "@/lib/schemas/reservation";
+import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions";
+import { expandDates } from "@/lib/reservations";
 import { loadGroup } from "./data";
 
 // Room bookings from the desk (Admins, Reservations module). The database
@@ -16,32 +18,22 @@ export type { ActionState };
 
 const GONE = "This booking was changed or removed meanwhile. Refresh the page.";
 
-export async function bookRoom(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function bookRoom(input: BookValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdminModule("reservations");
-  const roomId = optionalId(formData, "room_id");
-  const departmentId = optionalId(formData, "department_id");
-  if (roomId === undefined || departmentId === undefined) return fail("Choose from the lists.");
-  if (!roomId) return fail("Choose the room.");
-  const purpose = text(formData, "purpose");
-  if (!purpose) return fail("Say what the room is booked for.");
-  if (purpose.length > 200) return fail("Keep the purpose under 200 characters.");
-  const bookedFor = text(formData, "booked_for");
-  if (bookedFor.length > 120) return fail("Keep “Booked for” under 120 characters.");
-
-  const from = parseDisplayDate(text(formData, "from"));
-  if (!from) return fail("Enter the date as DD-MM-YYYY.");
-  const toRaw = text(formData, "to");
-  const to = toRaw ? parseDisplayDate(toRaw) : null;
-  if (toRaw && !to) return fail("Enter the last date as DD-MM-YYYY, or leave it empty for one day.");
-  const weekdays = new Set(formData.getAll("weekday").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6));
-  const dates = expandDates(from, to, weekdays);
+  // The same rules as the dialog (src/lib/schemas/reservation.ts).
+  const checked = bookSchema.safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const v = checked.data;
+  const roomId = v.roomId;
+  const departmentId = v.departmentId ? (isId(v.departmentId) ? v.departmentId : undefined) : null;
+  if (!isId(roomId) || departmentId === undefined) return fail("Choose from the lists.");
+  const purpose = v.purpose.trim();
+  const bookedFor = v.bookedFor.trim();
+  const from = parseDisplayDate(v.from.trim())!;
+  const to = v.to.trim() ? parseDisplayDate(v.to.trim()) : null;
+  const dates = expandDates(from, to, new Set(v.weekdays));
   if ("error" in dates) return fail(dates.error);
-
-  const slots = [...new Set(formData.getAll("slot").map((v) => Number(v)))].filter((n) => Number.isInteger(n) && n >= 0 && n <= 23);
-  if (slots.length === 0) return fail("Choose at least one hour.");
-  if (dates.length * slots.length > MAX_ROWS) {
-    return fail(`That's ${dates.length * slots.length} slots; book up to ${MAX_ROWS} at a time.`);
-  }
+  const slots = [...new Set(v.slots)];
 
   const groupId = crypto.randomUUID();
   const rows = dates.flatMap((d) =>
@@ -71,9 +63,9 @@ export async function bookRoom(_prev: ActionState, formData: FormData): Promise<
 export async function cancelBooking(id: string, reason: string, wholeBooking: boolean): Promise<ActionState> {
   const { ctx, supabase } = await requireAdminModule("reservations");
   if (!isId(id)) return fail(TRY_AGAIN);
-  const why = typeof reason === "string" ? reason.trim() : "";
-  if (!why) return fail("Say why the booking is cancelled.");
-  if (why.length > 300) return fail("Keep the reason under 300 characters.");
+  const reasonChecked = cancelBookingSchema.safeParse({ reason: typeof reason === "string" ? reason : "", whole: Boolean(wholeBooking) });
+  if (!reasonChecked.success) return fail(firstIssue(reasonChecked.error));
+  const why = reasonChecked.data.reason.trim();
   let query = supabase.from("reservations").update({ status: "cancelled", cancel_reason: why }).eq("organization_id", ctx.brand.id).eq("status", "confirmed");
   if (wholeBooking) {
     const one = await supabase.from("reservations").select("group_id").eq("id", id).eq("organization_id", ctx.brand.id).maybeSingle();

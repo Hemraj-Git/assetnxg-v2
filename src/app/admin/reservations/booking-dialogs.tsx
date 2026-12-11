@@ -1,6 +1,10 @@
 "use client";
 
-import { useActionState, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { FormProvider, useWatch } from "react-hook-form";
+import { FormCheckbox, FormDate, FormRootError, FormSelect, FormText, useFieldError } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { bookSchema, cancelBookingSchema, type BookValues, type CancelBookingValues } from "@/lib/schemas/reservation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,10 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DateField } from "@/components/ui/date-field";
-import { FormMessage, SelectField, TextField } from "@/components/ui/field";
+import { FormMessage } from "@/components/ui/field";
 import { formatDate, parseDisplayDate } from "@/lib/dates";
-import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { GRID_SLOTS, WEEKDAYS, expandDates, slotLabel, slotStarted, slotStart } from "@/lib/reservations";
 import { cn } from "cn";
 import { bookRoom, cancelBooking, deleteBooking } from "./actions";
@@ -40,171 +42,169 @@ export function BookDialog({
   onDone: Done;
 }) {
   const bookable = rooms.filter((r) => r.reservable);
-  const [roomId, setRoomId] = useState(initial.roomId ?? "");
-  const [from, setFrom] = useState(formatDate(initial.date ?? today));
-  const [to, setTo] = useState("");
-  const [weekdays, setWeekdays] = useState<Set<number>>(new Set());
-  const [slots, setSlots] = useState<Set<number>>(new Set(initial.hour !== undefined ? [initial.hour] : []));
-  const [state, action, pending] = useActionState(async (prev: ActionState, fd: FormData) => {
-    const result = await bookRoom(prev, fd);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initialActionState);
+  const form = useZodForm<BookValues>(bookSchema, {
+    roomId: initial.roomId ?? "",
+    purpose: "",
+    bookedFor: "",
+    departmentId: "",
+    from: formatDate(initial.date ?? today),
+    to: "",
+    weekdays: [],
+    slots: initial.hour !== undefined ? [initial.hour] : [],
+  });
+  const roomId = useWatch({ control: form.control, name: "roomId" });
+  const from = useWatch({ control: form.control, name: "from" });
+  const to = useWatch({ control: form.control, name: "to" });
+  const weekdayList = useWatch({ control: form.control, name: "weekdays" });
+  const slotList = useWatch({ control: form.control, name: "slots" });
+  const slotsError = useFieldError("slots");
+  const weekdays = useMemo(() => new Set(weekdayList), [weekdayList]);
+  const slots = new Set(slotList);
+  const [pending, start] = useTransition();
 
   const fromIso = parseDisplayDate(from);
   const toIso = to ? parseDisplayDate(to) : null;
   const range = Boolean(toIso && fromIso && toIso !== fromIso);
   const dates = useMemo(() => (fromIso ? expandDates(fromIso, toIso, weekdays) : null), [fromIso, toIso, weekdays]);
-  const count = dates && !("error" in dates) ? dates.length * slots.size : 0;
+  // Hours already started today can't be booked; they aren't sent.
+  const open = (h: number) => range || !fromIso || !slotStarted(fromIso, h, today, hourNow);
+  const chosenSlots = [...slots].filter(open);
+  const count = dates && !("error" in dates) ? dates.length * chosenSlots.length : 0;
   const room = rooms.find((r) => r.id === roomId);
-  const toggle = (set: Set<number>, v: number) => {
-    const next = new Set(set);
-    if (next.has(v)) next.delete(v);
-    else next.add(v);
-    return next;
-  };
+  const toggle = (name: "weekdays" | "slots", list: number[], v: number) =>
+    form.setValue(name, list.includes(v) ? list.filter((x) => x !== v) : [...list, v], { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await bookRoom({ ...v, weekdays: range ? v.weekdays : [], slots: v.slots.filter(open) });
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Booked.");
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">Book a room</DialogTitle>
-            <DialogDescription>One or many dates and hours. If any of them is taken, nothing is booked and you&apos;re told which.</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <SelectField
-              label="Room"
-              name="room_id"
-              value={roomId}
-              onChange={(e) => setRoomId(e.target.value)}
-              help={room?.underMaintenance ? "This room is under maintenance at the moment." : bookable.length === 0 ? "No room can be booked yet. Turn on “Can be booked” for rooms in Locations." : undefined}
-              options={[{ value: "", label: "Choose…" }, ...bookable.map((r) => ({ value: r.id, label: `${r.name}${r.place ? ` · ${r.place}` : ""}` }))]}
-            />
-            <TextField label="Purpose" name="purpose" maxLength={200} placeholder="e.g. Guest lecture, Department meeting" />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Booked for" name="booked_for" optional maxLength={120} placeholder="Person or group" />
-              <SelectField
-                label="Department"
-                name="department_id"
-                optional
-                defaultValue=""
-                options={[{ value: "", label: "None" }, ...departments.map((d) => ({ value: d.id, label: d.name }))]}
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">Book a room</DialogTitle>
+              <DialogDescription>One or many dates and hours. If any of them is taken, nothing is booked and you&apos;re told which.</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <FormSelect
+                label="Room"
+                name="roomId"
+                help={room?.underMaintenance ? "This room is under maintenance at the moment." : bookable.length === 0 ? "No room can be booked yet. Turn on “Can be booked” for rooms in Locations." : undefined}
+                options={[{ value: "", label: "Choose…" }, ...bookable.map((r) => ({ value: r.id, label: `${r.name}${r.place ? ` · ${r.place}` : ""}` }))]}
               />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <DateField label="Date" name="from" value={from} onChange={setFrom} />
-              <DateField
-                label="Until"
-                name="to"
-                optional
-                value={to}
-                onChange={setTo}
-                help="For the same hours on several days."
-              />
-            </div>
-            {range && (
-              <fieldset className="flex flex-col gap-1.5">
-                <legend className="mb-1.5 text-[13px] leading-[18px] font-medium">
-                  On <span className="text-xs font-normal text-text-3">(none ticked = every day)</span>
-                </legend>
-                <div className="flex flex-wrap gap-1.5">
-                  {WEEKDAYS.map((w) => (
-                    <label key={w.value} className="flex cursor-pointer items-center gap-1.5 rounded-sm border border-border px-2.5 py-1.5 text-[13px] has-checked:border-primary has-checked:bg-primary-weak">
-                      <input type="checkbox" name="weekday" value={w.value} checked={weekdays.has(w.value)} onChange={() => setWeekdays((s) => toggle(s, w.value))} className="accent-(--color-primary)" />
-                      {w.short}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-            <fieldset className="flex flex-col gap-1.5">
-              <legend className="mb-1.5 text-[13px] leading-[18px] font-medium">Hours</legend>
-              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
-                {GRID_SLOTS.map((h) => {
-                  const gone = !range && fromIso ? slotStarted(fromIso, h, today, hourNow) : false;
-                  return (
-                    <label
-                      key={h}
-                      className={cn(
-                        "flex items-center gap-1.5 rounded-sm border border-border px-2 py-1.5 text-[12.5px] tabular-nums has-checked:border-primary has-checked:bg-primary-weak",
-                        gone ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-                      )}
-                    >
-                      <input type="checkbox" name="slot" value={h} disabled={gone} checked={slots.has(h) && !gone} onChange={() => setSlots((s) => toggle(s, h))} className="accent-(--color-primary)" />
-                      {slotLabel(h)}
-                    </label>
-                  );
-                })}
+              <FormText label="Purpose" name="purpose" maxLength={200} placeholder="e.g. Guest lecture, Department meeting" />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormText label="Booked for" name="bookedFor" optional maxLength={120} placeholder="Person or group" />
+                <FormSelect label="Department" name="departmentId" optional options={[{ value: "", label: "None" }, ...departments.map((d) => ({ value: d.id, label: d.name }))]} />
               </div>
-            </fieldset>
-            <p className="text-small text-text-2" aria-live="polite">
-              {dates && "error" in dates
-                ? dates.error
-                : count > 0
-                  ? `${count} ${count === 1 ? "slot" : "slots"} on ${dates?.length ?? 0} ${dates?.length === 1 ? "day" : "days"}${dates && dates.length > 1 ? `, ${formatDate(dates[0])} to ${formatDate(dates[dates.length - 1])}` : ""}.`
-                  : "Choose the hours."}
-            </p>
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending} disabled={count === 0 || bookable.length === 0}>
-              Book {count > 1 ? `${count} slots` : ""}
-            </Button>
-          </DialogFooter>
-        </form>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormDate label="Date" name="from" />
+                <FormDate label="Until" name="to" optional help="For the same hours on several days." />
+              </div>
+              {range && (
+                <fieldset className="flex flex-col gap-1.5">
+                  <legend className="mb-1.5 text-[13px] leading-[18px] font-medium">
+                    On <span className="text-xs font-normal text-text-3">(none ticked = every day)</span>
+                  </legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {WEEKDAYS.map((w) => (
+                      <label
+                        key={w.value}
+                        className="flex cursor-pointer items-center gap-1.5 rounded-sm border border-border px-2.5 py-1.5 text-[13px] has-checked:border-primary has-checked:bg-primary-weak"
+                      >
+                        <input type="checkbox" checked={weekdays.has(w.value)} onChange={() => toggle("weekdays", weekdayList, w.value)} className="accent-(--color-primary)" />
+                        {w.short}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="mb-1.5 text-[13px] leading-[18px] font-medium">Hours</legend>
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+                  {GRID_SLOTS.map((h) => {
+                    const gone = !open(h);
+                    return (
+                      <label
+                        key={h}
+                        className={cn(
+                          "flex items-center gap-1.5 rounded-sm border border-border px-2 py-1.5 text-[12.5px] tabular-nums has-checked:border-primary has-checked:bg-primary-weak",
+                          gone ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+                        )}
+                      >
+                        <input type="checkbox" disabled={gone} checked={slots.has(h) && !gone} onChange={() => toggle("slots", slotList, h)} className="accent-(--color-primary)" />
+                        {slotLabel(h)}
+                      </label>
+                    );
+                  })}
+                </div>
+                {slotsError && <p className="text-xs font-medium text-danger">{slotsError}</p>}
+              </fieldset>
+              <p className="text-small text-text-2" aria-live="polite">
+                {dates && "error" in dates
+                  ? dates.error
+                  : count > 0
+                    ? `${count} ${count === 1 ? "slot" : "slots"} on ${dates?.length ?? 0} ${dates?.length === 1 ? "day" : "days"}${dates && dates.length > 1 ? `, ${formatDate(dates[0])} to ${formatDate(dates[dates.length - 1])}` : ""}.`
+                    : "Choose the hours."}
+              </p>
+              <FormRootError />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending} disabled={count === 0 || bookable.length === 0}>
+                Book {count > 1 ? `${count} slots` : ""}
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
 }
 
 export function CancelBookingDialog({ booking, groupSize, onClose, onDone }: { booking: ReservationRow; groupSize: number; onClose: () => void; onDone: Done }) {
-  const [reason, setReason] = useState("");
-  const [whole, setWhole] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const form = useZodForm<CancelBookingValues>(cancelBookingSchema, { reason: "", whole: false });
   const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const r = await cancelBooking(booking.id, v.reason, v.whole);
+      if (r.error) form.setError("root.server", { message: r.error });
+      else onDone(r.success ?? "Cancelled.");
+    }),
+  );
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">Cancel {booking.code}?</DialogTitle>
-          <DialogDescription>
-            {booking.roomName}, {formatDate(booking.bookedOn)} at {slotStart(booking.slotHour)}. It stays on record with your reason, and the slot is free again.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <TextField label="Why" name="reason" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
-          {groupSize > 1 && (
-            <label className="flex items-center gap-2 text-[13.5px]">
-              <input type="checkbox" checked={whole} onChange={(e) => setWhole(e.target.checked)} className="accent-(--color-primary)" />
-              Cancel every slot of this booking still to come ({groupSize} in all)
-            </label>
-          )}
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-            Keep it
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            loading={pending}
-            disabled={!reason.trim()}
-            onClick={() =>
-              start(async () => {
-                const r = await cancelBooking(booking.id, reason, whole);
-                if (r.error) setError(r.error);
-                else onDone(r.success ?? "Cancelled.");
-              })
-            }
-          >
-            Cancel booking
-          </Button>
-        </DialogFooter>
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">Cancel {booking.code}?</DialogTitle>
+              <DialogDescription>
+                {booking.roomName}, {formatDate(booking.bookedOn)} at {slotStart(booking.slotHour)}. It stays on record with your reason, and the slot is free again.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-3">
+              <FormText label="Why" name="reason" maxLength={300} />
+              {groupSize > 1 && <FormCheckbox name="whole" label={`Cancel every slot of this booking still to come (${groupSize} in all)`} />}
+              <FormRootError />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                Keep it
+              </Button>
+              <Button type="submit" variant="destructive" loading={pending}>
+                Cancel booking
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );

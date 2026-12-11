@@ -2,11 +2,12 @@
 
 import { refresh } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
-import { SLA_PRIORITIES, type SlaPriority } from "@/lib/categories";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, isId, ok, optionalId, text, type ActionState } from "@/lib/form-actions";
-import { FORM_KINDS, parseSlaHour, requestModule, type RequestKind } from "@/lib/service-requests";
+import { firstIssue, reasonSchema } from "@/lib/schemas/common";
+import { makeJobSchema, raiseRequestSchema, slaHoursSchema, type MakeJobValues, type RaiseRequestValues, type SlaHoursValues } from "@/lib/schemas/request";
+import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions";
+import { requestModule, type RequestKind } from "@/lib/service-requests";
 
 // Service requests from the desk (Admins). The database numbers them,
 // stamps who raised them, locks the priority to the equipment, sets the SLA
@@ -15,22 +16,22 @@ import { FORM_KINDS, parseSlaHour, requestModule, type RequestKind } from "@/lib
 export type { ActionState };
 
 /** Raise a request on someone's behalf (the desk is the requester). */
-export async function raiseRequest(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function raiseRequest(input: RaiseRequestValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
-  const kind = text(formData, "kind") as RequestKind;
-  if (!(FORM_KINDS as readonly string[]).includes(kind)) return fail("Choose Maintenance or Housekeeping.");
+  // The same rules as the dialog (src/lib/schemas/request.ts); the database
+  // checks the equipment is in the room.
+  const checked = raiseRequestSchema().safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const v = checked.data;
+  const kind: RequestKind = v.kind;
   if (!ctx.modules.includes(requestModule(kind))) return fail(TRY_AGAIN);
-  const roomId = optionalId(formData, "room_id");
-  const assetId = optionalId(formData, "asset_id");
-  if (!roomId) return fail("Choose the room.");
+  const roomId = v.roomId;
+  if (!isId(roomId)) return fail("Choose the room.");
+  const assetId = v.assetId ? (isId(v.assetId) ? v.assetId : undefined) : null;
   if (assetId === undefined) return fail("Choose the equipment from the list.");
-  const description = text(formData, "description");
-  if (!description) return fail("Describe the problem.");
-  if (description.length > 2000) return fail("Keep the description under 2,000 characters.");
-  const title = text(formData, "title");
-  if (title.length > 160) return fail("Keep the title under 160 characters.");
-  const p = text(formData, "priority");
-  const priority = (SLA_PRIORITIES as readonly string[]).includes(p) ? (p as SlaPriority) : "medium";
+  const description = v.description.trim();
+  const title = v.title.trim();
+  const priority = v.priority;
 
   const { data, error } = await supabase
     .from("service_requests")
@@ -43,16 +44,16 @@ export async function raiseRequest(_prev: ActionState, formData: FormData): Prom
 }
 
 /** Make the request's job (corrective or cleaning); assigning now starts it. */
-export async function makeJob(requestId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function makeJob(requestId: string, input: MakeJobValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (!isId(requestId)) return fail(TRY_AGAIN);
-  const assignee = optionalId(formData, "assigned_to");
+  // The same rules as the dialog (src/lib/schemas/request.ts).
+  const checked = makeJobSchema.safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const assignee = checked.data.assignedTo ? (isId(checked.data.assignedTo) ? checked.data.assignedTo : undefined) : null;
   if (assignee === undefined) return fail("Choose someone from the list.");
-  const dueRaw = text(formData, "due_on");
-  const due = dueRaw ? parseDisplayDate(dueRaw) : null;
-  if (dueRaw && !due) return fail("Enter the due date as DD-MM-YYYY.");
-  const instructions = text(formData, "instructions");
-  if (instructions.length > 2000) return fail("Keep the instructions under 2,000 characters.");
+  const due = checked.data.dueOn.trim() ? parseDisplayDate(checked.data.dueOn.trim()) : null;
+  const instructions = checked.data.instructions.trim();
 
   const { error } = await supabase.rpc("request_to_job", {
     p_org: ctx.brand.id,
@@ -70,9 +71,9 @@ export async function makeJob(requestId: string, _prev: ActionState, formData: F
 export async function dismissRequest(requestId: string, reason: string): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (!isId(requestId)) return fail(TRY_AGAIN);
-  const why = typeof reason === "string" ? reason.trim() : "";
-  if (!why) return fail("Say why the request is closed. The requester will see it.");
-  if (why.length > 300) return fail("Keep the reason under 300 characters.");
+  const reasonChecked = reasonSchema(true, 300, "Say why the request is closed. The requester will see it.").safeParse({ reason: typeof reason === "string" ? reason : "" });
+  if (!reasonChecked.success) return fail(firstIssue(reasonChecked.error));
+  const why = reasonChecked.data.reason.trim();
   const { error } = await supabase.rpc("dismiss_request", { p_org: ctx.brand.id, p_request: requestId, p_reason: why });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();
@@ -80,20 +81,12 @@ export async function dismissRequest(requestId: string, reason: string): Promise
 }
 
 /** SLA hours per priority; new requests only. */
-export async function saveSlaHours(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function saveSlaHours(input: SlaHoursValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
-  const values: number[] = [];
-  for (const [key, label] of [
-    ["critical", "Critical"],
-    ["high", "High"],
-    ["medium", "Medium"],
-    ["low", "Low"],
-  ] as const) {
-    const n = parseSlaHour(text(formData, key), label);
-    if (typeof n !== "number") return fail(n.error);
-    values.push(n);
-  }
-  const [critical, high, medium, low] = values;
+  // The same rules as the dialog (src/lib/schemas/request.ts).
+  const checked = slaHoursSchema.safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const [critical, high, medium, low] = (["critical", "high", "medium", "low"] as const).map((k) => Number(checked.data[k].trim()));
   const { error } = await supabase.rpc("set_sla_hours", { p_org: ctx.brand.id, p_critical: critical, p_high: high, p_medium: medium, p_low: low });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();

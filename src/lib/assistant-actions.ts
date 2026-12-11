@@ -6,7 +6,7 @@ import { startSchedules } from "@/app/admin/work-orders/schedule-actions";
 import { PAYLOAD, applyEdits, isActionKind, type ActionKind } from "@/lib/assistant/catalog";
 import { isAdmin, requireModule } from "@/lib/auth";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, initialActionState, isId } from "@/lib/form-actions";
+import { TRY_AGAIN, isId } from "@/lib/form-actions";
 import { saveRequisition } from "@/lib/requisition-actions";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -114,28 +114,23 @@ async function run(kind: ActionKind, payload: unknown): Promise<{ error: string 
   switch (kind) {
     case "service_request": {
       const p = PAYLOAD.service_request.parse(payload);
-      const fd = new FormData();
-      fd.set("kind", p.kind);
-      fd.set("room_id", p.roomId);
-      fd.set("asset_id", p.assetId ?? "");
-      fd.set("title", p.title);
-      fd.set("description", p.description);
-      fd.set("priority", p.priority);
-      return raiseRequest(initialActionState, fd);
+      return raiseRequest({ kind: p.kind, buildingId: "", roomId: p.roomId, assetId: p.assetId ?? "", title: p.title, description: p.description, priority: p.priority });
     }
     case "work_order": {
       const p = PAYLOAD.work_order.parse(payload);
-      const fd = new FormData();
-      fd.set("title", p.title);
-      fd.set("issue_logged", p.issue);
-      fd.set("instructions", p.instructions);
-      fd.set("asset_id", p.assetId ?? "");
-      fd.set("room_id", p.roomId ?? "");
-      fd.set("assigned_to", p.assigneeId ?? "");
-      fd.set("template_id", "");
-      fd.set("priority", p.priority);
-      fd.set("due_on", p.due);
-      return createWorkOrder(p.kind, initialActionState, fd);
+      return createWorkOrder({
+        kind: p.kind,
+        title: p.title,
+        issueLogged: p.issue,
+        instructions: p.instructions,
+        assetId: p.assetId ?? "",
+        buildingId: "",
+        roomId: p.roomId ?? "",
+        assignedTo: p.assigneeId ?? "",
+        templateId: "",
+        priority: p.priority,
+        dueOn: p.due,
+      });
     }
     case "assign_work_order": {
       const p = PAYLOAD.assign_work_order.parse(payload);
