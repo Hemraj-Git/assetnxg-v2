@@ -218,10 +218,46 @@ export async function loadPayment(supabase: Supabase, orgId: string, id: string,
   };
 }
 
-/** A PO's payment schedule, with what each part has. */
-/** How many payment schedules are read at once when listing many orders. */
+/** How many payment schedules are read at once when the database can't
+ *  give them all in one call (see loadSchedules). */
 export const SCHEDULE_CONCURRENCY = 6;
 
+/**
+ * Many POs' payment schedules in one call (po_payment_schedules), for
+ * people who see payments (the payments report, parts to ask for). Until
+ * that function is in the database (a deploy before its migration), one PO
+ * at a time, a few at once.
+ */
+export async function loadSchedules(supabase: Supabase, orgId: string, poIds: readonly string[]): Promise<Map<string, SchedulePart[]>> {
+  const out = new Map<string, SchedulePart[]>(poIds.map((id) => [id, []]));
+  if (!poIds.length) return out;
+  const { data, error } = await supabase.rpc("po_payment_schedules", { p_org: orgId, p_pos: [...poIds] });
+  if (error) {
+    if (error.code !== "PGRST202") throw new Error(`Could not load the payment schedules: ${error.message}`);
+    const each = await mapLimit(poIds, SCHEDULE_CONCURRENCY, (id) => loadSchedule(supabase, orgId, id));
+    poIds.forEach((id, i) => out.set(id, each[i]));
+    return out;
+  }
+  for (const r of data ?? []) {
+    out.get(r.po_id)?.push({
+      id: r.part_id,
+      position: r.position,
+      label: r.label,
+      percent: Number(r.percent),
+      amount: Number(r.amount),
+      due: (isPaymentDue(r.due) ? r.due : "after_receipt") as PaymentDue,
+      daysAfter: r.days_after ?? 0,
+      dueDate: r.due_date,
+      eventOn: r.event_on,
+      payBy: r.pay_by,
+      requested: Number(r.requested ?? 0),
+      paid: Number(r.paid ?? 0),
+    });
+  }
+  return out;
+}
+
+/** A PO's payment schedule, with what each part has. */
 export async function loadSchedule(supabase: Supabase, orgId: string, poId: string): Promise<SchedulePart[]> {
   const [parts, state] = await Promise.all([
     supabase.from("po_payment_parts").select("id, position, label, percent, amount, due, days_after, due_date").eq("po_id", poId).order("position"),
@@ -258,8 +294,7 @@ export async function loadPartsToRequest(supabase: Supabase, orgId: string, toda
   const [vendors, reqs, schedules] = await Promise.all([
     supabase.from("vendors").select("id, name").in("id", [...new Set(pos.map((p) => p.vendor_id))]),
     supabase.from("requisitions").select("id, title, kind").in("id", [...new Set(pos.map((p) => p.requisition_id))]),
-    // One schedule per order: a few at a time, not all together.
-    mapLimit(pos, SCHEDULE_CONCURRENCY, (p) => loadSchedule(supabase, orgId, p.id)),
+    loadSchedules(supabase, orgId, pos.map((p) => p.id)).then((by) => pos.map((p) => by.get(p.id) ?? [])),
   ]);
   const vendor = new Map((vendors.data ?? []).map((v) => [v.id, v.name]));
   const req = new Map((reqs.data ?? []).map((r) => [r.id, r]));

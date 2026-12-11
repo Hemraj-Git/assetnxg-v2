@@ -4224,6 +4224,17 @@ export type Database = {
         Args: { p_asset: string; p_line: string; p_org: string }
         Returns: undefined
       }
+      my_org_context: {
+        Args: { p_org: string }
+        Returns: {
+          email: string | null
+          full_name: string | null
+          modules: Database["public"]["Enums"]["app_module"][]
+          must_set_password: boolean
+          roles: Database["public"]["Enums"]["app_role"][]
+          time_zone: string
+        }[]
+      }
       my_pending_approvals: {
         Args: { p_org: string }
         Returns: { approval_id: string; entity_table: string; entity_id: string }[]
@@ -4369,6 +4380,24 @@ export type Database = {
           paid: number
           part_id: string
           pay_by: string | null
+          requested: number
+        }[]
+      }
+      po_payment_schedules: {
+        Args: { p_org: string; p_pos: string[] }
+        Returns: {
+          amount: number
+          days_after: number | null
+          due: string
+          due_date: string | null
+          event_on: string | null
+          label: string
+          paid: number
+          part_id: string
+          pay_by: string | null
+          percent: number
+          po_id: string
+          position: number
           requested: number
         }[]
       }
