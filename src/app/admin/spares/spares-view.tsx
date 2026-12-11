@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Package, Pencil, Plus } from "lucide-react";
+import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function SparesView({
   filters,
   categories,
   canAdd,
+  inBrowser = false,
 }: {
   rows: SpareRow[];
   total: number;
@@ -38,6 +40,8 @@ export function SparesView({
   filters: SpareFilters;
   categories: { id: string; name: string }[];
   canAdd: boolean;
+  /** Every spare is in the browser (TanStack Query). */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -47,6 +51,7 @@ export function SparesView({
     if (value) next.set(key, value);
     else next.delete(key);
     next.delete("page");
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     startTransition(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   }
@@ -146,6 +151,7 @@ export function SparesView({
         params={params}
         defaults={SPARES_TABLE}
         searchPlaceholder="Search number, name, make, part or place"
+        inBrowser={inBrowser}
         onOpenRow={(r) => router.push(`/admin/spares/${r.code}`)}
         empty={
           everyone === 0 ? (

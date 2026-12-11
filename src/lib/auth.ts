@@ -263,7 +263,7 @@ export async function requireReports() {
 /** In the procurement flow, so sees the assets and keeps the inventory
  *  (owner, 10-12-2026): Admins, INVENTORY_ROLES, or whoever heads a
  *  department. The database checks the same (private.my_inventory_org_ids). */
-async function keepsInventory(member: Awaited<ReturnType<typeof requireMember>>): Promise<boolean> {
+export async function keepsInventory(member: { ctx: Extract<OrgContext, { status: "ok" }>; supabase: Awaited<ReturnType<typeof createClient>> }): Promise<boolean> {
   if (deskAccess(member.ctx.roles, member.ctx.modules).inventory) return true;
   if (member.ctx.roles.every((r) => r === "guest")) return false;
   const { data } = await member.supabase

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Ban, CheckCheck, Eye, PackageCheck, Pencil, Play, Plus, Send, UserPlus, Wrench } from "lucide-react";
+import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -80,6 +81,7 @@ export function WorkOrdersView({
   create = false,
   repairs = null,
   sources = {},
+  inBrowser = false,
 }: {
   /** null = the hub (all kinds the modules allow). */
   kind: WorkKind | null;
@@ -101,6 +103,9 @@ export function WorkOrdersView({
   repairs?: { byJob: Record<string, RepairRow[]>; vendors: Vendor[] } | null;
   /** The request or inspection each job on this page came from. */
   sources?: Record<string, JobSource>;
+  /** Every job is in the browser (TanStack Query): filters change the
+   *  address without asking the server. */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
@@ -116,6 +121,7 @@ export function WorkOrdersView({
     if (value) next.set(key, value);
     else next.delete(key);
     next.delete("page");
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     startTransition(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   }
@@ -286,6 +292,7 @@ export function WorkOrdersView({
         params={params}
         defaults={WORK_ORDERS_TABLE}
         searchPlaceholder="Search number, job, asset, place or person"
+        inBrowser={inBrowser}
         openRowId={openId}
         onOpenRow={(r) => setOpenId((cur) => (cur === r.id ? null : r.id))}
         empty={

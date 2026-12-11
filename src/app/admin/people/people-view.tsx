@@ -76,6 +76,7 @@ export function PeopleView({
   timeZone,
   staff,
   hasDirector,
+  inBrowser = false,
 }: {
   rows: PersonRow[];
   total: number;
@@ -90,6 +91,8 @@ export function PeopleView({
   /** Everyone on the staff (all pages), for the stand-in picker. */
   staff: StaffOption[];
   /** Someone holds the Director role (the top of the hierarchy). */
+  /** Everyone is in the browser (TanStack Query). */
+  inBrowser?: boolean;
   hasDirector: boolean;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -184,6 +187,7 @@ export function PeopleView({
         params={params}
         defaults={PEOPLE_TABLE}
         searchPlaceholder="Search by name, email, designation, role or department"
+        inBrowser={inBrowser}
         openRowId={openId}
         onOpenRow={(r) => setOpenId((cur) => (cur === r.membershipId ? null : r.membershipId))}
         toolbar={

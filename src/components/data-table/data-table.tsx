@@ -57,6 +57,7 @@ import {
   type TableParams,
 } from "@/lib/table-params";
 import { useLocalPreference } from "@/lib/use-local-preference";
+import { replaceQuery } from "@/lib/use-url-query";
 import { TableMessage } from "./table-message";
 
 // Canvas · Patterns › Data table. One component for every list:
@@ -122,6 +123,9 @@ export type DataTableProps<T> = {
   empty?: ReactNode;
   /** Extra toolbar content (filters, export) left of the view controls. */
   toolbar?: ReactNode;
+  /** The page holds every row and filters, sorts and pages them itself
+   *  (TanStack Query lists): change the address without asking the server. */
+  inBrowser?: boolean;
 };
 
 type Density = "comfortable" | "compact";
@@ -143,6 +147,7 @@ export function DataTable<T>({
   renderCard,
   empty,
   toolbar,
+  inBrowser = false,
 }: DataTableProps<T>) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -187,6 +192,7 @@ export function DataTable<T>({
 
   function update(change: Partial<TableParams>) {
     const next = withTableParams(new URLSearchParams(window.location.search), change, defaults);
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     startTransition(() => {
       router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
