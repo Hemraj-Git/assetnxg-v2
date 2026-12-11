@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { requireProcurementStaff } from "@/lib/auth";
-import { formatCount } from "@/lib/table-params";
 import { RequisitionsList } from "./requisitions-list";
 
 export const metadata: Metadata = { title: "Purchases" };
@@ -15,11 +14,7 @@ export default async function RequisitionsPage({ searchParams }: PageProps<"/adm
       member={member}
       query={await searchParams}
       title="Purchases"
-      describe={(counts, all) =>
-        counts.waiting
-          ? `${formatCount(counts.waiting)} waiting for you · ${formatCount(counts.open)} in progress`
-          : `${formatCount(counts.open)} in progress · ${formatCount(all.length)} in all`
-      }
+      mode={{ kind: "all" }}
     />
   );
 }

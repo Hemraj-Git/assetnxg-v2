@@ -4,7 +4,6 @@ import { todayIso } from "@/lib/dates";
 import { currencySymbol } from "@/lib/money";
 import { waitingTiles } from "@/lib/procurement-dashboard";
 import { loadProcurementDashboard } from "@/lib/procurement-dashboard-server";
-import { formatCount } from "@/lib/table-params";
 import { RequisitionsList } from "../requisitions/requisitions-list";
 import { WaitingTiles } from "../waiting-tiles";
 
@@ -34,10 +33,7 @@ export default async function WaitingPage({ searchParams }: PageProps<"/admin/pr
       query={await searchParams}
       title="Waiting for me"
       back={{ href: "/admin/procurement", label: "Procurement" }}
-      describe={(counts) =>
-        counts.waiting ? `${formatCount(counts.waiting)} ${counts.waiting === 1 ? "requisition waits" : "requisitions wait"} for you` : none
-      }
-      only={{ keep: (r) => r.next !== null, empty: `${none}.`, waiting: true }}
+      mode={{ kind: "waiting", none }}
       above={tiles.length > 0 ? <WaitingTiles tiles={tiles} currency={currencySymbol(org.data?.currency ?? "INR")} /> : null}
     />
   );

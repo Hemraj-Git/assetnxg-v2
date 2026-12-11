@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Circle, CircleCheck, CircleSlash, CircleX, Hourglass, Plus, ShoppingCart, Undo2, type LucideIcon } from "lucide-react";
+import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,7 @@ export function RequisitionsView({
   currency,
   timeZone,
   now,
+  inBrowser = false,
 }: {
   rows: ListedRow[];
   total: number;
@@ -69,6 +71,8 @@ export function RequisitionsView({
   timeZone: string;
   /** When the page was made (ISO), for the urgent clock. */
   now: string;
+  /** Every requisition is in the browser (TanStack Query). */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [notice] = useState<Notice>({ error: null, success: null });
@@ -80,6 +84,7 @@ export function RequisitionsView({
       if (v) next.set(k, v);
       else next.delete(k);
     }
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     start(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   };
@@ -195,6 +200,7 @@ export function RequisitionsView({
         params={params}
         defaults={waiting ? WAITING_TABLE : REQUISITIONS_TABLE}
         searchPlaceholder="Search number, title, department or person"
+        inBrowser={inBrowser}
         openRowId={null}
         onOpenRow={(r) => router.push(`/admin/procurement/${encodeURIComponent(r.code)}`)}
         empty={

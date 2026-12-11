@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Wallet } from "lucide-react";
+import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { NoticeToast } from "@/components/ui/notice-toast";
@@ -34,6 +35,7 @@ export function PaymentsView({
   timeZone,
   today,
   isPm,
+  inBrowser = false,
 }: {
   rows: PaymentRow[];
   total: number;
@@ -48,6 +50,8 @@ export function PaymentsView({
   timeZone: string;
   today: string;
   isPm: boolean;
+  /** Every payment is in the browser (TanStack Query). */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
@@ -61,6 +65,7 @@ export function PaymentsView({
       if (v) next.set(k, v);
       else next.delete(k);
     }
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     start(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   };
@@ -144,6 +149,7 @@ export function PaymentsView({
           params={params}
           defaults={PAYMENTS_TABLE}
           searchPlaceholder="Search number, vendor or purchase order"
+          inBrowser={inBrowser}
           openRowId={null}
           onOpenRow={(r) => router.push(`/admin/procurement/${encodeURIComponent(r.poCode)}`)}
           empty={

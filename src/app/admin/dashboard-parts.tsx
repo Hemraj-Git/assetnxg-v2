@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Inbox, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { Series } from "@/components/charts/charts";
@@ -10,18 +9,19 @@ import { Skel } from "@/components/shell/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
 import { PERIODS, PERIOD_LABEL, type Period } from "@/lib/dashboard";
+import { replaceQuery } from "@/lib/use-url-query";
 import { cn } from "cn";
 
-/** Period and campus, kept in the address so a view can be shared. */
-export function DashboardFilters({ period, campus, campuses }: { period: Period; campus: string; campuses: { id: string; name: string }[] }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
+/** Period and campus, kept in the address so a view can be shared. The
+ *  dashboard's figures are in the browser, so changing them asks the server
+ *  nothing (a new period is one /api/q call). `pending`: the new period's
+ *  figures are on their way. */
+export function DashboardFilters({ period, campus, campuses, pending = false }: { period: Period; campus: string; campuses: { id: string; name: string }[]; pending?: boolean }) {
   function set(key: "period" | "campus", value: string) {
     const next = new URLSearchParams(window.location.search);
     if (!value || (key === "period" && value === "30")) next.delete(key);
     else next.set(key, value);
-    const qs = next.toString();
-    start(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
+    replaceQuery(next);
   }
   return (
     <div className={cn("flex flex-wrap items-center gap-2", pending && "opacity-70")}>
