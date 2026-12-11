@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
-import { todayIso } from "@/lib/dates";
+import { renderStamp } from "@/lib/render-stamp";
 import { requireField } from "../../field-context";
-import { loadMyJobs } from "../../jobs/data";
-import { TasksView } from "./tasks-view";
+import { TasksTab } from "./tasks-tab";
 
 export const metadata: Metadata = { title: "Tasks" };
 
-// Tasks, the technician's home (v1 field app, canvas "Tasks · Technician home").
+// Tasks, the technician's home (v1 field app, canvas "Tasks · Technician
+// home"). The list is kept in the browser (TanStack Query, /api/q/mobile/tasks).
 export default async function TasksPage() {
-  const { ctx, supabase } = await requireField({ tab: "Tasks", next: "/mobile/tasks" });
-  const jobs = await loadMyJobs(supabase, ctx.brand.id, ctx.user.id, "tasks", ctx.timeZone);
-  return <TasksView jobs={jobs} today={todayIso(ctx.timeZone)} timeZone={ctx.timeZone} />;
+  const { ctx } = await requireField({ tab: "Tasks", next: "/mobile/tasks" });
+  return <TasksTab orgId={ctx.brand.id} timeZone={ctx.timeZone} renderedAt={renderStamp()} />;
 }

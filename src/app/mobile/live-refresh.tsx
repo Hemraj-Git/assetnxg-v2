@@ -8,8 +8,10 @@ import { useNotificationChanges } from "@/lib/supabase/use-notification-changes"
 // Keeps the field screens current (v1: live lists and the alert chime): a new
 // or changed notification for this person in this client refreshes the
 // screen's data (badges, lists, the bell), with a chime for a new one. Phones
-// drop the connection in the background, so coming back to the app refreshes
-// too. Nothing else is read here; the server loads the data as usual.
+// drop the connection in the background, so coming back to the app after a
+// minute or more refreshes too. The tab lists are kept in the browser
+// (TanStack Query): a refresh re-renders the frame and reloads only the list
+// on screen.
 export function LiveRefresh({ userId, orgId }: { userId: string; orgId: string }) {
   const router = useRouter();
   const [soundOn] = useSoundPreference();
@@ -37,8 +39,9 @@ export function LiveRefresh({ userId, orgId }: { userId: string; orgId: string }
     let hiddenAt = 0;
     const onVisible = () => {
       if (document.visibilityState === "hidden") hiddenAt = Date.now();
-      // Back after more than a few seconds away: what changed meanwhile.
-      else if (hiddenAt && Date.now() - hiddenAt > 5000) refresh();
+      // Back after a minute or more away: what changed meanwhile. (A quick
+      // look at another app doesn't reload anything.)
+      else if (hiddenAt && Date.now() - hiddenAt > 60_000) refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
