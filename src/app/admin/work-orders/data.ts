@@ -226,14 +226,14 @@ export async function loadJobSources(supabase: Supabase, orgId: string, rows: Pi
   const ids = (source: WorkSource) => [...new Set(rows.filter((r) => r.source === source && r.sourceId).map((r) => r.sourceId as string))];
   const requestIds = ids("service_request");
   const inspectionIds = ids("failed_inspection");
-  const [requests, inspections] = await Promise.all([
-    requestIds.length
-      ? supabase.from("service_requests").select("id, code, photo_paths").eq("organization_id", orgId).in("id", requestIds)
-      : Promise.resolve({ data: [] as { id: string; code: string | null; photo_paths: string[] | null }[] }),
-    inspectionIds.length
-      ? supabase.from("inspections").select("id, code").eq("organization_id", orgId).in("id", inspectionIds)
-      : Promise.resolve({ data: [] as { id: string; code: string | null }[] }),
+  // In chunks, so a long list of ids never makes a too-long address.
+  const chunks = (list: string[]) => Array.from({ length: Math.ceil(list.length / 150) }, (_, i) => list.slice(i * 150, i * 150 + 150));
+  const [requestParts, inspectionParts] = await Promise.all([
+    Promise.all(chunks(requestIds).map((part) => supabase.from("service_requests").select("id, code, photo_paths").eq("organization_id", orgId).in("id", part))),
+    Promise.all(chunks(inspectionIds).map((part) => supabase.from("inspections").select("id, code").eq("organization_id", orgId).in("id", part))),
   ]);
+  const requests = { data: requestParts.flatMap((p) => p.data ?? []) };
+  const inspections = { data: inspectionParts.flatMap((p) => p.data ?? []) };
   const found = new Map<string, JobSource>();
   for (const r of requests.data ?? []) found.set(r.id, { code: r.code ?? "Request", href: `/admin/service-requests?view=all&open=${r.id}`, photos: r.photo_paths ?? [] });
   for (const i of inspections.data ?? []) found.set(i.id, { code: i.code ?? "Inspection", href: `/admin/inspections?view=all&open=${i.id}`, photos: [] });

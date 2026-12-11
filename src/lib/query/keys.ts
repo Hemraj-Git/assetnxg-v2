@@ -9,4 +9,6 @@ export const qk = {
   bell: (orgId: string) => ["org", orgId, "bell"] as const,
   navBadges: (orgId: string) => ["org", orgId, "nav-badges"] as const,
   roomsInUse: (orgId: string) => ["org", orgId, "rooms-in-use"] as const,
+  /** A whole list (every row; the browser filters, sorts and pages it). */
+  list: (orgId: string, name: string, ...scope: string[]) => ["org", orgId, "list", name, ...scope] as const,
 };

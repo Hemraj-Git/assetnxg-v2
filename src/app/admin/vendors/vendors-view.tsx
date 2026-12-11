@@ -6,6 +6,7 @@ import { useActionState, useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Pencil, Plus, Trash2, Truck } from "lucide-react";
 import { BankFields } from "./bank-fields";
+import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ export function VendorsView({
   everyone,
   category,
   categories,
+  inBrowser = false,
 }: {
   rows: VendorRow[];
   total: number;
@@ -53,6 +55,8 @@ export function VendorsView({
   everyone: number;
   category: string | null;
   categories: CategoryOption[];
+  /** Every vendor is in the browser (TanStack Query). */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -70,6 +74,7 @@ export function VendorsView({
     if (value) next.set("category", value);
     else next.delete("category");
     next.delete("page");
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     startTransition(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   }
@@ -122,6 +127,7 @@ export function VendorsView({
         params={params}
         defaults={VENDORS_TABLE}
         searchPlaceholder="Search by name, number, what they supply or contact"
+        inBrowser={inBrowser}
         openRowId={openId}
         onOpenRow={(r) => setOpenId((cur) => (cur === r.id ? null : r.id))}
         empty={

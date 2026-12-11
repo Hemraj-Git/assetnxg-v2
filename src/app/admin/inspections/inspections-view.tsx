@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Ban, CircleCheck, CircleDot, ClipboardCheck, ClipboardList, Clock, Eye, MinusCircle, Plus, UserPlus, XCircle } from "lucide-react";
+import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -71,6 +72,7 @@ export function InspectionsView({
   timeZone,
   openId: initialOpen,
   create = false,
+  inBrowser = false,
 }: {
   rows: InspectionRow[];
   total: number;
@@ -85,6 +87,9 @@ export function InspectionsView({
   openId: string | null;
   /** ?create=1 (header Create menu): open the create dialog. */
   create?: boolean;
+  /** Every inspection is in the browser (TanStack Query): views change the
+   *  address without asking the server. */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
@@ -103,6 +108,7 @@ export function InspectionsView({
     else next.set("view", v);
     next.delete("page");
     next.delete("open");
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     startTransition(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   }
@@ -248,6 +254,7 @@ export function InspectionsView({
         params={params}
         defaults={INSPECTIONS_TABLE}
         searchPlaceholder="Search number, checklist, asset, place or inspector"
+        inBrowser={inBrowser}
         openRowId={openId}
         onOpenRow={(r) => setOpenId((cur) => (cur === r.id ? null : r.id))}
         empty={

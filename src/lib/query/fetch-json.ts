@@ -13,6 +13,10 @@ export class HttpError extends Error {
 
 export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal, credentials: "same-origin", headers: { accept: "application/json" } });
+  if (res.status === 401 && typeof window !== "undefined") {
+    // Signed out meanwhile: to sign-in, then back here.
+    window.location.assign(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new HttpError(res.status, body?.error ?? "Couldn't load. Try again.");

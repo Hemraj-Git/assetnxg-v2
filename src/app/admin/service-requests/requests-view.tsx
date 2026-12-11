@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Ban, CheckCircle2, CircleDot, Clock, Eye, Inbox, Plus, Settings2, Wrench, XCircle } from "lucide-react";
+import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,7 @@ export function RequestsView({
   create = false,
   timeZone,
   nowIso,
+  inBrowser = false,
 }: {
   rows: RequestRow[];
   total: number;
@@ -91,6 +93,9 @@ export function RequestsView({
   timeZone: string;
   /** The server's "now", so SLA wording matches on both sides. */
   nowIso: string;
+  /** Every request is in the browser (TanStack Query): views change the
+   *  address without asking the server. */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
@@ -116,6 +121,7 @@ export function RequestsView({
     else next.set("view", v);
     next.delete("page");
     next.delete("open");
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     startTransition(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   }
@@ -231,6 +237,7 @@ export function RequestsView({
         params={params}
         defaults={REQUESTS_TABLE}
         searchPlaceholder="Search number, problem, place, requester or job"
+        inBrowser={inBrowser}
         openRowId={openId}
         onOpenRow={(r) => setOpenId((cur) => (cur === r.id ? null : r.id))}
         empty={

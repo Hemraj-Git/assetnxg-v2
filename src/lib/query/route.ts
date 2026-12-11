@@ -27,15 +27,16 @@ function fail(f: ApiFailure) {
  */
 export function apiRoute<T>(
   load: (member: ApiMember, request: Request) => Promise<T>,
-  allow: (ctx: OkContext) => boolean = () => true,
+  allow: (member: ApiMember, request: Request) => boolean | Promise<boolean> = () => true,
 ) {
   return async function GET(request: Request): Promise<Response> {
     try {
       const ctx = await getOrgContext();
       if (ctx.status === "signed-out") return fail(apiFailure("signed-out"));
-      if (ctx.status !== "ok" || !allow(ctx)) return fail(apiFailure("forbidden"));
-      const supabase = await createClient({ orgId: ctx.brand.id });
-      const data = await load({ ctx, supabase }, request);
+      if (ctx.status !== "ok") return fail(apiFailure("forbidden"));
+      const member = { ctx, supabase: await createClient({ orgId: ctx.brand.id }) };
+      if (!(await allow(member, request))) return fail(apiFailure("forbidden"));
+      const data = await load(member, request);
       return Response.json(data, { headers: NO_STORE });
     } catch (error) {
       // Next.js's own signals (a redirect to set a password, for one) pass through.

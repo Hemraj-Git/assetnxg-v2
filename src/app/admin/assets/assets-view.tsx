@@ -15,6 +15,7 @@ import { ASSET_STATUSES, ASSET_STATUS_LABEL, type AssetStatus } from "@/lib/asse
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { formatCount, type TableParams } from "@/lib/table-params";
+import { replaceQuery } from "@/lib/use-url-query";
 import { cn } from "cn";
 import { AssetStatusChip, StatusDialog } from "./asset-status";
 import { ASSETS_TABLE, NO_FILTERS, type AssetFilters, type AssetRow } from "./assets-table";
@@ -31,6 +32,7 @@ export function AssetsView({
   refs,
   canAdd,
   canEdit = true,
+  inBrowser = false,
 }: {
   rows: AssetRow[];
   total: number;
@@ -48,6 +50,9 @@ export function AssetsView({
   canAdd: boolean;
   /** False for the inventory keepers: they see the assets, read only (owner, 10-12-2026). */
   canEdit?: boolean;
+  /** Every asset is in the browser (TanStack Query): filters change the
+   *  address without asking the server. */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -66,6 +71,7 @@ export function AssetsView({
     else next.delete(key);
     for (const k of reset[key] ?? []) next.delete(k);
     next.delete("page");
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     startTransition(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   }
@@ -74,6 +80,7 @@ export function AssetsView({
     const next = new URLSearchParams(window.location.search);
     for (const k of Object.keys(NO_FILTERS)) next.delete(k);
     next.delete("page");
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     startTransition(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   }
@@ -185,6 +192,7 @@ export function AssetsView({
         params={params}
         defaults={ASSETS_TABLE}
         searchPlaceholder="Search ID, name, serial or place"
+        inBrowser={inBrowser}
         onOpenRow={(r) => router.push(`/admin/assets/${r.code}`)}
         empty={
           everyone === 0 ? (
