@@ -1,12 +1,13 @@
 import "server-only";
 
-import type { createClient } from "@/lib/supabase/server";
-import type { NotificationItem } from "./notifications";
+import { cache } from "react";
+import type { BellData } from "@/lib/query/shell";
+import { createClient } from "@/lib/supabase/server";
+
+export type { BellData };
 
 /** How many the bell shows; older ones stay in the database. */
 export const BELL_LIMIT = 50;
-
-export type BellData = { items: NotificationItem[]; unread: number };
 
 /**
  * The bell's list for the signed-in person in this client: newest first,
@@ -54,3 +55,9 @@ export async function loadBell(
     unread: unread.count ?? 0,
   };
 }
+
+/** loadBell once per request, however many parts of the frame show it (the
+ *  phone's top bar and its desktop side menu both do). */
+export const loadMyBell = cache(async (orgId: string, userId: string): Promise<BellData> => {
+  return loadBell(await createClient({ orgId }), orgId, userId);
+});

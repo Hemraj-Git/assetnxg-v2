@@ -1,9 +1,11 @@
 import "server-only";
 
+import { cacheLife, cacheTag } from "next/cache";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import type { Database } from "@/lib/supabase/database.types";
+import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
 import { moduleEnabled, type AppModule, type ModuleRequirement } from "@/lib/modules";
 import { isConsoleHost, isValidOrgSlug, orgSlugFromHost } from "@/lib/org-slug";
@@ -65,9 +67,26 @@ export const getOrgSlug = cache(async (): Promise<string | null> => {
 export const getBrand = cache(async (): Promise<Brand | null> => {
   const slug = await getOrgSlug();
   if (!slug) return null;
+  return lookupBrand(slug);
+});
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("org_lookup", { org_slug: slug });
+/** Tag on every cached brand: the console clears it when it changes a
+ *  client's name, logo or status (updateTag). */
+export const BRAND_TAG = "org-brand";
+
+/**
+ * The brand is public (org_lookup is granted to anon) and changes rarely, so
+ * it is kept for a minute instead of being asked on every request. Each
+ * server keeps its own copy, so a change made in the console reaches every
+ * page within about a minute at most. Pausing a client takes effect at once
+ * regardless: the database checks the client's status on every row.
+ */
+async function lookupBrand(slug: string): Promise<Brand | null> {
+  "use cache";
+  cacheTag(BRAND_TAG);
+  cacheLife({ stale: 60, revalidate: 60, expire: 300 });
+
+  const { data, error } = await createAnonClient().rpc("org_lookup", { org_slug: slug });
   if (error) throw new Error(`Could not load the organisation: ${error.message}`);
 
   const row = data?.[0];
@@ -81,7 +100,7 @@ export const getBrand = cache(async (): Promise<Brand | null> => {
     logoMarkUrl: row.logo_mark_url ?? null,
     status: row.status === "suspended" ? "suspended" : "active",
   };
-});
+}
 
 /** The signed-in user's id from a verified JWT, or null. */
 export const getUserId = cache(async (): Promise<string | null> => {
@@ -95,11 +114,10 @@ export const getOrgContext = cache(async (): Promise<OrgContext> => {
   const slug = await getOrgSlug();
   if (!slug) return { status: "no-organisation" };
 
-  const brand = await getBrand();
+  // Both at once: neither needs the other.
+  const [brand, userId] = await Promise.all([getBrand(), getUserId()]);
   if (!brand) return { status: "unknown-organisation", slug };
   if (brand.status === "suspended") return { status: "suspended", brand };
-
-  const userId = await getUserId();
   if (!userId) return { status: "signed-out", brand };
 
   // Scoped to this client: the database shows nothing from any other.

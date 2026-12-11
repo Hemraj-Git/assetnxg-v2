@@ -1,5 +1,6 @@
 import "server-only";
 
+import { myApprovalsFor } from "@/lib/approvals-server";
 import { BANK_COLUMNS, bankFromRow, bankText } from "@/lib/bank-details";
 import { loadPeopleNames } from "@/lib/people-names";
 import { readChecklist, type ApprovalStatus, type PoStatus, type RequisitionStatus, type DeliveryMethod, type PaymentMode, type PoCheck } from "@/lib/procurement";
@@ -204,10 +205,9 @@ const COLUMNS_BEFORE_NOTES =
   "id, code, status, vendor_id, requisition_id, quotation_id, total, subtotal, tax, deliver_by, expected_on, delivery_terms, payment_terms, payment_mode, delivery_method, checklist, delivery_address, terms, notes, issued_at, issued_by, sent_to, acknowledged_on, acknowledgement_ref, cancelled_reason, created_at";
 const noNotesColumn = (e: { message: string } | null) => Boolean(e && /payment_notes/.test(e.message));
 
-async function myPoApprovals(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
-  const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
-  if (error) throw new Error(`Could not load your approvals: ${error.message}`);
-  return new Map((data ?? []).filter((a) => a.entity_table === "purchase_orders").map((a) => [a.entity_id, a.approval_id]));
+/** Purchase-order steps I can decide now (shared per request: approvals-server). */
+function myPoApprovals(_supabase: Supabase, orgId: string): Promise<Map<string, string>> {
+  return myApprovalsFor(orgId, "purchase_orders");
 }
 
 export async function loadPurchaseOrders(supabase: Supabase, orgId: string): Promise<PoRow[]> {

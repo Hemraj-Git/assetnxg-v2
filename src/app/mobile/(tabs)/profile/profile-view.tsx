@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { ChevronRight, KeyRound, LogOut, Monitor, ShoppingCart, Smartphone, Volume2 } from "lucide-react";
 import { signOut } from "@/app/(auth)/sign-in/actions";
+import { clearQueryCache } from "@/components/query-provider";
 import { BottomSheet, Button, Card, CardTitle, ConfirmSheet, ROLE_ACCENT, SettingRow, Toast, Toggle, type FieldRole } from "@/components/field";
 import { useInstalledApp } from "@/components/field/use-device";
 import { usePushAlerts } from "@/components/shell/use-push";
@@ -177,7 +178,11 @@ export function ProfileView({ role, person, purchases, desktop }: { role: FieldR
           confirmLabel="Sign out"
           busy={signingOut}
           onCancel={() => setAskSignOut(false)}
-          onConfirm={() => startSignOut(() => signOut())}
+          onConfirm={() => {
+            // Nothing kept in the browser outlives the session.
+            clearQueryCache();
+            startSignOut(() => signOut());
+          }}
         />
       )}
     </div>

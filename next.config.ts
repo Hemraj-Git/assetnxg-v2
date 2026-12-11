@@ -25,6 +25,10 @@ const nextConfig: NextConfig = {
     ];
   },
   partialPrefetching: true,
+  // A page opened in the last 30 seconds shows again at once from the
+  // browser's memory (Back, or a quick return) instead of asking the server.
+  // Saving (refresh, redirect) and live updates (router.refresh) clear it.
+  experimental: { staleTimes: { dynamic: 30 } },
   turbopack: {
     rules: {
       "*.css": {

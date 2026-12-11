@@ -1,5 +1,6 @@
 import "server-only";
 
+import { myApprovalsFor } from "@/lib/approvals-server";
 import { askedForMore, hasRoleWork } from "@/lib/next-step";
 import { loadPeopleNames } from "@/lib/people-names";
 import { loadDocumentChecks, loadVendorRatings, type DocumentCheck } from "@/lib/payments-server";
@@ -234,10 +235,9 @@ export async function loadUnitsToRegister(supabase: Supabase, orgId: string, req
   });
 }
 
-async function mine(supabase: Supabase, orgId: string): Promise<Map<string, string>> {
-  const { data, error } = await supabase.rpc("my_pending_approvals", { p_org: orgId });
-  if (error) throw new Error(`Could not load your approvals: ${error.message}`);
-  return new Map((data ?? []).filter((a) => a.entity_table === "requisitions").map((a) => [a.entity_id, a.approval_id]));
+/** Requisition steps I can decide now (shared per request: approvals-server). */
+function mine(_supabase: Supabase, orgId: string): Promise<Map<string, string>> {
+  return myApprovalsFor(orgId, "requisitions");
 }
 
 /** The requisitions this person can see (optionally only their own). */

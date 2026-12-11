@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import type { AppModule } from "@/lib/modules";
 import type { DeskAccess } from "@/lib/procurement";
+import { navBadgesQuery } from "@/lib/query/shell";
 import { NAV, isActive, navForModules, type NavGroup } from "./nav-config";
 import { useShellNav } from "./shell-context";
 
@@ -22,11 +24,14 @@ import { useShellNav } from "./shell-context";
 // `modules`: the client's switched-on modules; entries for the others are
 // left out (the pages and the database refuse them too). `access`: what this
 // person may open (procurement roles see only the procurement pages).
-// `badges`: how many wait, by address.
+// `badgesFor`: the client whose menu badges (how many wait, by address) to
+// show, read from TanStack Query (the server puts the first answer in).
 type Badges = Readonly<Record<string, number>>;
+const NO_BADGES: Badges = {};
 
-export function SideNav({ modules, access, badges = {} }: { modules: readonly AppModule[]; access: DeskAccess; badges?: Badges }) {
+export function SideNav({ modules, access, badgesFor }: { modules: readonly AppModule[]; access: DeskAccess; badgesFor?: string }) {
   const { closeNav } = useShellNav();
+  const badges = useQuery({ ...navBadgesQuery(badgesFor ?? ""), enabled: Boolean(badgesFor) }).data ?? NO_BADGES;
   const groups = navForModules(modules, NAV, access);
   return (
     <Suspense fallback={<NavLinks groups={groups} pathname="" badges={badges} onNavigate={closeNav} />}>

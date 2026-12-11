@@ -22,9 +22,19 @@ export async function WorkOrdersPage({ kind, searchParams }: { kind: WorkKind | 
   const kinds = kindsFor(ctx.modules);
   if (kinds.length === 0 || (kind && !kinds.includes(kind))) notFound();
 
+  const today = todayIso(ctx.timeZone);
+  // Started now, side by side: none of these needs the jobs list. "Not
+  // scheduled" (03 §2) belongs on the Preventive page; outside repairs show
+  // what each job on the page has sent out.
+  const withRepairs = kind !== "housekeeping" && moduleEnabled("outside_repairs", ctx.modules);
+  const notScheduledP = kind === "preventive" ? loadNotScheduled(supabase, ctx.brand.id, today) : Promise.resolve([]);
+  const repairsP = withRepairs ? Promise.all([loadRepairs(supabase, ctx.brand.id), loadVendors(supabase, ctx.brand.id)]) : Promise.resolve(null);
+  // Mark them handled now; they are awaited below (a failure still fails the page).
+  notScheduledP.catch(() => {});
+  repairsP.catch(() => {});
+
   const [refs, people] = await Promise.all([loadWorkRefs(supabase, ctx.brand.id), loadAssignees(supabase, ctx.brand.id)]);
   const all = await loadWorkOrders(supabase, ctx.brand.id, refs, people, kind ? { kind } : {});
-  const today = todayIso(ctx.timeZone);
 
   const query = await searchParams;
   const filters = parseWorkFilters(query, new Set(people.map((p) => p.id)));
@@ -38,15 +48,10 @@ export async function WorkOrdersPage({ kind, searchParams }: { kind: WorkKind | 
   const result = applyTableParams(filtered, params, fns);
   const counts = viewCounts(all, today);
   const openId = wanted && result.rows.some((w) => w.id === wanted) ? wanted : null;
-  // "Not scheduled" (03 §2) belongs on the Preventive page.
-  const [notScheduled, sources] = await Promise.all([
-    kind === "preventive" ? loadNotScheduled(supabase, ctx.brand.id, today) : Promise.resolve([]),
-    loadJobSources(supabase, ctx.brand.id, result.rows),
-  ]);
-  // Outside repairs module: what each job on this page has sent out.
+  const [notScheduled, sources, repairLists] = await Promise.all([notScheduledP, loadJobSources(supabase, ctx.brand.id, result.rows), repairsP]);
   let repairs: { byJob: Record<string, RepairRow[]>; vendors: { id: string; code: string; name: string }[] } | null = null;
-  if (kind !== "housekeeping" && moduleEnabled("outside_repairs", ctx.modules)) {
-    const [list, vendors] = await Promise.all([loadRepairs(supabase, ctx.brand.id), loadVendors(supabase, ctx.brand.id)]);
+  if (repairLists) {
+    const [list, vendors] = repairLists;
     const onPage = new Set(result.rows.map((w) => w.id));
     const byJob: Record<string, RepairRow[]> = {};
     for (const r of list) if (onPage.has(r.jobId)) (byJob[r.jobId] ??= []).push(r);

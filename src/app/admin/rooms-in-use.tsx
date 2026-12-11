@@ -1,31 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Panel } from "@/components/ui/panel";
 import { formatTime } from "@/lib/dates";
+import { roomsInUseQuery } from "@/lib/query/dashboard";
+import { qk } from "@/lib/query/keys";
 import { useRoomAccessChanges } from "@/lib/supabase/use-room-access-changes";
 import { formatCount } from "@/lib/table-params";
 
-export type RoomInUse = {
-  id: string;
-  code: string;
-  name: string;
-  place: string;
-  people: { name: string; role: string | null; since: string }[];
-};
-
 /** Dashboard · Rooms in use now (owner, 09-12-2026, live): who is checked in
- *  where. A check-in or check-out anywhere in the client refreshes it. */
-export function RoomsInUse({ orgId, rooms, totalRooms, timeZone }: { orgId: string; rooms: RoomInUse[]; totalRooms: number; timeZone: string }) {
-  const router = useRouter();
+ *  where. A check-in or check-out anywhere in the client reloads this panel
+ *  only (its own TanStack query), not the whole dashboard. */
+export function RoomsInUse({ orgId, timeZone }: { orgId: string; timeZone: string }) {
+  const queryClient = useQueryClient();
+  const { rooms, totalRooms } = useQuery(roomsInUseQuery(orgId)).data ?? { rooms: [], totalRooms: 0 };
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const [live, setLive] = useState(false);
   useRoomAccessChanges(orgId, () => {
     setLive(true);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => router.refresh(), 400);
+    timer.current = setTimeout(() => void queryClient.invalidateQueries({ queryKey: qk.roomsInUse(orgId) }), 400);
   });
   const people = rooms.reduce((n, r) => n + r.people.length, 0);
 

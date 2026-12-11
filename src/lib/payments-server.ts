@@ -1,5 +1,7 @@
 import "server-only";
 
+import { myApprovalsFor } from "@/lib/approvals-server";
+import { mapLimit } from "@/lib/map-limit";
 import { BANK_COLUMNS, bankFromRow, bankText } from "@/lib/bank-details";
 import {
   CRITERIA,
@@ -98,7 +100,7 @@ export async function loadPayments(supabase: Supabase, orgId: string, poId?: str
     supabase.from("po_payment_parts").select("id, label").in("id", [...new Set(rows.map((r) => r.part_id))]),
     supabase.from("po_payments").select("payment_request_id, kind, gross").in("payment_request_id", ids),
     supabase.from("approvals").select("entity_id, label").eq("entity_table", "payment_requests").eq("status", "pending").in("entity_id", ids),
-    supabase.rpc("my_pending_approvals", { p_org: orgId }),
+    myApprovalsFor(orgId, "payment_requests"),
     loadPeopleNames(supabase, rows.map((r) => r.requested_by)),
   ]);
   const [vendors, reqs] = await Promise.all([
@@ -110,7 +112,7 @@ export async function loadPayments(supabase: Supabase, orgId: string, poId?: str
   const req = new Map((reqs.data ?? []).map((r) => [r.id, r]));
   const part = new Map((parts.data ?? []).map((p) => [p.id, p.label]));
   const step = new Map((pending.data ?? []).map((a) => [a.entity_id, a.label]));
-  const myStep = new Map((mine.data ?? []).filter((a) => a.entity_table === "payment_requests").map((a) => [a.entity_id, a.approval_id]));
+  const myStep = mine;
   const paid = new Map<string, number>();
   for (const m of made.data ?? []) paid.set(m.payment_request_id, (paid.get(m.payment_request_id) ?? 0) + (m.kind === "payment" ? 1 : -1) * Math.round(Number(m.gross) * 100));
   return rows.map((r) => {
@@ -217,6 +219,9 @@ export async function loadPayment(supabase: Supabase, orgId: string, id: string,
 }
 
 /** A PO's payment schedule, with what each part has. */
+/** How many payment schedules are read at once when listing many orders. */
+export const SCHEDULE_CONCURRENCY = 6;
+
 export async function loadSchedule(supabase: Supabase, orgId: string, poId: string): Promise<SchedulePart[]> {
   const [parts, state] = await Promise.all([
     supabase.from("po_payment_parts").select("id, position, label, percent, amount, due, days_after, due_date").eq("po_id", poId).order("position"),
@@ -253,7 +258,8 @@ export async function loadPartsToRequest(supabase: Supabase, orgId: string, toda
   const [vendors, reqs, schedules] = await Promise.all([
     supabase.from("vendors").select("id, name").in("id", [...new Set(pos.map((p) => p.vendor_id))]),
     supabase.from("requisitions").select("id, title, kind").in("id", [...new Set(pos.map((p) => p.requisition_id))]),
-    Promise.all(pos.map((p) => loadSchedule(supabase, orgId, p.id))),
+    // One schedule per order: a few at a time, not all together.
+    mapLimit(pos, SCHEDULE_CONCURRENCY, (p) => loadSchedule(supabase, orgId, p.id)),
   ]);
   const vendor = new Map((vendors.data ?? []).map((v) => [v.id, v.name]));
   const req = new Map((reqs.data ?? []).map((r) => [r.id, r]));

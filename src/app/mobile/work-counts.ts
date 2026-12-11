@@ -1,6 +1,7 @@
 import "server-only";
 
-import type { createClient } from "@/lib/supabase/server";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -17,3 +18,9 @@ export async function openWorkCounts(supabase: Supabase, orgId: string, userId: 
     Inspections: (insp.data ?? []).length,
   };
 }
+
+/** openWorkCounts once per request: the bottom bar and the desktop side menu
+ *  both show it. */
+export const myOpenWorkCounts = cache(async (orgId: string, userId: string) => {
+  return openWorkCounts(await createClient({ orgId }), orgId, userId);
+});
