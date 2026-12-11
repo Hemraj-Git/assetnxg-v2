@@ -152,7 +152,7 @@ export function SpareForm({
             sub={null}
             category={refs.categories.find((c) => c.id === categoryId) ?? { id: categoryId, name: "this category" }}
             mode="procurement"
-            save={(prev, fd) => addInventorySubCategory(categoryId, prev, fd)}
+            save={(v) => addInventorySubCategory(categoryId, v)}
             onClose={() => setAdding(null)}
             onDone={(r) => {
               setAdding(null);

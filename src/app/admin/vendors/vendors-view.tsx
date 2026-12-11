@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { FormProvider } from "react-hook-form";
+import { FormCheckList, FormRootError, FormText } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { bankTyped, vendorSchema, type VendorValues } from "@/lib/schemas/vendor";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Pencil, Plus, Trash2, Truck } from "lucide-react";
 import { BankFields } from "./bank-fields";
@@ -28,7 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { CheckboxRow, FormMessage, TextField, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { KIND_LABEL } from "@/lib/contracts";
 import { formatDate } from "@/lib/dates";
@@ -316,75 +320,91 @@ export function VendorDialog({
   onDone: (message: string) => void;
   onCreated?: (vendor: { id: string; code: string; name: string }) => void;
 }) {
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await saveVendor(vendor?.id ?? null, prev, formData);
-    if (result.vendor) onCreated?.(result.vendor);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initialActionState);
+  const form = useZodForm<VendorValues>(vendorSchema, {
+    name: vendor?.name ?? "",
+    contactPerson: vendor?.contactPerson ?? "",
+    phone: vendor?.phone ?? "",
+    email: vendor?.email ?? "",
+    address: vendor?.address ?? "",
+    gstin: vendor?.gstin ?? "",
+    altPhone: vendor?.altPhone ?? "",
+    categoryIds: vendor?.categoryIds ?? [],
+    bank: bankTyped(vendor?.bank ?? null),
+  });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await saveVendor(vendor?.id ?? null, v);
+      if (result.vendor) onCreated?.(result.vendor);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Saved.");
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
-        {/* Opened inside another form (the asset wizard): keep the submit to this one. */}
-        <form action={action} noValidate className="contents" onSubmit={(e) => e.stopPropagation()}>
-          <DialogHeader>
-            <DialogTitle className="text-card-title">{vendor ? `Edit ${vendor.name}` : "Add vendor"}</DialogTitle>
-            <DialogDescription>{vendor ? vendor.code : "The number (VND-…) is given when you save."}</DialogDescription>
-          </DialogHeader>
+        <FormProvider {...form}>
+          {/* Opened inside another form (the asset wizard): keep the submit to this one. */}
+          <form
+            noValidate
+            className="contents"
+            onSubmit={(e) => {
+              e.stopPropagation();
+              void submit(e);
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle className="text-card-title">{vendor ? `Edit ${vendor.name}` : "Add vendor"}</DialogTitle>
+              <DialogDescription>{vendor ? vendor.code : "The number (VND-…) is given when you save."}</DialogDescription>
+            </DialogHeader>
 
-          <div className="flex flex-col gap-5">
-            <TextField label="Name" name="name" required maxLength={120} defaultValue={vendor?.name ?? ""} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Contact person" name="contact_person" optional maxLength={120} defaultValue={vendor?.contactPerson ?? ""} />
-              <TextField label="Phone" name="phone" type="tel" optional maxLength={20} defaultValue={vendor?.phone ?? ""} />
+            <div className="flex flex-col gap-5">
+              <FormText label="Name" name="name" required maxLength={120} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormText label="Contact person" name="contactPerson" optional maxLength={120} />
+                <FormText label="Phone" name="phone" type="tel" optional maxLength={20} />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormText label="Email" name="email" type="email" optional maxLength={254} />
+                <FormText label="Address" name="address" optional maxLength={300} />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormText label="GSTIN" name="gstin" optional maxLength={15} help="Printed on the purchase order." />
+                <FormText label="Alternative phone" name="altPhone" type="tel" optional maxLength={20} />
+              </div>
+              <BankFields hadNote={Boolean(vendor?.bank?.note)} />
+
+              <FormCheckList
+                name="categoryIds"
+                boxed
+                className="max-h-56 overflow-y-auto"
+                legend={
+                  <>
+                    Supplies <span className="text-xs font-normal text-text-3">(optional)</span>
+                  </>
+                }
+                options={categories.map((c) => ({ value: c.id, label: c.name, description: c.code }))}
+                empty={
+                  <p className="text-small text-text-3">
+                    Add <Link href="/admin/categories">categories</Link> first to say what this vendor supplies or services.
+                  </p>
+                }
+              />
+
+              <FormRootError />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Email" name="email" type="email" optional maxLength={254} defaultValue={vendor?.email ?? ""} />
-              <TextField label="Address" name="address" optional maxLength={300} defaultValue={vendor?.address ?? ""} />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="GSTIN" name="gstin" optional maxLength={15} defaultValue={vendor?.gstin ?? ""} help="Printed on the purchase order." />
-              <TextField label="Alternative phone" name="alt_phone" type="tel" optional maxLength={20} defaultValue={vendor?.altPhone ?? ""} />
-            </div>
-            <BankFields bank={vendor?.bank ?? null} />
 
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-[13px] leading-[18px] font-medium">
-                Supplies <span className="text-xs font-normal text-text-3">(optional)</span>
-              </legend>
-              {categories.length === 0 ? (
-                <p className="text-small text-text-3">
-                  Add <Link href="/admin/categories">categories</Link> first to say what this vendor supplies or services.
-                </p>
-              ) : (
-                <div className="grid max-h-56 gap-1.5 overflow-y-auto sm:grid-cols-2">
-                  {categories.map((c) => (
-                    <CheckboxRow
-                      key={c.id}
-                      name="category_ids"
-                      value={c.id}
-                      title={c.name}
-                      description={c.code}
-                      defaultChecked={vendor?.categoryIds.includes(c.id) ?? false}
-                    />
-                  ))}
-                </div>
-              )}
-            </fieldset>
-
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              {vendor ? "Save" : "Add vendor"}
-            </Button>
-          </DialogFooter>
-        </form>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                {vendor ? "Save" : "Add vendor"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );

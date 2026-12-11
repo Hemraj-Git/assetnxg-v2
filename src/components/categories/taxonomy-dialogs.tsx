@@ -1,10 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, useTransition } from "react";
+import { FormProvider, useFieldArray, useFormContext, useWatch } from "react-hook-form";
+import { FormRootError, FormSelect, FormText, useFieldError } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
 import { MultiPicker } from "@/components/ui/multi-picker";
 import { TemplateEditor } from "@/app/admin/templates/template-editor";
 import {
@@ -18,7 +21,8 @@ import {
   type SlaPriority,
   type SubCategoryNode,
 } from "@/lib/categories";
-import { initialActionState, type ActionState } from "@/lib/form-actions";
+import type { ActionState } from "@/lib/form-actions";
+import { categorySchema, subCategorySchema, type CategoryValues, type SubCategoryValues } from "@/lib/schemas/category";
 import { REPEAT_LABEL, type RepeatInterval } from "@/lib/templates";
 
 // The category and sub-category popups: on the Admin's Categories page
@@ -39,7 +43,8 @@ export type TaxonomyResult = ActionState & {
   slaPriority?: SlaPriority | null;
   templateIds?: string[];
 };
-export type TaxonomySave = (prev: TaxonomyResult, formData: FormData) => Promise<TaxonomyResult>;
+export type CategorySave = (values: CategoryValues) => Promise<TaxonomyResult>;
+export type SubCategorySave = (values: SubCategoryValues) => Promise<TaxonomyResult>;
 
 export type TemplateChoice = { id: string; title: string; kind: "pm" | "inspection"; repeats: RepeatInterval };
 
@@ -53,22 +58,35 @@ export function CategoryDialog({
   note,
 }: {
   category: CategoryLike | null;
-  save: TaxonomySave;
+  save: CategorySave;
   onClose: () => void;
   onDone: (result: TaxonomyResult) => void;
   /** A line under the title, e.g. what happens next. */
   note?: string;
 }) {
-  const [state, action, pending] = useActionState(async (prev: TaxonomyResult, formData: FormData) => {
-    const result = await save(prev, formData);
-    if (result.success) onDone(result);
-    return result;
-  }, initialActionState as TaxonomyResult);
+  const form = useZodForm<CategoryValues>(categorySchema("category"), { name: category?.name ?? "", description: category?.description ?? "" });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await save(v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result);
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
-        <form action={action} noValidate className="contents" onSubmit={(e) => e.stopPropagation()}>
+        <FormProvider {...form}>
+        <form
+          noValidate
+          className="contents"
+          onSubmit={(e) => {
+            // Over another dialog's form: don't submit that one too.
+            e.stopPropagation();
+            void submit(e);
+          }}
+        >
           <DialogHeader>
             <DialogTitle className="text-card-title">{category ? `Edit ${category.name}` : "Add category"}</DialogTitle>
             <DialogDescription>
@@ -77,9 +95,9 @@ export function CategoryDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
-            <TextField label="Name" name="name" required maxLength={60} defaultValue={category?.name ?? ""} autoFocus />
-            <TextField label="Description" name="description" optional maxLength={300} defaultValue={category?.description ?? ""} />
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
+            <FormText label="Name" name="name" required maxLength={60} autoFocus />
+            <FormText label="Description" name="description" optional maxLength={300} />
+            <FormRootError />
           </div>
           <DialogFooter>
             <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
@@ -90,6 +108,7 @@ export function CategoryDialog({
             </Button>
           </DialogFooter>
         </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
@@ -114,38 +133,56 @@ export function SubCategoryDialog({
   templates?: TemplateChoice[];
   /** The checklist kinds this client has switched on (admin mode). */
   kinds?: readonly ("pm" | "inspection")[];
-  save: TaxonomySave;
+  save: SubCategorySave;
   onClose: () => void;
   onDone: (result: TaxonomyResult) => void;
 }) {
-  const [fields, setFields] = useState<DraftField[]>(sub?.assetFields ?? []);
-  const [state, action, pending] = useActionState(async (prev: TaxonomyResult, formData: FormData) => {
-    const result = await save(prev, formData);
-    if (result.success) onDone(result);
-    return result;
-  }, initialActionState as TaxonomyResult);
+  const form = useZodForm<SubCategoryValues>(subCategorySchema, {
+    name: sub?.name ?? "",
+    description: sub?.description ?? "",
+    slaPriority: sub?.slaPriority ?? "",
+    fields: sub?.assetFields ?? [],
+    templateIds: sub?.templateIds ?? [],
+  });
+  // keyName: each field has its own "key"; the list's row id is kept apart.
+  const fieldList = useFieldArray({ control: form.control, name: "fields", keyName: "rowId" });
+  const fields = (useWatch({ control: form.control, name: "fields" }) ?? []) as DraftField[];
+  const templateIds = useWatch({ control: form.control, name: "templateIds" }) ?? [];
+  const setTemplateIds = (next: (all: string[]) => string[]) => form.setValue("templateIds", next(form.getValues("templateIds")), { shouldDirty: true });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await save(v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result);
+    }),
+  );
   const admin = mode === "admin";
   // Templates: chosen from dropdowns; a new one can be made in a dialog
   // over this one and is chosen at once (owner, 10-12-2026).
   const [choices, setChoices] = useState<TemplateChoice[]>(templates);
-  const [templateIds, setTemplateIds] = useState<string[]>(sub?.templateIds ?? []);
   const [making, setMaking] = useState<"pm" | "inspection" | null>(null);
 
-  const update = (i: number, change: Partial<DraftField>) => setFields((list) => list.map((f, j) => (j === i ? { ...f, ...change } : f)));
-  const move = (i: number, by: -1 | 1) =>
-    setFields((list) => {
-      const next = [...list];
-      const [item] = next.splice(i, 1);
-      next.splice(i + by, 0, item);
-      return next;
-    });
+  const update = (i: number, change: Partial<DraftField>) => {
+    for (const [k, val] of Object.entries(change)) form.setValue(`fields.${i}.${k}` as `fields.${number}.unit`, val as never, { shouldDirty: true });
+  };
+  const move = (i: number, by: -1 | 1) => fieldList.move(i, i + by);
 
   const removedKeys = (sub?.assetFields ?? []).filter((f) => !fields.some((d) => d.key === f.key));
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
-        <form action={action} noValidate className="contents" onSubmit={(e) => e.stopPropagation()}>
+        <FormProvider {...form}>
+        <form
+          noValidate
+          className="contents"
+          onSubmit={(e) => {
+            // Over another dialog's form: don't submit that one too.
+            e.stopPropagation();
+            void submit(e);
+          }}
+        >
           <DialogHeader>
             <DialogTitle className="text-card-title">{sub ? `Edit ${sub.name}` : `Add a sub-category to ${category.name}`}</DialogTitle>
             <DialogDescription>
@@ -160,18 +197,17 @@ export function SubCategoryDialog({
           <div className="flex flex-col gap-5">
             {admin ? (
               <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
-                <TextField label="Name" name="name" required maxLength={60} defaultValue={sub?.name ?? ""} placeholder="e.g. Split AC" />
-                <SelectField
+                <FormText label="Name" name="name" required maxLength={60} placeholder="e.g. Split AC" />
+                <FormSelect
                   label="Default priority"
-                  name="sla_priority"
-                  defaultValue={sub?.slaPriority ?? ""}
+                  name="slaPriority"
                   options={[{ value: "", label: "None: requester chooses" }, ...SLA_PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))]}
                 />
               </div>
             ) : (
-              <TextField label="Name" name="name" required maxLength={60} defaultValue={sub?.name ?? ""} placeholder="e.g. Projectors" autoFocus />
+              <FormText label="Name" name="name" required maxLength={60} placeholder="e.g. Projectors" autoFocus />
             )}
-            <TextField label="Description" name="description" optional maxLength={300} defaultValue={sub?.description ?? ""} />
+            <FormText label="Description" name="description" optional maxLength={300} />
             {admin && (
               <p className="-mt-2 text-small text-text-3">
                 A request about an asset uses the asset&apos;s own priority; if it has none, this one; if neither, the person raising it
@@ -186,9 +222,6 @@ export function SubCategoryDialog({
                   Assets of this kind are offered these checklists when they are added and when schedules start. Not chosen here =
                   &ldquo;Not scheduled&rdquo; never shows for them.
                 </p>
-                {templateIds.map((id) => (
-                  <input key={id} type="hidden" name="template_ids" value={id} />
-                ))}
                 <div className="grid gap-4 sm:grid-cols-2">
                   {kinds.map((kind) => {
                     const list = choices.filter((t) => t.kind === kind);
@@ -217,23 +250,17 @@ export function SubCategoryDialog({
               <p className="text-small text-text-3">
                 Extra details every {admin ? "asset" : "item"} of this kind records, e.g. Capacity (Number, kVA) or Refrigerant (Text).
               </p>
-              <input type="hidden" name="asset_fields" value={JSON.stringify(fields)} />
 
               {fields.length > 0 && (
                 <ul className="flex flex-col gap-2">
-                  {fields.map((f, i) => (
+                  {fieldList.fields.map((row, i) => {
+                    const f = fields[i] ?? row;
+                    return (
                     <li
-                      key={f.key}
+                      key={row.rowId}
                       className="grid grid-cols-[1fr_120px_96px_auto_auto] items-center gap-2 rounded-sm border border-border p-2 max-sm:grid-cols-2"
                     >
-                      <input
-                        aria-label={`Field ${i + 1} name`}
-                        value={f.label}
-                        maxLength={60}
-                        placeholder="Field name"
-                        onChange={(e) => update(i, { label: e.target.value })}
-                        className={`${inputClass} h-8 max-sm:col-span-2`}
-                      />
+                      <FieldLabel index={i} />
                       <select
                         aria-label={`Field ${i + 1} type`}
                         value={f.type}
@@ -286,13 +313,14 @@ export function SubCategoryDialog({
                           variant="ghost"
                           size="icon-sm"
                           aria-label={`Remove ${f.label || "field"}`}
-                          onClick={() => setFields((list) => list.filter((_, j) => j !== i))}
+                          onClick={() => fieldList.remove(i)}
                         >
                           <X aria-hidden />
                         </Button>
                       </span>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
 
@@ -302,7 +330,7 @@ export function SubCategoryDialog({
                   variant="secondary"
                   size="sm"
                   disabled={fields.length >= MAX_ASSET_FIELDS}
-                  onClick={() => setFields((list) => [...list, { key: newFieldKey(), label: "", type: "text", unit: null, required: false }])}
+                  onClick={() => fieldList.append({ key: newFieldKey(), label: "", type: "text", unit: null, required: false })}
                 >
                   <Plus aria-hidden /> Add field
                 </Button>
@@ -314,7 +342,7 @@ export function SubCategoryDialog({
               )}
             </fieldset>
 
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
+            <FormRootError />
           </div>
 
           <DialogFooter>
@@ -326,6 +354,7 @@ export function SubCategoryDialog({
             </Button>
           </DialogFooter>
         </form>
+        </FormProvider>
       </DialogContent>
       {making && (
         <Dialog open onOpenChange={(o) => !o && setMaking(null)}>
@@ -352,5 +381,24 @@ export function SubCategoryDialog({
         </Dialog>
       )}
     </Dialog>
+  );
+}
+
+/** A field's name, with its own problem under it (e.g. two with one name). */
+function FieldLabel({ index }: { index: number }) {
+  const { register } = useFormContext<SubCategoryValues>();
+  const error = useFieldError(`fields.${index}.label`);
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5 max-sm:col-span-2">
+      <input
+        aria-label={`Field ${index + 1} name`}
+        maxLength={60}
+        placeholder="Field name"
+        aria-invalid={error ? true : undefined}
+        className={`${inputClass} h-8`}
+        {...register(`fields.${index}.label`)}
+      />
+      {error && <span className="text-xs font-medium text-danger">{error}</span>}
+    </span>
   );
 }

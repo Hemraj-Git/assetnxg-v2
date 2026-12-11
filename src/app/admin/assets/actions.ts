@@ -9,11 +9,12 @@ import { saveContract } from "@/app/admin/contracts/actions";
 import { linkDocuments, saveDocument } from "@/app/admin/documents/actions";
 import { startSchedules } from "@/app/admin/work-orders/schedule-actions";
 import { NO_EXTRAS, readExtras, type AssetExtras } from "@/lib/asset-extras";
+import type { ContractValues } from "@/lib/schemas/contract";
 import { assetCoreSchema, assetStatusSchema, type AssetCoreValues } from "@/lib/schemas/asset";
 import { firstIssue } from "@/lib/schemas/common";
 import { parseDisplayDate, todayIso } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, initialActionState, isId, ok, type ActionState } from "@/lib/form-actions";
+import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions";
 
 // Assets (Admins only). The database numbers them (AST-), checks the
 // specifications against the sub-category, locks the installation date,
@@ -139,23 +140,20 @@ export async function saveAsset(id: string | null, input: AssetSaveInput): Promi
  *  through, in plain words and in a fixed order, for the asset's page. */
 async function addExtras(orgId: string, assetId: string, x: AssetExtras): Promise<string[]> {
   const { supabase } = await requireAdmin();
-  const contract = async (label: string, fields: Record<string, string>): Promise<string[]> => {
-    const fd = new FormData();
-    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
-    fd.append("asset_ids", assetId);
-    const r = await saveContract(null, null, initialActionState, fd);
+  const contract = async (label: string, values: Omit<ContractValues, "assetIds" | "coverage">): Promise<string[]> => {
+    const r = await saveContract(null, null, { ...values, coverage: "", assetIds: [assetId] });
     return r.error ? [`${label}: ${r.error}`] : [];
   };
   // The warranty and the extended warranty are two contracts; the extended
   // one starts after the warranty ends, so they never overlap.
   const cover = async (label: string, kind: "warranty" | "extended_warranty", w: AssetExtras["warranty"]): Promise<string[]> => {
     if (!w) return [];
-    return contract(label, { kind, vendor_id: w.vendorId ?? "", contract_no: w.contractNo, starts_on: w.startsOn, ends_on: w.endsOn, cost: "", visits_per_year: "", coverage: "" });
+    return contract(label, { kind, vendorId: w.vendorId ?? "", contractNo: w.contractNo, startsOn: w.startsOn, endsOn: w.endsOn, cost: "", visitsPerYear: "" });
   };
   const amc = async (): Promise<string[]> => {
     if (x.amc?.mode === "new") {
       const a = x.amc;
-      return contract("AMC", { kind: a.kind, vendor_id: a.vendorId, contract_no: a.contractNo, starts_on: a.startsOn, ends_on: a.endsOn, cost: a.cost, visits_per_year: a.visits, coverage: "" });
+      return contract("AMC", { kind: a.kind, vendorId: a.vendorId, contractNo: a.contractNo, startsOn: a.startsOn, endsOn: a.endsOn, cost: a.cost, visitsPerYear: a.visits });
     }
     if (x.amc?.mode !== "existing") return [];
     const { data: c } = await supabase.from("contracts").select("id, code, kind, asset_ids").eq("organization_id", orgId).eq("id", x.amc.contractId).maybeSingle();
@@ -174,13 +172,7 @@ async function addExtras(orgId: string, assetId: string, x: AssetExtras): Promis
     return r.error ? [`Documents from the library: ${r.error}`] : [];
   };
   const upload = async (u: AssetExtras["documents"]["uploads"][number]): Promise<string[]> => {
-    const fd = new FormData();
-    fd.set("title", u.title);
-    fd.set("doc_type", u.docType);
-    fd.set("file_path", u.path);
-    fd.set("file_name", u.fileName);
-    fd.append("asset_ids", assetId);
-    const r = await saveDocument(null, initialActionState, fd);
+    const r = await saveDocument(null, { title: u.title, docType: u.docType, filePath: u.path, fileName: u.fileName, assetIds: [assetId], contractIds: [], spareIds: [] });
     return r.error ? [`${u.title}: ${r.error}`] : [];
   };
   const results = await Promise.all([

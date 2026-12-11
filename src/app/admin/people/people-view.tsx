@@ -1,6 +1,19 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { FormProvider, useWatch } from "react-hook-form";
+import { FormCheckList, FormDate, FormRootError, FormSelect, FormText, useFieldError } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import {
+  editPersonSchema,
+  headSchema,
+  inviteSchema,
+  standInSchema,
+  type EditPersonValues,
+  type HeadValues,
+  type InviteValues,
+  type StandInValues,
+} from "@/lib/schemas/people";
 import type { ColumnDef } from "@tanstack/react-table";
 import { CalendarClock, CircleCheck, Clock, Crown, Eye, Mail, Pencil, TriangleAlert, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { DataTable } from "@/components/data-table/data-table";
@@ -27,8 +40,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { DateField } from "@/components/ui/date-field";
-import { CheckboxRow, FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
@@ -410,42 +421,48 @@ function InviteDialog({
   roleGroups: RoleGroup[];
   onDone: (result: PersonResult) => void;
 }) {
-  const [state, action, pending] = useActionState(async (prev: PersonResult, formData: FormData) => {
-    const result = await invitePerson(prev, formData);
-    if (result.success) onDone(result);
-    return result;
-  }, initial);
+  const form = useZodForm<InviteValues>(inviteSchema, { email: "", fullName: "", phone: "", designationId: "", newDesignation: "", departmentId: "", roles: [] });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await invitePerson(v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result);
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !pending && onOpenChange(o)}>
       <DialogContent size="md">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">Add a person</DialogTitle>
-            <DialogDescription>
-              Their account is made with a temporary password, sent to them by email; they choose their own when they first sign in. Someone who already uses AssetNXG can sign in straight away.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <TextField label="Email" name="email" type="email" autoComplete="off" required />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Full name" name="full_name" autoComplete="off" required />
-              <TextField label="Mobile number" name="phone" type="tel" autoComplete="off" optional />
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">Add a person</DialogTitle>
+              <DialogDescription>
+                Their account is made with a temporary password, sent to them by email; they choose their own when they first sign in. Someone who already uses AssetNXG can sign in straight away.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <FormText label="Email" name="email" type="email" autoComplete="off" required />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormText label="Full name" name="fullName" autoComplete="off" required />
+                <FormText label="Mobile number" name="phone" type="tel" autoComplete="off" optional />
+              </div>
+              <DesignationSelect designations={designations} />
+              <DepartmentSelect departments={departments} />
+              <RolePicker roleGroups={roleGroups} />
+              <FormRootError />
             </div>
-            <DesignationSelect designations={designations} />
-            <DepartmentSelect departments={departments} />
-            <RolePicker roleGroups={roleGroups} />
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              Add person
-            </Button>
-          </DialogFooter>
-        </form>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                Add person
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
@@ -468,51 +485,60 @@ function EditDialog({
   onOpenChange: (open: boolean) => void;
   onDone: (message: string) => void;
 }) {
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await updatePerson(person.membershipId, prev, formData);
-    if (result.success) onDone(`${person.name}: ${result.success.toLowerCase()}`);
-    return result;
-  }, initial);
-
   const offered = new Set(roleGroups.flatMap((g) => g.roles.map((r) => r.role)));
   const hidden = person.roles.filter((r) => !offered.has(r));
+  const form = useZodForm<EditPersonValues>(editPersonSchema(person.isMe), {
+    designationId: person.designationId ?? "",
+    newDesignation: "",
+    departmentId: person.departmentId ?? "",
+    // Roles of a module that is off stay; the server keeps them.
+    roles: person.roles.filter((r) => offered.has(r)),
+  });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await updatePerson(person.membershipId, v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(`${person.name}: ${(result.success ?? "Saved.").toLowerCase()}`);
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !pending && onOpenChange(o)}>
       <DialogContent size="md">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">Edit {person.name}</DialogTitle>
-            <DialogDescription>{person.email}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <DesignationSelect designations={designations} defaultValue={person.designationId ?? ""} />
-            <DepartmentSelect departments={departments} defaultValue={person.departmentId ?? ""} />
-            {person.isMe ? (
-              <p className="text-small text-text-2">
-                Your roles: {roleSummary(person.roles)}. You can&apos;t change your own roles; ask another Admin.
-              </p>
-            ) : (
-              <>
-                <RolePicker roleGroups={roleGroups} selected={person.roles} />
-                {hidden.length > 0 && (
-                  <p className="text-small text-text-3">
-                    Also kept: {hidden.map((r) => ROLE_LABELS[r]).join(", ")} (for a module that is switched off).
-                  </p>
-                )}
-              </>
-            )}
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              Save
-            </Button>
-          </DialogFooter>
-        </form>
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">Edit {person.name}</DialogTitle>
+              <DialogDescription>{person.email}</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <DesignationSelect designations={designations} />
+              <DepartmentSelect departments={departments} />
+              {person.isMe ? (
+                <p className="text-small text-text-2">
+                  Your roles: {roleSummary(person.roles)}. You can&apos;t change your own roles; ask another Admin.
+                </p>
+              ) : (
+                <>
+                  <RolePicker roleGroups={roleGroups} />
+                  {hidden.length > 0 && (
+                    <p className="text-small text-text-3">Also kept: {hidden.map((r) => ROLE_LABELS[r]).join(", ")} (for a module that is switched off).</p>
+                  )}
+                </>
+              )}
+              <FormRootError />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                Save
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
@@ -646,74 +672,61 @@ function HeadDialog({
   onOpenChange: (open: boolean) => void;
   onDone: (message: string) => void;
 }) {
-  const [departmentId, setDepartmentId] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const form = useZodForm<HeadValues>(headSchema, { departmentId: "" });
+  const departmentId = useWatch({ control: form.control, name: "departmentId" });
   const [pending, startTransition] = useTransition();
   const chosen = departments.find((d) => d.id === departmentId) ?? null;
+  const submit = form.handleSubmit((v) =>
+    startTransition(async () => {
+      const result = await setDepartmentHead(v.departmentId, person.userId);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Saved.");
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !pending && onOpenChange(o)}>
       <DialogContent size="md">
-        <form
-          noValidate
-          className="contents"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!chosen) {
-              setError("Choose a department.");
-              return;
-            }
-            startTransition(async () => {
-              const result = await setDepartmentHead(chosen.id, person.userId);
-              if (result.success) onDone(result.success);
-              else setError(result.error);
-            });
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle className="text-card-title">Make {person.name} a head of department</DialogTitle>
-            <DialogDescription>
-              The department&apos;s requisitions go to them for the first approval. Their own requisitions go to the
-              department above.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            {departments.length === 0 ? (
-              <p className="text-small text-text-2">
-                {person.heads.length ? "They already head every department." : "Add departments on the Departments tab first."}
-              </p>
-            ) : (
-              <SelectField
-                label="Department"
-                name="department_id"
-                value={departmentId}
-                onChange={(e) => {
-                  setDepartmentId(e.target.value);
-                  setError(null);
-                }}
-                options={[
-                  { value: "", label: "Choose a department" },
-                  ...departments.map((d) => ({ value: d.id, label: `${d.path}${d.headName ? ` (head now: ${d.headName})` : " (no head)"}` })),
-                ]}
-              />
-            )}
-            {chosen?.headName && (
-              <Alert tone="warning">
-                {chosen.headName} is the head of {chosen.path} now and stops being its head. Requests already waiting
-                for their approval stay with them; new ones go to {person.name}.
-              </Alert>
-            )}
-            {error && <FormMessage tone="error">{error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending} disabled={departments.length === 0}>
-              Make head
-            </Button>
-          </DialogFooter>
-        </form>
+        <FormProvider {...form}>
+          <form noValidate className="contents" onSubmit={submit}>
+            <DialogHeader>
+              <DialogTitle className="text-card-title">Make {person.name} a head of department</DialogTitle>
+              <DialogDescription>
+                The department&apos;s requisitions go to them for the first approval. Their own requisitions go to the department above.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              {departments.length === 0 ? (
+                <p className="text-small text-text-2">{person.heads.length ? "They already head every department." : "Add departments on the Departments tab first."}</p>
+              ) : (
+                <FormSelect
+                  label="Department"
+                  name="departmentId"
+                  onChange={() => form.clearErrors("root.server")}
+                  options={[
+                    { value: "", label: "Choose a department" },
+                    ...departments.map((d) => ({ value: d.id, label: `${d.path}${d.headName ? ` (head now: ${d.headName})` : " (no head)"}` })),
+                  ]}
+                />
+              )}
+              {chosen?.headName && (
+                <Alert tone="warning">
+                  {chosen.headName} is the head of {chosen.path} now and stops being its head. Requests already waiting for their approval stay with them; new ones go to{" "}
+                  {person.name}.
+                </Alert>
+              )}
+              <FormRootError />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending} disabled={departments.length === 0}>
+                Make head
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
@@ -730,49 +743,47 @@ function StandInDialog({
   onOpenChange: (open: boolean) => void;
   onDone: (message: string) => void;
 }) {
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await addStandIn(person.userId, prev, formData);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initial);
+  const form = useZodForm<StandInValues>(standInSchema(), { toUserId: "", startsOn: "", endsOn: "", reason: "" });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await addStandIn(person.userId, v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Stand-in added.");
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !pending && onOpenChange(o)}>
       <DialogContent size="md">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">Stand-in for {person.name}</DialogTitle>
-            <DialogDescription>
-              Between these dates, approvals that would go to {person.name} go to the stand-in instead. A
-              stand-in never approves their own requisitions, and a head&apos;s own requisitions still go up.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <SelectField
-              label="Stand-in"
-              name="to_user_id"
-              defaultValue=""
-              options={[
-                { value: "", label: "Choose a person" },
-                ...staff.map((p) => ({ value: p.userId, label: p.name + " · " + p.email })),
-              ]}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <DateField label="First day" name="starts_on" />
-              <DateField label="Last day" name="ends_on" />
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">Stand-in for {person.name}</DialogTitle>
+              <DialogDescription>
+                Between these dates, approvals that would go to {person.name} go to the stand-in instead. A stand-in never approves their own requisitions, and a head&apos;s own
+                requisitions still go up.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <FormSelect label="Stand-in" name="toUserId" options={[{ value: "", label: "Choose a person" }, ...staff.map((p) => ({ value: p.userId, label: p.name + " · " + p.email }))]} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormDate label="First day" name="startsOn" />
+                <FormDate label="Last day" name="endsOn" />
+              </div>
+              <FormText label="Reason" name="reason" optional maxLength={200} placeholder="e.g. On leave" />
+              <FormRootError />
             </div>
-            <TextField label="Reason" name="reason" optional maxLength={200} placeholder="e.g. On leave" />
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              Add stand-in
-            </Button>
-          </DialogFooter>
-        </form>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                Add stand-in
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
@@ -782,16 +793,14 @@ function StandInDialog({
 
 /** One from the client's list, none, or a new one typed in (added to the
  *  list when the form is saved). */
-function DesignationSelect({ designations, defaultValue = "" }: { designations: DesignationOption[]; defaultValue?: string }) {
-  const [value, setValue] = useState(defaultValue);
+function DesignationSelect({ designations }: { designations: DesignationOption[] }) {
+  const value = useWatch({ name: "designationId" }) as string;
   return (
     <div className="flex flex-col gap-2">
-      <SelectField
+      <FormSelect
         label="Designation"
-        name="designation_id"
+        name="designationId"
         optional
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
         options={[
           { value: "", label: "No designation" },
           ...designations.map((d) => ({ value: d.id, label: d.name })),
@@ -800,9 +809,9 @@ function DesignationSelect({ designations, defaultValue = "" }: { designations: 
         help={value === NEW_DESIGNATION ? undefined : "Their job title, e.g. Assistant Professor. It gives no access; roles do."}
       />
       {value === NEW_DESIGNATION && (
-        <TextField
+        <FormText
           label="New designation"
-          name="new_designation"
+          name="newDesignation"
           maxLength={80}
           autoComplete="off"
           autoFocus
@@ -814,42 +823,33 @@ function DesignationSelect({ designations, defaultValue = "" }: { designations: 
   );
 }
 
-function DepartmentSelect({ departments, defaultValue = "" }: { departments: DepartmentOption[]; defaultValue?: string }) {
+function DepartmentSelect({ departments }: { departments: DepartmentOption[] }) {
   return (
-    <SelectField
+    <FormSelect
       label="Department"
-      name="department_id"
-      defaultValue={defaultValue}
+      name="departmentId"
       options={[{ value: "", label: "No department" }, ...departments.map((d) => ({ value: d.id, label: d.path }))]}
-      help={
-        departments.length === 0
-          ? "Add departments on the Departments tab."
-          : "Their requisitions go to this department's head for approval."
-      }
+      help={departments.length === 0 ? "Add departments on the Departments tab." : "Their requisitions go to this department's head for approval."}
     />
   );
 }
 
-function RolePicker({ roleGroups, selected = [] }: { roleGroups: RoleGroup[]; selected?: readonly string[] }) {
+/** The roles, by group; one list of ticks across the groups ("roles"). */
+function RolePicker({ roleGroups }: { roleGroups: RoleGroup[] }) {
+  const error = useFieldError("roles");
   return (
     <div className="flex flex-col gap-3">
       {roleGroups.map((group) => (
-        <fieldset key={group.label} className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-[13px] leading-[18px] font-medium">{group.label}</legend>
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {group.roles.map((r) => (
-              <CheckboxRow
-                key={r.role}
-                name="roles"
-                value={r.role}
-                title={ROLE_LABELS[r.role]}
-                description={r.description}
-                defaultChecked={selected.includes(r.role)}
-              />
-            ))}
-          </div>
-        </fieldset>
+        <FormCheckList
+          key={group.label}
+          name="roles"
+          boxed
+          legend={group.label}
+          showError={false}
+          options={group.roles.map((r) => ({ value: r.role, label: ROLE_LABELS[r.role], description: r.description }))}
+        />
       ))}
+      {error && <p className="text-xs leading-4 font-medium text-danger dark:text-danger-ink">{error}</p>}
     </div>
   );
 }

@@ -137,8 +137,14 @@ export function FormCheckList({
   className,
   empty,
   help,
+  boxed = false,
+  showError = true,
 }: {
   name: string;
+  /** Off when several lists share one value and the error shows once below them. */
+  showError?: boolean;
+  /** Each choice in its own bordered row, like CheckboxRow. */
+  boxed?: boolean;
   legend: ReactNode;
   options: readonly { value: string; label: ReactNode; description?: ReactNode }[];
   className?: string;
@@ -159,16 +165,23 @@ export function FormCheckList({
             return (
               <div className={cn("grid gap-1.5 sm:grid-cols-2", className)}>
                 {options.map((o) => (
-                  <label key={o.value} className="flex items-start gap-2 text-[13px]">
+                  <label
+                    key={o.value}
+                    className={
+                      boxed
+                        ? "flex cursor-pointer items-start gap-3 rounded-sm border border-border bg-surface px-3 py-2.5 hover:bg-sunken has-checked:border-primary has-checked:bg-primary-weak"
+                        : "flex items-start gap-2 text-[13px]"
+                    }
+                  >
                     <input
                       type="checkbox"
                       checked={ticked.includes(o.value)}
                       onChange={(e) => field.onChange(e.target.checked ? [...ticked, o.value] : ticked.filter((x) => x !== o.value))}
                       onBlur={field.onBlur}
-                      className="mt-0.5 accent-(--color-primary)"
+                      className={boxed ? "mt-0.5 size-4 flex-none cursor-pointer accent-(--color-primary)" : "mt-0.5 accent-(--color-primary)"}
                     />
-                    <span>
-                      {o.label}
+                    <span className={boxed ? "flex min-w-0 flex-col" : undefined}>
+                      {boxed ? <span className="text-[13.5px] font-medium">{o.label}</span> : o.label}
                       {o.description && <span className="block text-xs text-text-3">{o.description}</span>}
                     </span>
                   </label>
@@ -178,12 +191,8 @@ export function FormCheckList({
           }}
         />
       )}
-      {error && (
-        <p className="text-xs leading-4 font-medium text-danger dark:text-danger-ink">
-          {error}
-        </p>
-      )}
-      {help && !error && <p className="text-xs text-text-3">{help}</p>}
+      {showError && error && <p className="text-xs leading-4 font-medium text-danger dark:text-danger-ink">{error}</p>}
+      {help && !(showError && error) && <p className="text-xs text-text-3">{help}</p>}
     </fieldset>
   );
 }

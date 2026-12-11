@@ -1,6 +1,10 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { FormProvider } from "react-hook-form";
+import { FormRootError, FormSelect, FormText } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { departmentSchema, type DepartmentValues } from "@/lib/schemas/people";
 import { Building, CornerDownRight, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Alert } from "@/components/ui/alert";
@@ -21,7 +25,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { approverForHeadless, departmentTree, departmentsWithoutHead, parentChoices } from "@/lib/departments";
 import { formatCount } from "@/lib/table-params";
@@ -216,11 +219,20 @@ function DepartmentDialog({
   onOpenChange: (open: boolean) => void;
   onDone: (message: string) => void;
 }) {
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await saveDepartment(department?.id ?? null, prev, formData);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initial);
+  const form = useZodForm<DepartmentValues>(departmentSchema, {
+    name: department?.name ?? "",
+    description: department?.description ?? "",
+    parentId: department ? (department.parentId ?? "") : (defaultParentId ?? ""),
+    headUserId: department?.headUserId ?? "",
+  });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await saveDepartment(department?.id ?? null, v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Saved.");
+    }),
+  );
 
   const nodes = departments.map((d) => ({ id: d.id, name: d.name, parentId: d.parentId }));
   const parents = parentChoices(nodes, department?.id ?? null);
@@ -228,56 +240,42 @@ function DepartmentDialog({
   return (
     <Dialog open onOpenChange={(o) => !pending && onOpenChange(o)}>
       <DialogContent size="md">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">{department ? `Edit ${department.name}` : "Add department"}</DialogTitle>
-            <DialogDescription>
-              {department ? department.code : "The number (DEP-…) is given when you save."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <TextField label="Name" name="name" required maxLength={80} defaultValue={department?.name ?? ""} />
-            <TextField
-              label="Description"
-              name="description"
-              optional
-              maxLength={500}
-              defaultValue={department?.description ?? ""}
-            />
-            <SelectField
-              label="Sits under"
-              name="parent_id"
-              defaultValue={department ? (department.parentId ?? "") : (defaultParentId ?? "")}
-              options={[
-                { value: "", label: "Nothing: a top-level department" },
-                ...parents.map((p) => ({ value: p.id, label: p.path })),
-              ]}
-              help="Approvals go up to this department when this one has no head, or the head is the requester."
-            />
-            <SelectField
-              label="Head of department"
-              name="head_user_id"
-              defaultValue={department?.headUserId ?? ""}
-              options={[
-                { value: "", label: "No head" },
-                ...people.map((p) => ({
-                  value: p.userId,
-                  label: `${p.name} · ${p.email}${p.pending ? " (not signed in yet)" : ""}`,
-                })),
-              ]}
-              help="Approves this department's requisitions. Anyone on the staff can be a head."
-            />
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              {department ? "Save" : "Add department"}
-            </Button>
-          </DialogFooter>
-        </form>
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">{department ? `Edit ${department.name}` : "Add department"}</DialogTitle>
+              <DialogDescription>{department ? department.code : "The number (DEP-…) is given when you save."}</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <FormText label="Name" name="name" required maxLength={80} />
+              <FormText label="Description" name="description" optional maxLength={500} />
+              <FormSelect
+                label="Sits under"
+                name="parentId"
+                options={[{ value: "", label: "Nothing: a top-level department" }, ...parents.map((p) => ({ value: p.id, label: p.path }))]}
+                help="Approvals go up to this department when this one has no head, or the head is the requester."
+              />
+              <FormSelect
+                label="Head of department"
+                name="headUserId"
+                options={[
+                  { value: "", label: "No head" },
+                  ...people.map((p) => ({ value: p.userId, label: `${p.name} · ${p.email}${p.pending ? " (not signed in yet)" : ""}` })),
+                ]}
+                help="Approves this department's requisitions. Anyone on the staff can be a head."
+              />
+              <FormRootError />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                {department ? "Save" : "Add department"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );

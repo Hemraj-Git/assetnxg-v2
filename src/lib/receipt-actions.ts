@@ -7,7 +7,8 @@ import { plainDbError } from "@/lib/db-errors";
 import { parseSpecInputs } from "@/lib/assets";
 import { type AssetField, parseAssetFields, storedAssetFields } from "@/lib/categories";
 import { type ActionState, TRY_AGAIN, isId } from "@/lib/form-actions";
-import { firstIssueIn } from "@/lib/schemas/common";
+import { categorySchema, subCategorySchema, type CategoryValues, type SubCategoryValues } from "@/lib/schemas/category";
+import { firstIssue, firstIssueIn } from "@/lib/schemas/common";
 import { issueSchema, receiptSchema, type ReceiptLineValues } from "@/lib/schemas/receipt";
 import type { Json } from "@/lib/supabase/database.types";
 
@@ -160,14 +161,14 @@ export async function addReceiptToInventory(receiptId: string, lines: InventoryL
 export type TaxonomyAddResult = ActionState & { id?: string; name?: string; description?: string | null; fields?: AssetField[] };
 
 /** A new category, from the "Add to inventory" steps (the category popup). */
-export async function addInventoryCategory(_prev: TaxonomyAddResult, formData: FormData): Promise<TaxonomyAddResult> {
+export async function addInventoryCategory(input: CategoryValues): Promise<TaxonomyAddResult> {
   // The inventory keepers (owner, 10-12-2026); the database checks again.
   const { ctx, supabase } = await requireInventory();
-  const n = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
-  const description = String(formData.get("description") ?? "").trim() || null;
-  if (!n) return fail("Enter the category's name.");
-  if (n.length > 60) return fail("Keep the category's name under 60 characters.");
-  if ((description?.length ?? 0) > 300) return fail("Keep the description under 300 characters.");
+  // The same rules as the popup (src/lib/schemas/category.ts).
+  const parsed = categorySchema("category").safeParse(input);
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  const n = parsed.data.name.trim().replace(/\s+/g, " ");
+  const description = parsed.data.description.trim() || null;
   const { data, error } = await supabase.rpc("procurement_add_category", { p_org: ctx.brand.id, p_name: n, p_description: description });
   if (error) return fail(plainDbError(error, TRY_AGAIN, `${n} is already a category. Choose it from the list.`));
   return { error: null, success: `${n} added.`, id: data, name: n, description };
@@ -176,15 +177,15 @@ export async function addInventoryCategory(_prev: TaxonomyAddResult, formData: F
 /** A new sub-category with its extra fields, from the "Add to inventory"
  *  steps (the sub-category popup). SLA priority and checklists keep their
  *  defaults; an Admin sets them on the Categories page (owner). */
-export async function addInventorySubCategory(categoryId: string, _prev: TaxonomyAddResult, formData: FormData): Promise<TaxonomyAddResult> {
+export async function addInventorySubCategory(categoryId: string, input: SubCategoryValues): Promise<TaxonomyAddResult> {
   const { ctx, supabase } = await requireInventory();
   if (!isId(categoryId)) return fail("Choose the category first.");
-  const n = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
-  const description = String(formData.get("description") ?? "").trim() || null;
-  if (!n) return fail("Enter the sub-category's name.");
-  if (n.length > 60) return fail("Keep the sub-category's name under 60 characters.");
-  if ((description?.length ?? 0) > 300) return fail("Keep the description under 300 characters.");
-  const fields = parseAssetFields(formData.get("asset_fields"));
+  // The same rules as the popup (src/lib/schemas/category.ts).
+  const parsed = subCategorySchema.safeParse(input);
+  if (!parsed.success) return fail(firstIssueIn(parsed.error, { fields: "Field" }));
+  const n = parsed.data.name.trim().replace(/\s+/g, " ");
+  const description = parsed.data.description.trim() || null;
+  const fields = parseAssetFields(parsed.data.fields);
   if (!fields.ok) return fail(fields.error);
   const { data, error } = await supabase.rpc("procurement_add_sub_category", {
     p_org: ctx.brand.id,

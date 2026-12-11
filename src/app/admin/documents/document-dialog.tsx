@@ -1,6 +1,10 @@
 "use client";
 
-import { useActionState, useMemo, useRef, useState, type DragEvent } from "react";
+import { useMemo, useRef, useState, useTransition, type DragEvent } from "react";
+import { Controller, FormProvider, useWatch } from "react-hook-form";
+import { FormRootError, FormSelect, FormText } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { documentSchema, type DocumentValues } from "@/lib/schemas/document";
 import { CheckCircle2, FileUp, RotateCcw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
+import { FormMessage, inputClass } from "@/components/ui/field";
 import {
   ACCEPT_ATTRIBUTE,
   DOC_TYPES,
@@ -24,7 +28,6 @@ import {
   titleFromFileName,
   type DocumentType,
 } from "@/lib/documents";
-import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { formatCount } from "@/lib/table-params";
 import { cn } from "cn";
 import { AssetPicker, type AssetPickerRefs } from "../contracts/asset-picker";
@@ -65,20 +68,31 @@ export function DocumentDialog({
   const editing = dialog.mode === "edit" ? dialog.doc : null;
   const attachTo = dialog.mode === "new" ? dialog.attachTo : undefined;
 
-  const [title, setTitle] = useState(editing?.title ?? "");
-  const [assets, setAssets] = useState<Set<string>>(new Set(editing?.assetIds ?? attachTo?.assetIds ?? []));
-  const [contracts, setContracts] = useState<Set<string>>(new Set(editing?.contractIds ?? attachTo?.contractIds ?? []));
+  const form = useZodForm<DocumentValues>(documentSchema(!editing), {
+    title: editing?.title ?? "",
+    docType: editing?.docType ?? (dialog.mode === "new" ? (dialog.docType ?? "other") : "other"),
+    assetIds: editing?.assetIds ?? attachTo?.assetIds ?? [],
+    contractIds: editing?.contractIds ?? attachTo?.contractIds ?? [],
+    spareIds: attachTo?.spareIds ?? [],
+    filePath: "",
+    fileName: "",
+  });
+  const title = useWatch({ control: form.control, name: "title" });
+  const setTitle = (v: string) => form.setValue("title", v, { shouldDirty: true });
   const [upload, setUpload] = useState<Upload>({ state: "none" });
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   // Ignore a slow upload's result once another file was chosen.
   const latest = useRef<File | null>(null);
 
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await saveDocument(editing?.id ?? null, prev, formData);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initialActionState);
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await saveDocument(editing?.id ?? null, v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Saved.");
+    }),
+  );
 
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -95,6 +109,10 @@ export function DocumentDialog({
     });
     if (latest.current !== file) return;
     setUpload(result.error === null ? { state: "done", file, path: result.path } : { state: "failed", file, error: result.error });
+    // The uploaded file goes with the save.
+    form.setValue("filePath", result.error === null ? result.path : "");
+    form.setValue("fileName", result.error === null ? file.name : "");
+    if (result.error === null) form.clearErrors("filePath");
   }
 
   function onDrop(e: DragEvent) {
@@ -109,7 +127,8 @@ export function DocumentDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent size={refs && !attachTo ? "lg" : "md"}>
-        <form action={action} noValidate className="contents">
+        <FormProvider {...form}>
+        <form onSubmit={submit} noValidate className="contents">
           <DialogHeader>
             <DialogTitle className="text-card-title">{editing ? `Edit ${editing.code}` : "Upload document"}</DialogTitle>
             <DialogDescription>
@@ -136,8 +155,6 @@ export function DocumentDialog({
                     e.target.value = "";
                   }}
                 />
-                {upload.state === "done" && <input type="hidden" name="file_path" value={upload.path} />}
-                {upload.state === "done" && <input type="hidden" name="file_name" value={upload.file.name} />}
 
                 {upload.state === "none" || (upload.state === "failed" && !upload.file) ? (
                   <button
@@ -202,46 +219,32 @@ export function DocumentDialog({
                   </div>
                 )}
                 {upload.state === "failed" && <FormMessage tone="error">{upload.error}</FormMessage>}
+                {form.formState.errors.filePath?.message && upload.state === "none" && <FormMessage tone="error">{form.formState.errors.filePath.message}</FormMessage>}
               </div>
             )}
 
             <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
-              <TextField
-                label="Title"
-                name="title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                maxLength={MAX_TITLE}
-                placeholder="e.g. Invoice 4471 · 12 split ACs"
-              />
-              <SelectField
-                label="Type"
-                name="doc_type"
-                defaultValue={editing?.docType ?? (dialog.mode === "new" ? (dialog.docType ?? "other") : "other")}
-                options={DOC_TYPES.map((t) => ({ value: t, label: DOC_TYPE_LABEL[t] }))}
-              />
+              <FormText label="Title" name="title" maxLength={MAX_TITLE} placeholder="e.g. Invoice 4471 · 12 split ACs" />
+              <FormSelect label="Type" name="docType" options={DOC_TYPES.map((t) => ({ value: t, label: DOC_TYPE_LABEL[t] }))} />
             </div>
 
-            {attachTo || !refs ? (
+            {/* Uploaded from an asset or contract: its links are set, no pickers. */}
+            {!attachTo && refs && (
               <>
-                {[...assets].map((id) => (
-                  <input key={id} type="hidden" name="asset_ids" value={id} />
-                ))}
-                {[...contracts].map((id) => (
-                  <input key={id} type="hidden" name="contract_ids" value={id} />
-                ))}
-                {(attachTo?.spareIds ?? []).map((id) => (
-                  <input key={id} type="hidden" name="spare_ids" value={id} />
-                ))}
-              </>
-            ) : (
-              <>
-                <AssetPicker refs={refs} selected={assets} onChange={setAssets} legend="Linked assets" />
-                <ContractPicker contracts={refs.contracts} selected={contracts} onChange={setContracts} />
+                <Controller
+                  control={form.control}
+                  name="assetIds"
+                  render={({ field }) => <AssetPicker refs={refs} selected={new Set(field.value)} onChange={(next) => field.onChange([...next])} legend="Linked assets" />}
+                />
+                <Controller
+                  control={form.control}
+                  name="contractIds"
+                  render={({ field }) => <ContractPicker contracts={refs.contracts} selected={new Set(field.value)} onChange={(next) => field.onChange([...next])} />}
+                />
               </>
             )}
 
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
+            <FormRootError />
           </div>
 
           <DialogFooter>
@@ -253,6 +256,7 @@ export function DocumentDialog({
             </Button>
           </DialogFooter>
         </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
@@ -279,9 +283,6 @@ function ContractPicker({
       <legend className="mb-1 text-[13px] leading-[18px] font-medium">
         Linked warranties and AMCs <span className="font-normal text-text-3">· {formatCount(selected.size)} chosen</span>
       </legend>
-      {[...selected].map((id) => (
-        <input key={id} type="hidden" name="contract_ids" value={id} />
-      ))}
       {contracts.length > 8 && (
         <span className="relative">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-3" />

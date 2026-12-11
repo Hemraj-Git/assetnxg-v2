@@ -1207,7 +1207,7 @@ export function AssetForm({
       {adding === "category" && (
         <CategoryDialog
           category={null}
-          save={(prev, fd) => saveCategory(null, prev, fd)}
+          save={(v) => saveCategory(null, v)}
           onClose={() => setAdding(null)}
           note="It is added to Categories and chosen for this asset. Add its sub-category next."
           onDone={(r) => {
@@ -1229,7 +1229,7 @@ export function AssetForm({
           mode="admin"
           templates={templates.map<TemplateChoice>((t) => ({ id: t.id, title: t.title, kind: t.kind, repeats: t.repeats }))}
           kinds={kinds}
-          save={(prev, fd) => saveSubCategory(null, category.id, prev, fd)}
+          save={(v) => saveSubCategory(null, category.id, v)}
           onClose={() => setAdding(null)}
           onDone={(r) => {
             setAdding(null);

@@ -909,7 +909,7 @@ export function InventoryDialog({
               name: "the category",
             }
           }
-          save={(prev, formData) => addInventorySubCategory(popup.categoryId, prev, formData)}
+          save={(v) => addInventorySubCategory(popup.categoryId, v)}
           onClose={() => setPopup(null)}
           onDone={(r) => {
             if (!r.id) return;

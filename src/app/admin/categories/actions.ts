@@ -1,11 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { SLA_PRIORITIES, parseAssetFields, type AssetField, type SlaPriority } from "@/lib/categories";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, isId, ok, text, type ActionState } from "@/lib/form-actions";
+import { categorySchema, subCategorySchema, type CategoryValues, type SubCategoryValues } from "@/lib/schemas/category";
+import { firstIssue, firstIssueIn } from "@/lib/schemas/common";
+import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions";
 
 // Categories and sub-categories (Admins only). The database makes the codes
 // (ELEC, ELEC-LIGH), checks the asset fields again, refuses deletes while
@@ -26,20 +27,17 @@ export type SavedTaxonomy = ActionState & {
 
 const GONE = "This was changed or removed meanwhile. Refresh the page.";
 
-const details = (what: string) =>
-  z.object({
-    name: z.string().min(1, `Enter the ${what}'s name.`).max(60, "Keep the name under 60 characters."),
-    description: z.string().max(300, "Keep the description under 300 characters."),
-  });
 
-export async function saveCategory(id: string | null, _prev: ActionState, formData: FormData): Promise<SavedTaxonomy> {
+export async function saveCategory(id: string | null, input: CategoryValues): Promise<SavedTaxonomy> {
   const { ctx, supabase } = await requireAdmin();
   if (id !== null && !isId(id)) return fail(TRY_AGAIN);
 
-  const parsed = details("category").safeParse({ name: text(formData, "name"), description: text(formData, "description") });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
-  const values = { name: parsed.data.name, description: parsed.data.description || null };
-  const duplicate = `There is already a category called “${parsed.data.name}”.`;
+  // The same rules as the popup (src/lib/schemas/category.ts).
+  const parsed = categorySchema("category").safeParse(input);
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  const name = parsed.data.name.trim();
+  const values = { name, description: parsed.data.description.trim() || null };
+  const duplicate = `There is already a category called “${name}”.`;
 
   if (id === null) {
     const { data, error } = await supabase
@@ -49,7 +47,7 @@ export async function saveCategory(id: string | null, _prev: ActionState, formDa
       .single();
     if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
     refresh();
-    return { ...ok(`${parsed.data.name} added as ${data.code}.`), id: data.id, name: parsed.data.name, code: data.code };
+    return { ...ok(`${name} added as ${data.code}.`), id: data.id, name, code: data.code };
   }
   const { data, error } = await supabase
     .from("categories")
@@ -63,28 +61,25 @@ export async function saveCategory(id: string | null, _prev: ActionState, formDa
   return ok("Saved. The code stays the same.");
 }
 
-export async function saveSubCategory(
-  id: string | null,
-  categoryId: string,
-  _prev: ActionState,
-  formData: FormData,
-): Promise<SavedTaxonomy> {
+export async function saveSubCategory(id: string | null, categoryId: string, input: SubCategoryValues): Promise<SavedTaxonomy> {
   const { ctx, supabase } = await requireAdmin();
   if ((id !== null && !isId(id)) || !isId(categoryId)) return fail(TRY_AGAIN);
 
-  const parsed = details("sub-category").safeParse({ name: text(formData, "name"), description: text(formData, "description") });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
+  // The same rules as the popup (src/lib/schemas/category.ts).
+  const parsed = subCategorySchema.safeParse(input);
+  if (!parsed.success) return fail(firstIssueIn(parsed.error, { fields: "Field" }));
+  const name = parsed.data.name.trim();
 
-  const rawPriority = text(formData, "sla_priority");
+  const rawPriority = parsed.data.slaPriority;
   if (rawPriority && !(SLA_PRIORITIES as readonly string[]).includes(rawPriority)) return fail("Choose a priority from the list.");
   const priority = (rawPriority || null) as SlaPriority | null;
 
-  const fields = parseAssetFields(formData.get("asset_fields"));
+  const fields = parseAssetFields(parsed.data.fields);
   if (!fields.ok) return fail(fields.error);
 
   // Templates: what the form ticked, plus links the form couldn't show
   // (templates of a module that is off, invisible to this request).
-  const chosen = formData.getAll("template_ids").filter((v): v is string => typeof v === "string");
+  const chosen = parsed.data.templateIds;
   if (!chosen.every(isId)) return fail("Choose templates from the list.");
   const [visible, current] = await Promise.all([
     supabase.from("checklist_templates").select("id").eq("organization_id", ctx.brand.id),
@@ -96,13 +91,13 @@ export async function saveSubCategory(
   const templateIds = [...new Set([...chosen.filter((t) => shown.has(t)), ...kept])];
 
   const values = {
-    name: parsed.data.name,
-    description: parsed.data.description || null,
+    name,
+    description: parsed.data.description.trim() || null,
     sla_priority: priority,
     asset_fields: fields.fields,
     template_ids: templateIds,
   };
-  const duplicate = `This category already has a sub-category called “${parsed.data.name}”.`;
+  const duplicate = `This category already has a sub-category called “${name}”.`;
 
   if (id === null) {
     const { data, error } = await supabase
@@ -113,9 +108,9 @@ export async function saveSubCategory(
     if (error) return fail(plainDbError(error, TRY_AGAIN, duplicate));
     refresh();
     return {
-      ...ok(`${parsed.data.name} added as ${data.code}.`),
+      ...ok(`${name} added as ${data.code}.`),
       id: data.id,
-      name: parsed.data.name,
+      name,
       code: data.code,
       fields: fields.fields,
       slaPriority: priority,

@@ -1,13 +1,16 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { FormProvider } from "react-hook-form";
+import { FormRootError, FormText } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { designationSchema, type DesignationValues } from "@/lib/schemas/people";
 import { BadgeCheck, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { FormMessage, TextField } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { formatCount } from "@/lib/table-params";
 import { deleteDesignation, saveDesignation, type ActionState } from "../actions";
@@ -148,37 +151,43 @@ function DesignationDialog({
   onOpenChange: (open: boolean) => void;
   onDone: (message: string) => void;
 }) {
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await saveDesignation(designation?.id ?? null, prev, formData);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initial);
+  const form = useZodForm<DesignationValues>(designationSchema, { name: designation?.name ?? "" });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await saveDesignation(designation?.id ?? null, v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Saved.");
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !pending && onOpenChange(o)}>
       <DialogContent size="sm">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">{designation ? `Rename ${designation.name}` : "Add designation"}</DialogTitle>
-            <DialogDescription>
-              {designation && designation.peopleCount > 0
-                ? `${designation.peopleCount === 1 ? "1 person has" : `${designation.peopleCount} people have`} it; they show the new name.`
-                : "For example, Assistant Professor or Lab Technician."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <TextField label="Designation" name="name" required maxLength={80} autoComplete="off" defaultValue={designation?.name ?? ""} />
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              {designation ? "Save" : "Add designation"}
-            </Button>
-          </DialogFooter>
-        </form>
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">{designation ? `Rename ${designation.name}` : "Add designation"}</DialogTitle>
+              <DialogDescription>
+                {designation && designation.peopleCount > 0
+                  ? `${designation.peopleCount === 1 ? "1 person has" : `${designation.peopleCount} people have`} it; they show the new name.`
+                  : "For example, Assistant Professor or Lab Technician."}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <FormText label="Designation" name="name" required maxLength={80} autoComplete="off" />
+              <FormRootError />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                {designation ? "Save" : "Add designation"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
