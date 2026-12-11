@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { BellRing, Eye, PauseCircle, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function ContractsView({
   timeZone,
   openId: initialOpen,
   reminders,
+  inBrowser = false,
 }: {
   rows: ContractRow[];
   total: number;
@@ -62,6 +64,8 @@ export function ContractsView({
   timeZone: string;
   openId: string | null;
   reminders: ContractReminders | null;
+  /** Every contract is in the browser (TanStack Query). */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
@@ -80,6 +84,7 @@ export function ContractsView({
     if (value) next.set(key, value);
     else next.delete(key);
     next.delete("page");
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     startTransition(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   }
@@ -182,6 +187,7 @@ export function ContractsView({
         params={params}
         defaults={CONTRACTS_TABLE}
         searchPlaceholder="Search number, vendor, contract no. or asset"
+        inBrowser={inBrowser}
         openRowId={openId}
         onOpenRow={(r) => setOpenId((cur) => (cur === r.id ? null : r.id))}
         empty={

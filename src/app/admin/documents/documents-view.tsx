@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Download, ExternalLink, Eye, FileText, Pencil, Trash2, Upload } from "lucide-react";
+import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -41,6 +42,7 @@ export function DocumentsView({
   filters,
   refs,
   timeZone,
+  inBrowser = false,
 }: {
   rows: DocumentRow[];
   total: number;
@@ -50,6 +52,8 @@ export function DocumentsView({
   filters: DocumentFilters;
   refs: DocumentLinkRefs;
   timeZone: string;
+  /** Every document is in the browser (TanStack Query). */
+  inBrowser?: boolean;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -68,6 +72,7 @@ export function DocumentsView({
     if (value) next.set(key, value);
     else next.delete(key);
     next.delete("page");
+    if (inBrowser) return replaceQuery(next);
     const qs = next.toString();
     startTransition(() => router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`, { scroll: false }));
   }
@@ -139,6 +144,7 @@ export function DocumentsView({
         params={params}
         defaults={DOCUMENTS_TABLE}
         searchPlaceholder="Search number, title, file or linked asset"
+        inBrowser={inBrowser}
         openRowId={openId}
         onOpenRow={(r) => setOpenId((cur) => (cur === r.id ? null : r.id))}
         empty={
