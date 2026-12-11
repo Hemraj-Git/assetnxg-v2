@@ -122,43 +122,64 @@ export const getOrgContext = cache(async (): Promise<OrgContext> => {
 
   // Scoped to this client: the database shows nothing from any other.
   const supabase = await createClient({ orgId: brand.id });
-
-  const [membership, profile, org, modules] = await Promise.all([
-    supabase
-      .from("memberships")
-      .select("roles")
-      .eq("organization_id", brand.id)
-      .eq("user_id", userId)
-      .maybeSingle(),
-    supabase.from("profiles").select("email, full_name, must_set_password").eq("id", userId).maybeSingle(),
-    supabase.from("organizations").select("time_zone").eq("id", brand.id).maybeSingle(),
-    supabase
-      .from("organization_modules")
-      .select("module")
-      .eq("organization_id", brand.id)
-      .eq("enabled", true),
-  ]);
-
-  const failed = membership.error ?? profile.error ?? org.error ?? modules.error;
-  if (failed) throw new Error(`Could not load your account: ${failed.message}`);
-
-  if (!membership.data || !org.data) return { status: "not-a-member", brand, userId };
+  const account = await loadAccount(supabase, brand.id, userId);
+  if (!account) return { status: "not-a-member", brand, userId };
   // Signed in with a temporary password: choose your own first (owner, 22-11-2026).
-  if (profile.data?.must_set_password) redirect("/set-password");
+  if (account.mustSetPassword) redirect("/set-password");
 
   return {
     status: "ok",
     brand,
-    user: {
-      id: userId,
-      email: profile.data?.email ?? null,
-      fullName: profile.data?.full_name ?? null,
-    },
+    user: { id: userId, email: account.email, fullName: account.fullName },
+    roles: account.roles,
+    modules: account.modules,
+    timeZone: account.timeZone,
+  };
+});
+
+type Account = {
+  roles: AppRole[];
+  email: string | null;
+  fullName: string | null;
+  mustSetPassword: boolean;
+  modules: AppModule[];
+  timeZone: string;
+};
+
+/**
+ * This person in this client: membership, profile, time zone and modules,
+ * in one call (my_org_context). Null when they aren't a member or the client
+ * isn't active. Until that function is in the database (a deploy that comes
+ * before its migration), the four separate reads it replaced.
+ */
+async function loadAccount(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, userId: string): Promise<Account | null> {
+  const one = await supabase.rpc("my_org_context", { p_org: orgId });
+  if (!one.error) {
+    const row = one.data?.[0];
+    return row
+      ? { roles: row.roles, email: row.email, fullName: row.full_name, mustSetPassword: row.must_set_password, modules: row.modules, timeZone: row.time_zone }
+      : null;
+  }
+  if (one.error.code !== "PGRST202") throw new Error(`Could not load your account: ${one.error.message}`);
+
+  const [membership, profile, org, modules] = await Promise.all([
+    supabase.from("memberships").select("roles").eq("organization_id", orgId).eq("user_id", userId).maybeSingle(),
+    supabase.from("profiles").select("email, full_name, must_set_password").eq("id", userId).maybeSingle(),
+    supabase.from("organizations").select("time_zone").eq("id", orgId).maybeSingle(),
+    supabase.from("organization_modules").select("module").eq("organization_id", orgId).eq("enabled", true),
+  ]);
+  const failed = membership.error ?? profile.error ?? org.error ?? modules.error;
+  if (failed) throw new Error(`Could not load your account: ${failed.message}`);
+  if (!membership.data || !org.data) return null;
+  return {
     roles: membership.data.roles,
+    email: profile.data?.email ?? null,
+    fullName: profile.data?.full_name ?? null,
+    mustSetPassword: Boolean(profile.data?.must_set_password),
     modules: (modules.data ?? []).map((m) => m.module),
     timeZone: org.data.time_zone,
   };
-});
+}
 
 /** Desktop pages are for Admins only (docs/context/01-product.md). */
 export function isAdmin(roles: readonly AppRole[]): boolean {

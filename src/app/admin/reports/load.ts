@@ -14,8 +14,7 @@ import { DONE_BY_LABEL, PENDING_ASSIGNMENT, WORK_STATUS_LABEL } from "@/lib/work
 import { loadAssignees, type Assignee } from "../work-orders/data";
 import { FORMER_MEMBER } from "@/lib/people-names";
 import { CRITERIA, CRITERION_LABEL, dueText, lowCriteria, partState, vendorScore } from "@/lib/payments";
-import { mapLimit } from "@/lib/map-limit";
-import { SCHEDULE_CONCURRENCY, loadEvaluations, loadSchedule } from "@/lib/payments-server";
+import { loadEvaluations, loadSchedules } from "@/lib/payments-server";
 import { ITEM_TYPE_LABEL } from "@/lib/procurement";
 import { byDepartment, spendByMonth } from "@/lib/procurement-analytics";
 import { loadProcurementAnalytics } from "@/lib/procurement-analytics-server";
@@ -540,8 +539,8 @@ export async function loadReport(key: ReportKey, ctx: ReportContext): Promise<Re
         ids.length ? supabase.from("requisitions").select("id, department_id, kind").in("id", [...new Set(list.map((p) => p.requisition_id))]) : Promise.resolve({ data: [] }),
         supabase.from("departments").select("id, name").eq("organization_id", orgId),
         ids.length ? supabase.from("payment_requests").select("id, part_id").in("po_id", ids) : Promise.resolve({ data: [] }),
-        // One schedule per order: a few at a time, not all together.
-        mapLimit(list, SCHEDULE_CONCURRENCY, (p) => loadSchedule(supabase, orgId, p.id)),
+        // Every order's schedule in one call.
+        loadSchedules(supabase, orgId, ids).then((by) => list.map((p) => by.get(p.id) ?? [])),
       ]);
       const reqIds = (requests.data ?? []).map((r) => r.id);
       const made = reqIds.length ? ((await supabase.from("po_payments").select("payment_request_id, kind, tds").in("payment_request_id", reqIds)).data ?? []) : [];
