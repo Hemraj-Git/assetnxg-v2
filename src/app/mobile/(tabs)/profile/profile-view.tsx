@@ -12,6 +12,9 @@ import { playChime, unlockAudio, useSoundPreference } from "@/components/shell/u
 import { NewPasswordFields } from "@/components/ui/new-password-fields";
 import { PasswordInput } from "@/components/ui/password-input";
 import { changePassword, type PasswordState } from "@/lib/account-actions";
+import { changePasswordSchema, type ChangePasswordValues } from "@/lib/schemas/auth";
+import { FormProvider } from "react-hook-form";
+import { useNativeZodForm } from "@/components/form/use-native-zod-form";
 import { initials } from "@/lib/initials";
 import { switchWorkspace } from "@/lib/workspace-actions";
 import { cn } from "cn";
@@ -195,15 +198,20 @@ function ChangePasswordSheet({ email, name, onClose, onDone }: { email: string |
     if (r.success) onDone();
     return r;
   }, { error: null, success: null } as PasswordState);
+  // React Hook Form checks the fields before the post (src/lib/schemas/auth.ts).
+  const { form, guard } = useNativeZodForm<ChangePasswordValues>(changePasswordSchema({ email, name }), { current: "", password: "", confirm: "" }, { answer: state, after: () => ({ current: "", password: "", confirm: "" }) });
+  const currentError = form.formState.errors.current?.message;
   return (
     <BottomSheet title="Change password" onClose={onClose} preventClose={pending}>
       <h2 className="m-0 text-[22px] leading-tight font-bold">Change password</h2>
-      <form action={action} className="flex flex-col gap-4">
+      <FormProvider {...form}>
+      <form action={action} onSubmit={(e) => void guard(e)} className="flex flex-col gap-4" noValidate>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="field-current-password" className="text-[15px] font-semibold">
             Current password
           </label>
-          <PasswordInput id="field-current-password" name="current" autoComplete="current-password" required />
+          <PasswordInput id="field-current-password" autoComplete="current-password" required aria-invalid={currentError ? true : undefined} {...form.register("current")} />
+          {currentError && <p className="m-0 text-[15px] font-medium text-danger">{currentError}</p>}
         </div>
         <NewPasswordFields email={email} name={name} idPrefix="field-change" />
         {state.error && (
@@ -220,6 +228,7 @@ function ChangePasswordSheet({ email, name, onClose, onDone }: { email: string |
           </Button>
         </div>
       </form>
+      </FormProvider>
     </BottomSheet>
   );
 }

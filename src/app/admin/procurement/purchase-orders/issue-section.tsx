@@ -1,13 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { FormProvider, useFormContext, useWatch } from "react-hook-form";
 import { HandHelping } from "lucide-react";
+import { FormText, useFieldError } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { inputClass } from "@/components/ui/field";
 import { formatDate, formatTime } from "@/lib/dates";
 import type { PoDetail } from "@/lib/purchase-orders-server";
-import { issueToRequester, type IssueLineInput } from "@/lib/receipt-actions";
+import { issueToRequester } from "@/lib/receipt-actions";
+import { issueSchema, type IssueValues } from "@/lib/schemas/receipt";
 import { cn } from "cn";
 
 type Notice = { error: string | null; success: string | null };
@@ -19,8 +23,15 @@ type Notice = { error: string | null; success: string | null };
 export function IssueSection({ po, canIssue, timeZone, onNotice }: { po: PoDetail; canIssue: boolean; timeZone: string; onNotice: (n: Notice) => void }) {
   const left = (l: PoDetail["issueLines"][number]) => Math.max(0, l.stocked - l.issued);
   const awaiting = po.issueLines.reduce((n, l) => n + l.awaitingInventory, 0);
-  const [qty, setQty] = useState<Record<string, string>>(() => Object.fromEntries(po.issueLines.map((l) => [l.requisitionItemId, String(left(l) || "")])));
-  const [note, setNote] = useState("");
+  // Only the lines with something left to give.
+  const givable = po.issueLines.filter((l) => left(l) > 0);
+  const form = useZodForm<IssueValues>(issueSchema(givable.map(left)), {
+    lines: givable.map((l) => ({ requisitionItemId: l.requisitionItemId, quantity: String(left(l)) })),
+    note: "",
+  });
+  const values = (useWatch({ control: form.control, name: "lines" }) ?? []) as IssueValues["lines"];
+  const qty = Object.fromEntries(values.map((v) => [v.requisitionItemId, v.quantity]));
+  const linesError = useFieldError("lines", form.control);
   const [confirming, setConfirming] = useState(false);
   const [busy, start] = useTransition();
   const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;
@@ -28,18 +39,18 @@ export function IssueSection({ po, canIssue, timeZone, onNotice }: { po: PoDetai
   const open = canIssue && po.requisitionStatus === "ordered" && anyLeft;
   const giving = po.issueLines.filter((l) => left(l) > 0 && Number(qty[l.requisitionItemId] || 0) > 0);
 
+  const ask = form.handleSubmit(() => setConfirming(true));
   const issue = () =>
     start(async () => {
-      const lines: IssueLineInput[] = po.issueLines
-        .filter((l) => left(l) > 0)
-        .map((l) => ({ requisitionItemId: l.requisitionItemId, quantity: qty[l.requisitionItemId] ?? "" }));
-      const r = await issueToRequester(po.requisitionId, lines, note);
+      const v = form.getValues();
+      const r = await issueToRequester(po.requisitionId, v.lines, v.note);
       onNotice(r);
       setConfirming(false);
-      if (!r.error) setNote("");
+      if (!r.error) form.setValue("note", "");
     });
 
   return (
+    <FormProvider {...form}>
     <div className="flex flex-col gap-3">
       <table className="w-full text-cell">
         <thead className="text-left text-xs text-text-3">
@@ -65,13 +76,7 @@ export function IssueSection({ po, canIssue, timeZone, onNotice }: { po: PoDetai
               {open && (
                 <td className="py-1.5 pl-2 text-right">
                   {left(l) > 0 ? (
-                    <input
-                      aria-label={`${l.description}: how many to give now`}
-                      inputMode="numeric"
-                      value={qty[l.requisitionItemId] ?? ""}
-                      onChange={(e) => setQty((q) => ({ ...q, [l.requisitionItemId]: e.target.value }))}
-                      className={cn(inputClass, "ml-auto w-20 text-right tabular-nums")}
-                    />
+                    <GiveNow index={givable.indexOf(l)} label={`${l.description}: how many to give now`} />
                   ) : (
                     <span className="text-text-3">—</span>
                   )}
@@ -102,8 +107,9 @@ export function IssueSection({ po, canIssue, timeZone, onNotice }: { po: PoDetai
 
       {open ? (
         <div className="flex flex-col gap-2">
-          <input aria-label="Note (optional)" placeholder="Note (optional), e.g. who collected it" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={inputClass} />
-          <Button className="w-fit" disabled={busy || giving.length === 0} onClick={() => setConfirming(true)}>
+          {linesError && <p className="text-xs font-medium text-danger">{linesError}</p>}
+          <FormText name="note" label="Note" optional placeholder="e.g. who collected it" maxLength={500} />
+          <Button className="w-fit" disabled={busy || giving.length === 0} onClick={() => void ask()}>
             <HandHelping aria-hidden /> Issue to {po.requesterName}
           </Button>
         </div>
@@ -128,5 +134,21 @@ export function IssueSection({ po, canIssue, timeZone, onNotice }: { po: PoDetai
         onConfirm={issue}
       />
     </div>
+    </FormProvider>
   );
+}
+
+function GiveNow({ index, label }: { index: number; label: string }) {
+  const error = useFieldError(`lines.${index}.quantity`);
+  return (
+    <span className="flex flex-col items-end gap-0.5">
+      <FormQty name={`lines.${index}.quantity`} label={label} invalid={Boolean(error)} />
+      {error && <span className="text-xs font-medium text-danger">{error}</span>}
+    </span>
+  );
+}
+
+function FormQty({ name, label, invalid }: { name: `lines.${number}.quantity`; label: string; invalid: boolean }) {
+  const { register } = useFormContext<IssueValues>();
+  return <input aria-label={label} inputMode="numeric" aria-invalid={invalid ? true : undefined} className={cn(inputClass, "ml-auto w-20 text-right tabular-nums")} {...register(name)} />;
 }

@@ -1,23 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ComponentProps } from "react";
+import { FormProvider, useFormContext, useWatch } from "react-hook-form";
 import { Boxes, ChevronLeft, ChevronRight, CircleCheck, Clock, Copy, PackagePlus, Paperclip, Pencil, Stamp, X } from "lucide-react";
 import { CategoryDialog, SubCategoryDialog } from "@/components/categories/taxonomy-dialogs";
+import { FormDate, FormRootError, FormText, FormTextarea, useFieldError } from "@/components/form/fields";
+import { ReasonDialog } from "@/components/form/reason-dialog";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DateField } from "@/components/ui/date-field";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FormMessage, TextField, inputClass } from "@/components/ui/field";
+import { inputClass } from "@/components/ui/field";
 import { StatusChip } from "@/components/ui/status-chip";
 import { specDisplay } from "@/lib/assets";
 import { formatDate, formatTime } from "@/lib/dates";
-import { NEW, initialPick, pickProblem, sameAsPrevious, summaryRow, type InventoryLists, type ItemPick } from "@/lib/inventory-steps";
+import { NEW, initialPick, sameAsPrevious, summaryRow, type InventoryLists, type ItemPick } from "@/lib/inventory-steps";
 import { confirmDocument } from "@/lib/payment-actions";
 import type { DocumentCheck } from "@/lib/payments-server";
 import { fileProblem, kindForDocument } from "@/lib/procurement-files";
 import type { PoDetail, Receipt } from "@/lib/purchase-orders-server";
+import { inventoryPicksSchema, type InventoryPicksValues } from "@/lib/schemas/procurement-forms";
+import { receiptSchema, type ReceiptValues } from "@/lib/schemas/receipt";
 import {
   addInventoryCategory,
   addInventorySubCategory,
@@ -26,7 +31,6 @@ import {
   saveReceipt,
   signOffReceipt,
   type InventoryLineInput,
-  type ReceiptLineInput,
 } from "@/lib/receipt-actions";
 import { cn } from "cn";
 import { ProcurementFilesPanel, uploadProcurementFile } from "../procurement-files-panel";
@@ -46,7 +50,11 @@ const RECEIVABLE = ["issued", "acknowledged", "part_received"];
  *  the inventory under a category and sub-category. */
 /** Pages for the bigger jobs (the purchase file, owner 10-12-2026): when
  *  given, these buttons lead there instead of opening a window. */
-export type ReceiptLinks = { record: string; change: (receiptId: string) => string; stock: (receiptId: string) => string };
+export type ReceiptLinks = {
+  record: string;
+  change: (receiptId: string) => string;
+  stock: (receiptId: string) => string;
+};
 
 export function ReceiptsSection({
   po,
@@ -155,7 +163,9 @@ export function ReceiptsSection({
                             {l.warrantyUntil ? ` · warranty until ${formatDate(l.warrantyUntil)}` : ""}
                           </span>
                         )}
-                        {l.rejected > 0 && g.status === "signed" && <span className="block text-xs text-warning-ink">Replacement due for {l.rejected} rejected</span>}
+                        {l.rejected > 0 && g.status === "signed" && (
+                          <span className="block text-xs text-warning-ink">Replacement due for {l.rejected} rejected</span>
+                        )}
                       </td>
                       <td className="py-1 text-right tabular-nums">{l.received}</td>
                       <td className="py-1 text-right tabular-nums">{l.accepted}</td>
@@ -228,8 +238,8 @@ export function ReceiptsSection({
         );
       })}
 
-      {canReceive && (
-        links ? (
+      {canReceive &&
+        (links ? (
           <Button variant="secondary" className="w-fit" asChild>
             <Link href={links.record}>
               <PackagePlus aria-hidden /> Record goods received
@@ -239,8 +249,7 @@ export function ReceiptsSection({
           <Button variant="secondary" className="w-fit" onClick={() => setEditing({ receipt: null })}>
             <PackagePlus aria-hidden /> Record goods received
           </Button>
-        )
-      )}
+        ))}
       {access.canRecord && drafts.length > 0 && RECEIVABLE.includes(po.status) && (
         <p className="text-xs text-text-3">Mark the delivery above as received, or cancel it, before recording another.</p>
       )}
@@ -266,7 +275,10 @@ export function ReceiptsSection({
           receipt={stocking}
           lists={lists}
           onAdd={(more) =>
-            setAdded((a) => ({ categories: [...a.categories, ...(more.categories ?? [])], subCategories: [...a.subCategories, ...(more.subCategories ?? [])] }))
+            setAdded((a) => ({
+              categories: [...a.categories, ...(more.categories ?? [])],
+              subCategories: [...a.subCategories, ...(more.subCategories ?? [])],
+            }))
           }
           onClose={() => setStocking(null)}
           onDone={(n) => {
@@ -293,8 +305,15 @@ export function ReceiptsSection({
         }}
       />
       {cancelling && (
-        <CancelDialog
-          code={cancelling.code}
+        <ReasonDialog
+          title={`Cancel ${cancelling.code}?`}
+          description="Nothing is added to the order or the inventory. Record it again if needed."
+          label="Why?"
+          required
+          max={300}
+          button="Cancel the receipt"
+          backLabel="Back"
+          destructive
           pending={busy}
           onClose={() => setCancelling(null)}
           onConfirm={(reason) =>
@@ -326,11 +345,11 @@ export function ReceiptDialog({
   onClose: () => void;
   onDone: (n: Notice) => void;
 }) {
-  const [receivedOn, setReceivedOn] = useState(receipt ? formatDate(receipt.receivedOn) : today);
-  const [dc, setDc] = useState(receipt?.deliveryNoteNo ?? "");
-  const [notes, setNotes] = useState(receipt?.notes ?? "");
-  const [lines, setLines] = useState<ReceiptLineInput[]>(
-    po.lines.map((l) => {
+  const form = useZodForm<ReceiptValues>(receiptSchema(po.lines.map((l) => l.quantity - l.receivedQuantity)), {
+    receivedOn: receipt ? formatDate(receipt.receivedOn) : today,
+    deliveryNoteNo: receipt?.deliveryNoteNo ?? "",
+    notes: receipt?.notes ?? "",
+    lines: po.lines.map((l) => {
       const g = receipt?.lines.find((x) => x.poItemId === l.id);
       return {
         poItemId: l.id,
@@ -342,14 +361,17 @@ export function ReceiptDialog({
         warrantyUntil: g?.warrantyUntil ? formatDate(g.warrantyUntil) : "",
       };
     }),
-  );
-  const [error, setError] = useState<string | null>(null);
+  });
+  const linesError = useFieldError("lines", form.control);
   const [pending, start] = useTransition();
-  // Documents that came with this delivery, each with its file if there is one.
+  // Documents that came with this delivery, each with its file if there is
+  // one (files are uploaded after the delivery is saved, as before).
   const [docs, setDocs] = useState<Record<string, { came: boolean; file: File | null }>>({});
   const setDoc = (id: string, patch: Partial<{ came: boolean; file: File | null }>) =>
-    setDocs((d) => ({ ...d, [id]: { came: d[id]?.came ?? false, file: d[id]?.file ?? null, ...patch } }));
-  const set = (i: number, patch: Partial<ReceiptLineInput>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+    setDocs((d) => ({
+      ...d,
+      [id]: { came: d[id]?.came ?? false, file: d[id]?.file ?? null, ...patch },
+    }));
   // Rejected on deliveries already marked received: still due, as replacements.
   const rejectedBefore = (poItemId: string) =>
     po.receipts
@@ -357,11 +379,15 @@ export function ReceiptDialog({
       .flatMap((g) => g.lines)
       .filter((x) => x.poItemId === poItemId)
       .reduce((n, x) => n + x.rejected, 0);
-  const submit = () => {
-    if (!dc.trim()) return setError("Enter the delivery note (challan) number.");
+  const submit = form.handleSubmit((v) => {
+    form.clearErrors("root.server");
     start(async () => {
-      const r = await saveReceipt({ id: receipt?.id ?? null, poId: po.id, receivedOn, deliveryNoteNo: dc, notes, lines });
-      if (r.error) return setError(r.error);
+      const r = await saveReceipt({
+        id: receipt?.id ?? null,
+        poId: po.id,
+        ...v,
+      });
+      if (r.error) return form.setError("root.server", { message: r.error });
       // Then the documents that came with it: their file on the document,
       // and the document marked received.
       const failed: string[] = [];
@@ -370,120 +396,157 @@ export function ReceiptDialog({
         const pick = docs[d.id];
         if (!pick?.came) continue;
         if (pick.file) {
-          const problem = await uploadProcurementFile({ table: "po_document_checks", recordId: d.id, kind: kindForDocument(d.label), file: pick.file });
+          const problem = await uploadProcurementFile({
+            table: "po_document_checks",
+            recordId: d.id,
+            kind: kindForDocument(d.label),
+            file: pick.file,
+          });
           if (problem) {
             failed.push(`${d.label}: ${problem}`);
             continue;
           }
         }
-        const c = await confirmDocument(d.id, true, `Came with the delivery of ${receivedOn} (challan ${dc.trim()}).`);
+        const c = await confirmDocument(d.id, true, `Came with the delivery of ${v.receivedOn} (challan ${v.deliveryNoteNo.trim()}).`);
         if (c.error) failed.push(`${d.label}: ${c.error}`);
         else marked += 1;
       }
-      if (failed.length) return onDone({ error: `The delivery is recorded, but not all its documents: ${failed.join(" · ")} Add them under Documents to receive.`, success: null });
-      onDone({ error: null, success: marked ? `${r.success} ${marked} ${marked === 1 ? "document" : "documents"} marked received.` : r.success });
+      if (failed.length)
+        return onDone({
+          error: `The delivery is recorded, but not all its documents: ${failed.join(" · ")} Add them under Documents to receive.`,
+          success: null,
+        });
+      onDone({
+        error: null,
+        success: marked ? `${r.success} ${marked} ${marked === 1 ? "document" : "documents"} marked received.` : r.success,
+      });
     });
-  };
+  });
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">{receipt ? `Change ${receipt.code}` : `Goods received against ${po.code}`}</DialogTitle>
-          <DialogDescription>
-            Check what arrived against the purchase order and the delivery note. Record any shortage or rejection with the reason. Then add photos of the goods
-            and mark it received; the accepted goods are added to the inventory after that.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <DateField label="Arrived on" name="grn-on" value={receivedOn} onChange={setReceivedOn} />
-            <TextField label="Delivery note (challan) no." name="grn-dc" required maxLength={80} value={dc} onChange={(e) => setDc(e.target.value)} />
+        <FormProvider {...form}>
+          <DialogHeader>
+            <DialogTitle className="text-card-title">{receipt ? `Change ${receipt.code}` : `Goods received against ${po.code}`}</DialogTitle>
+            <DialogDescription>
+              Check what arrived against the purchase order and the delivery note. Record any shortage or rejection with the reason. Then add photos of the
+              goods and mark it received; the accepted goods are added to the inventory after that.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <FormRootError />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormDate label="Arrived on" name="receivedOn" />
+              <FormText label="Delivery note (challan) no." name="deliveryNoteNo" maxLength={80} />
+            </div>
+            <div className="flex flex-col gap-2">
+              {linesError && <p className="text-xs font-medium text-danger">{linesError}</p>}
+              {po.lines.map((l, i) => {
+                // A receipt counts only once it is marked received.
+                const due = l.quantity - l.receivedQuantity;
+                const before = rejectedBefore(l.id);
+                return (
+                  <fieldset key={l.id} className="flex flex-col gap-2 rounded-sm border border-border p-2.5">
+                    <legend className="px-1 text-[13px] font-medium">
+                      {l.lineNo}. {l.description}{" "}
+                      <span className="font-normal text-text-3">
+                        · {due} {l.unit} still due of {l.quantity}
+                        {before > 0 ? ` (${before} rejected earlier: replacement)` : ""}
+                      </span>
+                    </legend>
+                    <ReceiptLine index={i} description={l.description} asset={l.itemType === "asset"} />
+                  </fieldset>
+                );
+              })}
+            </div>
+            <FormTextarea label="Notes" name="notes" optional rows={2} maxLength={2000} />
+            {documents.length > 0 && (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 text-[13px] font-medium">Documents that came with it</legend>
+                <p className="-mt-1 text-xs text-text-3">
+                  What the vendor must provide on this order. Tick each one in this delivery and attach it; ones that come later are added under Documents to
+                  receive.
+                </p>
+                <ul className="flex flex-col divide-y divide-border rounded-sm border border-border">
+                  {documents.map((d) => {
+                    const pick = docs[d.id];
+                    return (
+                      <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                        <label className="flex min-w-48 flex-1 items-center gap-2 text-[13.5px]">
+                          <input
+                            type="checkbox"
+                            checked={pick?.came ?? false}
+                            onChange={(e) => setDoc(d.id, { came: e.target.checked })}
+                            className="accent-(--color-primary)"
+                          />
+                          {d.label}
+                        </label>
+                        {pick?.came && <DocFile file={pick.file} onFile={(file) => setDoc(d.id, { file })} label={d.label} />}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </fieldset>
+            )}
+            <p className="text-xs text-text-3">Photos of the goods are added once the delivery is recorded.</p>
           </div>
-          <div className="flex flex-col gap-2">
-            {po.lines.map((l, i) => {
-              // A receipt counts only once it is marked received.
-              const due = l.quantity - l.receivedQuantity;
-              const v = lines[i];
-              return (
-                <fieldset key={l.id} className="flex flex-col gap-2 rounded-sm border border-border p-2.5">
-                  <legend className="px-1 text-[13px] font-medium">
-                    {l.lineNo}. {l.description}{" "}
-                    <span className="font-normal text-text-3">
-                      · {due} {l.unit} still due of {l.quantity}
-                      {rejectedBefore(l.id) > 0 ? ` (${rejectedBefore(l.id)} rejected earlier: replacement)` : ""}
-                    </span>
-                  </legend>
-                  <div className="grid grid-cols-3 gap-2">
-                    <Qty label="Received" value={v.received} onChange={(x) => set(i, { received: x, accepted: x && !v.rejected ? x : v.accepted })} />
-                    <Qty label="Accepted" value={v.accepted} onChange={(x) => set(i, { accepted: x })} />
-                    <Qty label="Rejected" value={v.rejected} onChange={(x) => set(i, { rejected: x })} />
-                  </div>
-                  <input
-                    aria-label={`${l.description}: condition or reason`}
-                    placeholder={Number(v.rejected) > 0 ? "Why were some rejected? (needed)" : "Condition or shortage (optional)"}
-                    maxLength={500}
-                    value={v.condition}
-                    onChange={(e) => set(i, { condition: e.target.value })}
-                    aria-invalid={Number(v.rejected) > 0 && !v.condition.trim() ? true : undefined}
-                    className={inputClass}
-                  />
-                  {l.itemType === "asset" && (
-                    <div className="max-w-64">
-                      <DateField
-                        label="Warranty until"
-                        name={`grn-w-${l.id}`}
-                        optional
-                        value={v.warrantyUntil}
-                        onChange={(x) => set(i, { warrantyUntil: x })}
-                      />
-                    </div>
-                  )}
-                </fieldset>
-              );
-            })}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="grn-notes" className="text-[13px] font-medium">
-              Notes <span className="text-xs font-normal text-text-3">(optional)</span>
-            </label>
-            <textarea id="grn-notes" rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} className={cn(inputClass, "h-auto py-2")} />
-          </div>
-          {documents.length > 0 && (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-[13px] font-medium">Documents that came with it</legend>
-              <p className="-mt-1 text-xs text-text-3">What the vendor must provide on this order. Tick each one in this delivery and attach it; ones that come later are added under Documents to receive.</p>
-              <ul className="flex flex-col divide-y divide-border rounded-sm border border-border">
-                {documents.map((d) => {
-                  const pick = docs[d.id];
-                  return (
-                    <li key={d.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                      <label className="flex min-w-48 flex-1 items-center gap-2 text-[13.5px]">
-                        <input type="checkbox" checked={pick?.came ?? false} onChange={(e) => setDoc(d.id, { came: e.target.checked })} className="accent-(--color-primary)" />
-                        {d.label}
-                      </label>
-                      {pick?.came && (
-                        <DocFile file={pick.file} onFile={(file) => setDoc(d.id, { file })} label={d.label} />
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </fieldset>
-          )}
-          <p className="text-xs text-text-3">Photos of the goods are added once the delivery is recorded.</p>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button type="button" loading={pending} onClick={submit}>
-            {receipt ? "Save" : "Record delivery"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+              Back
+            </Button>
+            <Button type="button" loading={pending} onClick={() => void submit()}>
+              {receipt ? "Save" : "Record delivery"}
+            </Button>
+          </DialogFooter>
+        </FormProvider>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** One line of the purchase order: received, accepted, rejected, why, warranty. */
+function ReceiptLine({ index, description, asset }: { index: number; description: string; asset: boolean }) {
+  const { control, register, getValues, setValue } = useFormContext<ReceiptValues>();
+  const name = (k: "received" | "accepted" | "rejected" | "condition" | "warrantyUntil") => `lines.${index}.${k}` as const;
+  const receivedError = useFieldError(name("received"));
+  const acceptedError = useFieldError(name("accepted"));
+  const rejectedError = useFieldError(name("rejected"));
+  const qtyError = receivedError ?? acceptedError ?? rejectedError;
+  const conditionError = useFieldError(name("condition"));
+  const rejected = Number(useWatch({ control, name: name("rejected") })) > 0;
+  // The three numbers are checked together, so a change to one re-checks the others.
+  const deps = [name("received"), name("accepted"), name("rejected"), name("condition")];
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-2">
+        <Qty
+          label="Received"
+          invalid={Boolean(qtyError)}
+          {...register(name("received"), {
+            onChange: (e: { target: { value: string } }) => {
+              // Received fills Accepted until something is rejected.
+              const x = e.target.value;
+              if (x && !getValues(name("rejected"))) setValue(name("accepted"), x, { shouldDirty: true });
+            },
+            deps,
+          })}
+        />
+        <Qty label="Accepted" invalid={Boolean(qtyError)} {...register(name("accepted"), { deps })} />
+        <Qty label="Rejected" invalid={Boolean(qtyError)} {...register(name("rejected"), { deps })} />
+      </div>
+      {qtyError && <p className="text-xs font-medium text-danger">{qtyError}</p>}
+      <input
+        aria-label={`${description}: condition or reason`}
+        placeholder={rejected ? "Why were some rejected? (needed)" : "Condition or shortage (optional)"}
+        maxLength={500}
+        aria-invalid={conditionError ? true : undefined}
+        className={inputClass}
+        {...register(name("condition"))}
+      />
+      {conditionError && <p className="text-xs font-medium text-danger">{conditionError}</p>}
+      {asset && <FormDate label="Warranty until" name={name("warrantyUntil")} optional className="max-w-64" />}
+    </>
   );
 }
 
@@ -523,45 +586,71 @@ export function InventoryDialog({
 }) {
   const lines = receipt.lines.filter((l) => l.accepted > 0 && !l.stocked);
   const poLine = (id: string) => po.lines.find((l) => l.id === id);
-  const [picks, setPicks] = useState<ItemPick[]>(() => lines.map((l) => initialPick(poLine(l.poItemId)?.description ?? "", poLine(l.poItemId)?.spareId ?? null, lists)));
+  // One form for all the items; each step checks its own item (the
+  // database checks again with the sub-category's fields).
+  const form = useZodForm<InventoryPicksValues>(inventoryPicksSchema(lists), {
+    picks: lines.map((l) => initialPick(poLine(l.poItemId)?.description ?? "", poLine(l.poItemId)?.spareId ?? null, lists)),
+  });
+  const picks = (useWatch({ control: form.control, name: "picks" }) ?? []) as ItemPick[];
   const [step, setStep] = useState(0);
   const [popup, setPopup] = useState<Popup>(null);
-  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const stepError = useFieldError(`picks.${step}`, form.control);
   const last = lines.length; // the "Check and add" step
-  const set = (i: number, patch: Partial<ItemPick>) => setPicks((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const set = (i: number, patch: Partial<ItemPick>) => {
+    for (const [k, v] of Object.entries(patch))
+      form.setValue(`picks.${i}.${k}` as `picks.${number}.later`, v as never, {
+        shouldDirty: true,
+      });
+    form.clearErrors(`picks.${i}`);
+  };
   const toAdd = picks.filter((p) => !p.later).length;
+  const go = (to: number) => {
+    form.clearErrors();
+    setStep(to);
+  };
 
-  const next = () => {
-    const problem = pickProblem(picks[step], lists);
-    if (problem) return setError(problem);
+  const next = async () => {
     set(step, { later: false });
-    setError(null);
-    setStep(step + 1);
+    if (await form.trigger(`picks.${step}`)) go(step + 1);
   };
   const later = () => {
     set(step, { later: true });
-    setError(null);
-    setStep(step + 1);
+    go(step + 1);
   };
 
-  const save = () => {
-    const out: InventoryLineInput[] = [];
-    for (const [i, l] of lines.entries()) {
-      const p = picks[i];
-      if (p.later) continue;
-      out.push(
-        p.spareId === NEW
-          ? { receiptItemId: l.id, spareId: null, newItem: { name: p.newName, subCategoryId: p.subCategoryId, spec: p.spec } }
-          : { receiptItemId: l.id, spareId: p.spareId, newItem: null },
-      );
-    }
-    start(async () => {
-      const r = await addReceiptToInventory(receipt.id, out);
-      if (r.error) setError(r.error);
-      else onDone(r);
-    });
-  };
+  const save = form.handleSubmit(
+    (v) => {
+      const out: InventoryLineInput[] = [];
+      for (const [i, l] of lines.entries()) {
+        const p = v.picks[i];
+        if (p.later) continue;
+        out.push(
+          p.spareId === NEW
+            ? {
+                receiptItemId: l.id,
+                spareId: null,
+                newItem: {
+                  name: p.newName,
+                  subCategoryId: p.subCategoryId,
+                  spec: p.spec,
+                },
+              }
+            : { receiptItemId: l.id, spareId: p.spareId, newItem: null },
+        );
+      }
+      start(async () => {
+        const r = await addReceiptToInventory(receipt.id, out);
+        if (r.error) form.setError("root.server", { message: r.error });
+        else onDone(r);
+      });
+    },
+    (errors) => {
+      // An item left with a problem: go back to it.
+      const i = Array.isArray(errors.picks) ? errors.picks.findIndex(Boolean) : -1;
+      if (i >= 0) setStep(i);
+    },
+  );
 
   const p = step < last ? picks[step] : null;
   const l = step < last ? lines[step] : null;
@@ -580,192 +669,213 @@ export function InventoryDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && !popup && onClose()}>
       <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">
-            {l ? `Item ${step + 1} of ${lines.length} · ${l.accepted} ${pl?.unit ?? ""} ${pl?.description ?? ""}` : `Check and add ${receipt.code} to the inventory`}
-          </DialogTitle>
-          <DialogDescription>
-            {l
-              ? "Where it goes in Spares & inventory: the category and sub-category, then the item it adds to, or a new one. Use “Later” to leave it for another time."
-              : "The stock goes up by the quantity accepted, and these can then be issued to the requester."}
-          </DialogDescription>
-        </DialogHeader>
-        <ol aria-label="Items" className="flex gap-1.5">
-          {lines.map((x, i) => (
-            <li
-              key={x.id}
-              aria-current={i === step ? "step" : undefined}
-              className={cn("h-1.5 flex-1 rounded-full", i === step ? "bg-primary" : i < step ? (picks[i].later ? "bg-border" : "bg-primary/40") : "bg-sunken")}
-            />
-          ))}
-          <li aria-current={step === last ? "step" : undefined} className={cn("h-1.5 flex-1 rounded-full", step === last ? "bg-primary" : "bg-sunken")} />
-        </ol>
+        <FormProvider {...form}>
+          <DialogHeader>
+            <DialogTitle className="text-card-title">
+              {l
+                ? `Item ${step + 1} of ${lines.length} · ${l.accepted} ${pl?.unit ?? ""} ${pl?.description ?? ""}`
+                : `Check and add ${receipt.code} to the inventory`}
+            </DialogTitle>
+            <DialogDescription>
+              {l
+                ? "Where it goes in Spares & inventory: the category and sub-category, then the item it adds to, or a new one. Use “Later” to leave it for another time."
+                : "The stock goes up by the quantity accepted, and these can then be issued to the requester."}
+            </DialogDescription>
+          </DialogHeader>
+          <ol aria-label="Items" className="flex gap-1.5">
+            {lines.map((x, i) => (
+              <li
+                key={x.id}
+                aria-current={i === step ? "step" : undefined}
+                className={cn(
+                  "h-1.5 flex-1 rounded-full",
+                  i === step ? "bg-primary" : i < step ? (picks[i].later ? "bg-border" : "bg-primary/40") : "bg-sunken",
+                )}
+              />
+            ))}
+            <li aria-current={step === last ? "step" : undefined} className={cn("h-1.5 flex-1 rounded-full", step === last ? "bg-primary" : "bg-sunken")} />
+          </ol>
 
-        <div className="flex flex-col gap-4">
-          {error && <FormMessage tone="error">{error}</FormMessage>}
+          <div className="flex flex-col gap-4">
+            <FormRootError fallback={stepError} />
 
-          {p && l && (
-            <>
-              {fixed && (
-                <p className="rounded-sm border border-border bg-sunken px-3 py-2.5 text-small">
-                  Goes into <span className="font-medium">{fixed.label}</span>, the inventory item this request already uses, so it can be issued from there.
-                </p>
-              )}
-              {!fixed && prev && prev.subCategoryId && !prev.later && (
-                <div>
-                  <Button size="sm" variant="secondary" onClick={() => set(step, sameAsPrevious(p, prev))}>
-                    <Copy aria-hidden /> Same as the previous item
-                  </Button>
+            {p && l && (
+              <>
+                {fixed && (
+                  <p className="rounded-sm border border-border bg-sunken px-3 py-2.5 text-small">
+                    Goes into <span className="font-medium">{fixed.label}</span>, the inventory item this request already uses, so it can be issued from there.
+                  </p>
+                )}
+                {!fixed && prev && prev.subCategoryId && !prev.later && (
+                  <div>
+                    <Button size="sm" variant="secondary" onClick={() => set(step, sameAsPrevious(p, prev))}>
+                      <Copy aria-hidden /> Same as the previous item
+                    </Button>
+                  </div>
+                )}
+                <div className={cn("grid gap-3 sm:grid-cols-3", fixed && "hidden")}>
+                  <Choice
+                    label="Category"
+                    value={p.categoryId}
+                    placeholder="Choose the category"
+                    options={lists.categories.map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                    }))}
+                    addLabel="+ New category…"
+                    onChange={(v) =>
+                      v === NEW
+                        ? setPopup({ kind: "category" })
+                        : set(step, {
+                            categoryId: v,
+                            subCategoryId: "",
+                            spareId: NEW,
+                            spec: {},
+                          })
+                    }
+                  />
+                  <Choice
+                    label="Sub-category"
+                    value={p.subCategoryId}
+                    placeholder={p.categoryId ? "Choose the sub-category" : "Choose the category first"}
+                    disabled={!p.categoryId}
+                    options={subs.map((s) => ({ value: s.id, label: s.name }))}
+                    addLabel="+ New sub-category…"
+                    onChange={(v) =>
+                      v === NEW
+                        ? setPopup({ kind: "sub", categoryId: p.categoryId })
+                        : set(step, {
+                            subCategoryId: v,
+                            spareId: NEW,
+                            spec: {},
+                          })
+                    }
+                  />
+                  <Choice
+                    label="Inventory item"
+                    value={p.spareId}
+                    placeholder=""
+                    disabled={!p.subCategoryId}
+                    options={items.map((s) => ({
+                      value: s.id,
+                      label: s.label,
+                    }))}
+                    addLabel="+ New item"
+                    addFirst
+                    onChange={(v) => set(step, { spareId: v })}
+                  />
                 </div>
-              )}
-              <div className={cn("grid gap-3 sm:grid-cols-3", fixed && "hidden")}>
-                <Choice
-                  label="Category"
-                  value={p.categoryId}
-                  placeholder="Choose the category"
-                  options={lists.categories.map((c) => ({ value: c.id, label: c.name }))}
-                  addLabel="+ New category…"
-                  onChange={(v) => (v === NEW ? setPopup({ kind: "category" }) : set(step, { categoryId: v, subCategoryId: "", spareId: NEW, spec: {} }))}
-                />
-                <Choice
-                  label="Sub-category"
-                  value={p.subCategoryId}
-                  placeholder={p.categoryId ? "Choose the sub-category" : "Choose the category first"}
-                  disabled={!p.categoryId}
-                  options={subs.map((s) => ({ value: s.id, label: s.name }))}
-                  addLabel="+ New sub-category…"
-                  onChange={(v) => (v === NEW ? setPopup({ kind: "sub", categoryId: p.categoryId }) : set(step, { subCategoryId: v, spareId: NEW, spec: {} }))}
-                />
-                <Choice
-                  label="Inventory item"
-                  value={p.spareId}
-                  placeholder=""
-                  disabled={!p.subCategoryId}
-                  options={items.map((s) => ({ value: s.id, label: s.label }))}
-                  addLabel="+ New item"
-                  addFirst
-                  onChange={(v) => set(step, { spareId: v })}
-                />
-              </div>
 
-              {p.subCategoryId && p.spareId === NEW && (
-                <div className="flex flex-col gap-3 rounded-sm border border-border p-3">
-                  <TextField label="Name in the inventory" name="inv-name" maxLength={120} value={p.newName} onChange={(e) => set(step, { newName: e.target.value })} />
-                  {(sub?.fields.length ?? 0) > 0 ? (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {sub?.fields.map((f) =>
-                        f.type === "date" ? (
-                          <DateField
-                            key={f.key}
-                            label={f.label}
-                            name={`spec-${f.key}`}
-                            optional={!f.required}
-                            value={p.spec[f.key] ?? ""}
-                            onChange={(v) => set(step, { spec: { ...p.spec, [f.key]: v } })}
-                          />
-                        ) : (
-                          <TextField
-                            key={f.key}
-                            label={f.label}
-                            name={`spec-${f.key}`}
-                            optional={!f.required}
-                            inputMode={f.type === "number" ? "decimal" : undefined}
-                            maxLength={200}
-                            suffix={f.unit ? <span className="text-small text-text-3">{f.unit}</span> : undefined}
-                            value={p.spec[f.key] ?? ""}
-                            onChange={(e) => set(step, { spec: { ...p.spec, [f.key]: e.target.value } })}
-                          />
-                        ),
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-small text-text-3">{sub?.name ?? "This sub-category"} has no extra fields.</p>
-                  )}
-                </div>
-              )}
+                {p.subCategoryId && p.spareId === NEW && (
+                  <div className="flex flex-col gap-3 rounded-sm border border-border p-3">
+                    <FormText key={`name-${step}`} label="Name in the inventory" name={`picks.${step}.newName`} maxLength={120} />
+                    {(sub?.fields.length ?? 0) > 0 ? (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {sub?.fields.map((f) =>
+                          f.type === "date" ? (
+                            <FormDate key={`${step}-${f.key}`} label={f.label} name={`picks.${step}.spec.${f.key}`} optional={!f.required} />
+                          ) : (
+                            <FormText
+                              key={`${step}-${f.key}`}
+                              label={f.label}
+                              name={`picks.${step}.spec.${f.key}`}
+                              optional={!f.required}
+                              inputMode={f.type === "number" ? "decimal" : undefined}
+                              maxLength={200}
+                              suffix={f.unit ? <span className="text-small text-text-3">{f.unit}</span> : undefined}
+                            />
+                          ),
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-small text-text-3">{sub?.name ?? "This sub-category"} has no extra fields.</p>
+                    )}
+                  </div>
+                )}
 
-              {existing && (
-                <div className="flex flex-col gap-2 rounded-sm border border-border p-3 text-cell">
-                  <span>
-                    Stock of {existing.label}:{" "}
-                    <span className="font-medium tabular-nums">
-                      {existing.quantity.toLocaleString("en-IN")} → {(existing.quantity + l.accepted).toLocaleString("en-IN")}
+                {existing && (
+                  <div className="flex flex-col gap-2 rounded-sm border border-border p-3 text-cell">
+                    <span>
+                      Stock of {existing.label}:{" "}
+                      <span className="font-medium tabular-nums">
+                        {existing.quantity.toLocaleString("en-IN")} → {(existing.quantity + l.accepted).toLocaleString("en-IN")}
+                      </span>
                     </span>
-                  </span>
-                  {(sub?.fields.length ?? 0) > 0 && (
-                    <dl className="grid gap-x-4 gap-y-1 text-small sm:grid-cols-2">
-                      {sub?.fields.map((f) => (
-                        <div key={f.key} className="flex gap-2">
-                          <dt className="text-text-3">{f.label}</dt>
-                          <dd>{specDisplay(f, existing.specValues[f.key]) || "—"}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                </div>
-              )}
-              <p className="text-xs text-text-3">New categories and sub-categories also appear on the Categories page, for assets too.</p>
-            </>
-          )}
+                    {(sub?.fields.length ?? 0) > 0 && (
+                      <dl className="grid gap-x-4 gap-y-1 text-small sm:grid-cols-2">
+                        {sub?.fields.map((f) => (
+                          <div key={f.key} className="flex gap-2">
+                            <dt className="text-text-3">{f.label}</dt>
+                            <dd>{specDisplay(f, existing.specValues[f.key]) || "—"}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </div>
+                )}
+                <p className="text-xs text-text-3">New categories and sub-categories also appear on the Categories page, for assets too.</p>
+              </>
+            )}
 
-          {step === last && (
-            <table className="w-full text-cell">
-              <thead className="text-left text-xs text-text-3">
-                <tr>
-                  <th className="pb-1 font-normal">Item</th>
-                  <th className="pb-1 font-normal">Goes into</th>
-                  <th className="pb-1 text-right font-normal">Stock</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((x, i) => {
-                  const row = summaryRow(picks[i], x.accepted, lists);
-                  const d = poLine(x.poItemId);
-                  return (
-                    <tr key={x.id} className={cn("border-t border-border align-top", row.later && "text-text-3")}>
-                      <td className="py-1.5 pr-2">
-                        <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => setStep(i)}>
-                          {x.accepted} {d?.unit ?? ""} {d?.description ?? "—"}
-                        </button>
-                      </td>
-                      <td className="py-1.5 pr-2">
-                        {row.target}
-                        {row.place && !row.later && <span className="block text-xs text-text-3">{row.place}</span>}
-                      </td>
-                      <td className="py-1.5 text-right tabular-nums">{row.stock ?? (row.later ? "" : "new")}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
+            {step === last && (
+              <table className="w-full text-cell">
+                <thead className="text-left text-xs text-text-3">
+                  <tr>
+                    <th className="pb-1 font-normal">Item</th>
+                    <th className="pb-1 font-normal">Goes into</th>
+                    <th className="pb-1 text-right font-normal">Stock</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((x, i) => {
+                    const row = summaryRow(picks[i], x.accepted, lists);
+                    const d = poLine(x.poItemId);
+                    return (
+                      <tr key={x.id} className={cn("border-t border-border align-top", row.later && "text-text-3")}>
+                        <td className="py-1.5 pr-2">
+                          <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => go(i)}>
+                            {x.accepted} {d?.unit ?? ""} {d?.description ?? "—"}
+                          </button>
+                        </td>
+                        <td className="py-1.5 pr-2">
+                          {row.target}
+                          {row.place && !row.later && <span className="block text-xs text-text-3">{row.place}</span>}
+                        </td>
+                        <td className="py-1.5 text-right tabular-nums">{row.stock ?? (row.later ? "" : "new")}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
 
-        <DialogFooter>
-          {step === 0 ? (
-            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-              Cancel
-            </Button>
-          ) : (
-            <Button type="button" variant="ghost" onClick={() => (setError(null), setStep(step - 1))} disabled={pending}>
-              <ChevronLeft aria-hidden /> Back
-            </Button>
-          )}
-          {step < last ? (
-            <>
-              <Button type="button" variant="secondary" onClick={later}>
-                Later
+          <DialogFooter>
+            {step === 0 ? (
+              <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+                Cancel
               </Button>
-              <Button type="button" onClick={next}>
-                Next <ChevronRight aria-hidden />
+            ) : (
+              <Button type="button" variant="ghost" onClick={() => go(step - 1)} disabled={pending}>
+                <ChevronLeft aria-hidden /> Back
               </Button>
-            </>
-          ) : (
-            <Button type="button" loading={pending} disabled={toAdd === 0} onClick={save}>
-              <Boxes aria-hidden /> {toAdd === 1 ? "Add 1 item to the inventory" : `Add ${toAdd} items to the inventory`}
-            </Button>
-          )}
-        </DialogFooter>
+            )}
+            {step < last ? (
+              <>
+                <Button type="button" variant="secondary" onClick={later}>
+                  Later
+                </Button>
+                <Button type="button" onClick={() => void next()}>
+                  Next <ChevronRight aria-hidden />
+                </Button>
+              </>
+            ) : (
+              <Button type="button" loading={pending} disabled={toAdd === 0} onClick={() => void save()}>
+                <Boxes aria-hidden /> {toAdd === 1 ? "Add 1 item to the inventory" : `Add ${toAdd} items to the inventory`}
+              </Button>
+            )}
+          </DialogFooter>
+        </FormProvider>
       </DialogContent>
 
       {popup?.kind === "category" && (
@@ -777,7 +887,12 @@ export function InventoryDialog({
           onDone={(r) => {
             if (!r.id) return;
             onAdd({ categories: [{ id: r.id, name: r.name ?? "" }] });
-            set(step, { categoryId: r.id, subCategoryId: "", spareId: NEW, spec: {} });
+            set(step, {
+              categoryId: r.id,
+              subCategoryId: "",
+              spareId: NEW,
+              spec: {},
+            });
             // A new category has no sub-categories yet: add the first one now.
             setPopup({ kind: "sub", categoryId: r.id });
           }}
@@ -788,13 +903,32 @@ export function InventoryDialog({
           key={popup.categoryId}
           mode="procurement"
           sub={null}
-          category={lists.categories.find((c) => c.id === popup.categoryId) ?? { id: popup.categoryId, name: "the category" }}
-          save={(prev, formData) => addInventorySubCategory(popup.categoryId, prev, formData)}
+          category={
+            lists.categories.find((c) => c.id === popup.categoryId) ?? {
+              id: popup.categoryId,
+              name: "the category",
+            }
+          }
+          save={(v) => addInventorySubCategory(popup.categoryId, v)}
           onClose={() => setPopup(null)}
           onDone={(r) => {
             if (!r.id) return;
-            onAdd({ subCategories: [{ id: r.id, name: r.name ?? "", categoryId: popup.categoryId, fields: r.fields ?? [] }] });
-            set(step, { categoryId: popup.categoryId, subCategoryId: r.id, spareId: NEW, spec: {} });
+            onAdd({
+              subCategories: [
+                {
+                  id: r.id,
+                  name: r.name ?? "",
+                  categoryId: popup.categoryId,
+                  fields: r.fields ?? [],
+                },
+              ],
+            });
+            set(step, {
+              categoryId: popup.categoryId,
+              subCategoryId: r.id,
+              spareId: NEW,
+              spec: {},
+            });
             setPopup(null);
           }}
         />
@@ -839,35 +973,12 @@ function Choice({
   );
 }
 
-function Qty({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+function Qty({ label, invalid, ...input }: { label: string; invalid: boolean } & ComponentProps<"input">) {
   return (
     <label className="flex flex-col gap-1 text-xs text-text-3">
       {label}
-      <input inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value)} placeholder="0" className={cn(inputClass, "tabular-nums")} />
+      <input inputMode="numeric" placeholder="0" aria-invalid={invalid ? true : undefined} className={cn(inputClass, "tabular-nums")} {...input} />
     </label>
-  );
-}
-
-function CancelDialog({ code, pending, onClose, onConfirm }: { code: string; pending: boolean; onClose: () => void; onConfirm: (reason: string) => void }) {
-  const [reason, setReason] = useState("");
-  return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">Cancel {code}?</DialogTitle>
-          <DialogDescription>Nothing is added to the order or the inventory. Record it again if needed.</DialogDescription>
-        </DialogHeader>
-        <textarea aria-label="Why?" rows={3} maxLength={300} value={reason} placeholder="Why?" onChange={(e) => setReason(e.target.value)} className={cn(inputClass, "h-auto min-h-20 py-2")} />
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button type="button" variant="destructive" loading={pending} disabled={!reason.trim()} onClick={() => onConfirm(reason)}>
-            Cancel the receipt
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

@@ -43,6 +43,11 @@ AssetNXG is a facility and asset management system (CAFM / CMMS) sold to institu
 - **Supabase CLI:** local dev, migrations in the repo, `supabase gen types`.
 - **UI:**
   - Tailwind v4 + shadcn/ui (Radix), TanStack Table and Query, React Hook Form + Zod, Recharts, lucide-react, date-fns.
+  - **Forms (owner, 11-12-2026): every form uses React Hook Form.**
+    - The rules are one Zod schema in `src/lib/schemas/`, used by the form (`useZodForm`) and by its Server Action (which checks again; the database checks last).
+    - Fields are the wired ones in `src/components/form/fields.tsx` (`FormText`, `FormSelect`, `FormDate`, `FormTextarea`, `FormCheckbox`) inside `<FormProvider>`; each shows its own error. The server's answer goes to `setError("root.server")` and shows in `<FormRootError>`.
+    - Saving calls the same Server Action from the submit handler. Files are uploaded as before.
+    - A page that holds a form is wrapped in `FreshOnVisit` (a `layout.tsx` in its folder), or it comes back filled in.
   - Design tokens from the Claude Design canvas.
 - **Data in the browser (TanStack Query, owner 11-12-2026):**
   - Reads go through `GET /api/q/…` route handlers built with `apiRoute()` (`src/lib/query/route.ts`). They reuse the server loaders with the user's session, so RLS and the loaders' own rules apply; the browser never queries Supabase for data.

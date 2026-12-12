@@ -12,6 +12,7 @@ export function PasswordInput({
   className,
   describedBy,
   onCapsChange,
+  onBlur,
   ...input
 }: Omit<ComponentProps<"input">, "type"> & {
   id: string;
@@ -39,9 +40,12 @@ export function PasswordInput({
           aria-describedby={[describedBy, caps ? capsId : null].filter(Boolean).join(" ") || undefined}
           onKeyDown={readCaps}
           onKeyUp={readCaps}
-          onBlur={() => setCaps(false)}
           className={cn(inputClass, "h-11 pr-11", className)}
           {...input}
+          onBlur={(e) => {
+            setCaps(false);
+            onBlur?.(e);
+          }}
         />
         <button
           type="button"

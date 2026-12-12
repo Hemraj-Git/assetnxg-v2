@@ -1,10 +1,13 @@
 "use client";
 
+import { FormProvider, useWatch } from "react-hook-form";
+import { FormRootError, FormTextarea, useFieldError } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { evaluationSchema, type EvaluationValues } from "@/lib/schemas/procurement-forms";
 import { useState, useTransition } from "react";
 import { Pencil, Star, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FormMessage, inputClass } from "@/components/ui/field";
 import { daysBetween, formatDate, todayIso } from "@/lib/dates";
 import { saveEvaluation } from "@/lib/payment-actions";
 import { CRITERIA, CRITERION_LABEL, criteriaFor, lowCriteria, ratingAverage, type Criterion, type Ratings } from "@/lib/payments";
@@ -148,86 +151,80 @@ function EvaluationDialog({
   onClose: () => void;
   onDone: (n: Notice) => void;
 }) {
-  const [ratings, setRatings] = useState<Partial<Ratings>>(evaluation?.ratings ?? {});
-  const [remarks, setRemarks] = useState(evaluation?.remarks ?? "");
-  const [tried, setTried] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
   const criteria = criteriaFor(hasEarlier);
+  const [schema] = useState(() => evaluationSchema(criteria));
+  const form = useZodForm<EvaluationValues>(schema, {
+    ratings: Object.fromEntries(Object.entries(evaluation?.ratings ?? {}).filter(([, n]) => typeof n === "number")) as Record<string, number>,
+    remarks: evaluation?.remarks ?? "",
+  });
+  const [pending, start] = useTransition();
+  const ratings = (useWatch({ control: form.control, name: "ratings" }) ?? {}) as Partial<Ratings>;
   const all = criteria.every((c) => ratings[c]);
   // Past Performance is empty when there is no earlier evaluation.
-  const complete = { ...ratings, past_performance: hasEarlier ? (ratings.past_performance ?? null) : null } as Ratings;
+  const complete = (r: Partial<Ratings>) => ({ ...r, past_performance: hasEarlier ? (r.past_performance ?? null) : null }) as Ratings;
+  const submit = form.handleSubmit((v) => {
+    form.clearErrors("root.server");
+    start(async () => {
+      const r = await saveEvaluation(po.id, complete(v.ratings as Partial<Ratings>), v.remarks);
+      if (r.error) form.setError("root.server", { message: r.error });
+      else onDone(r);
+    });
+  });
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">
-            {evaluation ? "Correct the evaluation of" : "Evaluate"} {po.vendorName}
-          </DialogTitle>
-          <DialogDescription>{po.code} · 1 is poor, 5 is excellent. Every criterion and the remarks are needed.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          {criteria.map((c) => (
-            <fieldset key={c} className="flex flex-col gap-1.5">
-              <legend className="text-[13px] font-medium">{CRITERION_LABEL[c]}</legend>
-              {known[c] && <p className="text-xs text-text-3">{known[c]}</p>}
-              <div className="flex gap-1.5">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <label
-                    key={n}
-                    className={cn(
-                      "flex size-10 cursor-pointer items-center justify-center rounded-sm border text-cell font-medium has-focus-visible:ring-2 has-focus-visible:ring-primary",
-                      ratings[c] === n ? "border-primary bg-primary-weak text-primary-ink" : "border-border-strong text-text-2 hover:bg-sunken",
-                    )}
-                  >
-                    <input type="radio" name={`ev-${c}`} value={n} checked={ratings[c] === n} onChange={() => setRatings((r) => ({ ...r, [c]: n }))} className="sr-only" aria-label={`${CRITERION_LABEL[c]}: ${n} of 5`} />
-                    {n}
-                  </label>
-                ))}
-              </div>
-              {tried && !ratings[c] && <p className="text-xs font-medium text-danger">Rate it from 1 to 5.</p>}
-            </fieldset>
-          ))}
-          {!hasEarlier && <p className="text-xs text-text-3">Past Performance isn&apos;t asked: this is the vendor&apos;s first evaluation here.</p>}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="ev-remarks" className="text-[13px] font-medium">
-              Remarks
-            </label>
-            <textarea
-              id="ev-remarks"
-              rows={3}
-              maxLength={1000}
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-              aria-invalid={tried && !remarks.trim() ? true : undefined}
-              className={cn(inputClass, "h-auto py-2")}
-            />
-            {tried && !remarks.trim() && <p className="text-xs font-medium text-danger">Write your remarks.</p>}
+        <FormProvider {...form}>
+          <DialogHeader>
+            <DialogTitle className="text-card-title">
+              {evaluation ? "Correct the evaluation of" : "Evaluate"} {po.vendorName}
+            </DialogTitle>
+            <DialogDescription>{po.code} · 1 is poor, 5 is excellent. Every criterion and the remarks are needed.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <FormRootError />
+            {criteria.map((c) => (
+              <RatingRow key={c} criterion={c} fact={known[c]} value={ratings[c]} onPick={(n) => form.setValue(`ratings.${c}`, n, { shouldValidate: true })} />
+            ))}
+            {!hasEarlier && <p className="text-xs text-text-3">Past Performance isn&apos;t asked: this is the vendor&apos;s first evaluation here.</p>}
+            <FormTextarea label="Remarks" name="remarks" rows={3} maxLength={1000} />
+            {all && <p className="text-small text-text-2 tabular-nums">Average: {ratingAverage(complete(ratings)).toFixed(2)} of 5</p>}
           </div>
-          {all && <p className="text-small text-text-2 tabular-nums">Average: {ratingAverage(complete).toFixed(2)} of 5</p>}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            onClick={() => {
-              setTried(true);
-              if (!all || !remarks.trim()) return;
-              start(async () => {
-                const r = await saveEvaluation(po.id, complete, remarks);
-                if (r.error) setError(r.error);
-                else onDone(r);
-              });
-            }}
-          >
-            Save the evaluation
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+              Back
+            </Button>
+            <Button type="button" loading={pending} onClick={() => void submit()}>
+              Save the evaluation
+            </Button>
+          </DialogFooter>
+        </FormProvider>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** One criterion rated 1 to 5, with its own problem under it. */
+function RatingRow({ criterion: c, fact, value, onPick }: { criterion: Criterion; fact?: string; value?: number | null; onPick: (n: number) => void }) {
+  const error = useFieldError(`ratings.${c}`);
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="text-[13px] font-medium">{CRITERION_LABEL[c]}</legend>
+      {fact && <p className="text-xs text-text-3">{fact}</p>}
+      <div className="flex gap-1.5">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <label
+            key={n}
+            className={cn(
+              "flex size-10 cursor-pointer items-center justify-center rounded-sm border text-cell font-medium has-focus-visible:ring-2 has-focus-visible:ring-primary",
+              value === n ? "border-primary bg-primary-weak text-primary-ink" : "border-border-strong text-text-2 hover:bg-sunken",
+            )}
+          >
+            <input type="radio" name={`ev-${c}`} value={n} checked={value === n} onChange={() => onPick(n)} className="sr-only" aria-label={`${CRITERION_LABEL[c]}: ${n} of 5`} />
+            {n}
+          </label>
+        ))}
+      </div>
+      {error && <p className="text-xs font-medium text-danger">{error}</p>}
+    </fieldset>
   );
 }

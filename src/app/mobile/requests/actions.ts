@@ -5,6 +5,8 @@ import { requireMember } from "@/lib/auth";
 import { SLA_PRIORITIES, type SlaPriority } from "@/lib/categories";
 import { plainDbError } from "@/lib/db-errors";
 import { isEvidencePath } from "@/lib/evidence";
+import { firstIssue } from "@/lib/schemas/common";
+import { fieldRequestSchema } from "@/lib/schemas/request";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
 import { requestModule } from "@/lib/service-requests";
 
@@ -24,15 +26,22 @@ export async function raiseFieldRequest(input: {
 }): Promise<{ error: string | null; id: string | null; code: string | null }> {
   const { ctx, supabase } = await requireMember();
   const no = (error: string) => ({ error, id: null, code: null });
-  if (input.kind !== "maintenance" && input.kind !== "housekeeping") return no("Choose Maintenance or Housekeeping.");
-  if (!ctx.modules.includes(requestModule(input.kind))) return no(TRY_AGAIN);
+  // The same rules as the forms (src/lib/schemas/request.ts).
+  const checked = fieldRequestSchema().safeParse({
+    kind: input.kind,
+    roomId: String(input.roomId ?? ""),
+    assetId: String(input.assetId ?? ""),
+    priority: (SLA_PRIORITIES as readonly string[]).includes(input.priority) ? input.priority : "medium",
+    title: String(input.title ?? ""),
+    description: String(input.description ?? ""),
+  });
+  if (!checked.success) return no(firstIssue(checked.error));
+  if (!ctx.modules.includes(requestModule(checked.data.kind))) return no(TRY_AGAIN);
   if (!isId(input.roomId)) return no("Choose the room.");
   if (input.assetId && !isId(input.assetId)) return no("Choose the equipment from the list.");
-  const description = input.description.trim();
-  if (!description) return no("Describe the problem.");
-  if (description.length > 2000) return no("Keep the description under 2,000 characters.");
-  const title = input.title.trim().slice(0, 160);
-  const priority = (SLA_PRIORITIES as readonly string[]).includes(input.priority) ? (input.priority as SlaPriority) : "medium";
+  const description = checked.data.description.trim();
+  const title = checked.data.title.trim();
+  const priority: SlaPriority = checked.data.priority;
   const photos = (Array.isArray(input.photos) ? input.photos : []).slice(0, 3);
   if (!photos.every((p) => isEvidencePath(p, ctx.brand.id))) return no("Take the photos again.");
 
@@ -40,9 +49,9 @@ export async function raiseFieldRequest(input: {
     .from("service_requests")
     .insert({
       organization_id: ctx.brand.id,
-      kind: input.kind,
+      kind: checked.data.kind,
       room_id: input.roomId,
-      asset_id: input.kind === "maintenance" && input.assetId ? input.assetId : null,
+      asset_id: checked.data.kind === "maintenance" && input.assetId ? input.assetId : null,
       title,
       description,
       priority,

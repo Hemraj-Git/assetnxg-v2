@@ -3,9 +3,21 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireAdmin, type AppRole } from "@/lib/auth";
-import { daysBetween, parseDisplayDate, todayIso } from "@/lib/dates";
+import { parseDisplayDate, todayIso } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, ok, optionalId, text, type ActionState } from "@/lib/form-actions";
+import { firstIssue } from "@/lib/schemas/common";
+import {
+  departmentSchema,
+  editPersonSchema,
+  inviteSchema,
+  standInSchema,
+  type DepartmentValues,
+  type DesignationValues,
+  type EditPersonValues,
+  type InviteValues,
+  type StandInValues,
+} from "@/lib/schemas/people";
+import { TRY_AGAIN, fail, ok, type ActionState } from "@/lib/form-actions";
 import { parseAssignableRoles, roleGroupsFor, roleSummary } from "@/lib/roles";
 import { requestOrigin } from "@/lib/request-origin";
 import { deliverSignInDetails, noticeAddedToOrg } from "@/lib/sign-in-details";
@@ -19,16 +31,10 @@ import { cleanDesignationName, designationNameProblem, mergeRoles, parseDesignat
 
 export type { ActionState };
 
-// ───────────── People ─────────────
+/** A picker's value: "" → null, an id → the id, anything else → undefined. */
+const idOrNull = (v: string): string | null | undefined => (v ? (z.uuid().safeParse(v).success ? v : undefined) : null);
 
-const inviteSchema = z.object({
-  email: z.email("Enter a valid email address.").transform((e) => e.toLowerCase()),
-  full_name: z.string().min(1, "Enter the person's name.").max(120, "Keep the name under 120 characters."),
-  phone: z
-    .string()
-    .max(20, "Keep the phone number under 20 characters.")
-    .regex(/^[+\d\s()-]*$/, "Use digits, spaces and + ( ) - only."),
-});
+// ───────────── People ─────────────
 
 /** `account`: the new sign-in details, shown once in a modal. */
 export type PersonResult = ActionState & { account?: AccountDetails };
@@ -39,21 +45,21 @@ export type PersonResult = ActionState & { account?: AccountDetails };
  * the sign-in details are emailed and shown once to the Admin in a modal,
  * and they choose their own password at the first sign-in.
  */
-export async function invitePerson(_prev: PersonResult, formData: FormData): Promise<PersonResult> {
+export async function invitePerson(input: InviteValues): Promise<PersonResult> {
   const { ctx, supabase } = await requireAdmin();
 
-  const parsed = inviteSchema.safeParse({
-    email: text(formData, "email"),
-    full_name: text(formData, "full_name"),
-    phone: text(formData, "phone"),
-  });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
+  // The same rules as the dialog (src/lib/schemas/people.ts).
+  const checked = inviteSchema.safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const parsed = {
+    data: { email: checked.data.email.trim().toLowerCase(), full_name: checked.data.fullName.trim(), phone: checked.data.phone.trim() },
+  };
 
-  const roles = parseAssignableRoles(formData.getAll("roles"), ctx.modules);
+  const roles = parseAssignableRoles(checked.data.roles, ctx.modules);
   if (roles.length === 0) return fail("Choose at least one role.");
-  const department = optionalId(formData, "department_id");
+  const department = idOrNull(checked.data.departmentId);
   if (department === undefined) return fail("Choose a department from the list.");
-  const title = parseDesignationChoice(text(formData, "designation_id"), text(formData, "new_designation"));
+  const title = parseDesignationChoice(checked.data.designationId, checked.data.newDesignation);
   if ("error" in title) return fail(title.error);
 
   const add = () =>
@@ -190,7 +196,7 @@ async function setDesignationByEmail(
 }
 
 /** Change a person's designation, roles and department. Your own roles can't change. */
-export async function updatePerson(membershipId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function updatePerson(membershipId: string, input: EditPersonValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (!z.uuid().safeParse(membershipId).success) return fail(TRY_AGAIN);
 
@@ -204,19 +210,22 @@ export async function updatePerson(membershipId: string, _prev: ActionState, for
   if (current.error) return fail(TRY_AGAIN);
   if (!current.data) return fail("This person is no longer in the organisation. Refresh the page.");
 
-  const department = optionalId(formData, "department_id");
+  const isMe = current.data.user_id === ctx.user.id;
+  // The same rules as the dialog (src/lib/schemas/people.ts).
+  const checked = editPersonSchema(isMe).safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const department = idOrNull(checked.data.departmentId);
   if (department === undefined) return fail("Choose a department from the list.");
 
-  const choice = parseDesignationChoice(text(formData, "designation_id"), text(formData, "new_designation"));
+  const choice = parseDesignationChoice(checked.data.designationId, checked.data.newDesignation);
   if ("error" in choice) return fail(choice.error);
   const title = await resolveDesignation(supabase, ctx.brand.id, choice.choice);
   if ("error" in title) return fail(title.error);
 
-  const isMe = current.data.user_id === ctx.user.id;
   const offered = roleGroupsFor(ctx.modules).flatMap((g) => g.roles.map((r) => r.role));
   const roles = isMe
     ? current.data.roles
-    : mergeRoles(parseAssignableRoles(formData.getAll("roles"), ctx.modules), current.data.roles, offered);
+    : mergeRoles(parseAssignableRoles(checked.data.roles, ctx.modules), current.data.roles, offered);
   if (roles.length === 0) return fail("Choose at least one role.");
 
   const { error } = await supabase
@@ -290,22 +299,17 @@ export async function resendInvite(userId: string): Promise<PersonResult> {
 // ───────────── Stand-ins (approvers on leave) ─────────────
 
 /** Someone approves in this person's place between two dates (06 §B). */
-export async function addStandIn(fromUserId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function addStandIn(fromUserId: string, input: StandInValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
-  const toUserId = text(formData, "to_user_id");
   if (!z.uuid().safeParse(fromUserId).success) return fail(TRY_AGAIN);
+  // The same rules as the dialog (src/lib/schemas/people.ts).
+  const checked = standInSchema(todayIso(ctx.timeZone)).safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const toUserId = checked.data.toUserId;
   if (!z.uuid().safeParse(toUserId).success) return fail("Choose who stands in.");
-
-  const startsOn = parseDisplayDate(text(formData, "starts_on"));
-  const endsOn = parseDisplayDate(text(formData, "ends_on"));
-  if (!startsOn) return fail("Enter the first day as DD-MM-YYYY.");
-  if (!endsOn) return fail("Enter the last day as DD-MM-YYYY.");
-  if (daysBetween(startsOn, endsOn) < 0) return fail("The last day is before the first day.");
-  if (daysBetween(startsOn, endsOn) > 366) return fail("A stand-in can cover up to a year. Choose a shorter period.");
-  if (daysBetween(todayIso(ctx.timeZone), endsOn) < 0) return fail("The last day has already passed.");
-
-  const reason = text(formData, "reason");
-  if (reason.length > 200) return fail("Keep the reason under 200 characters.");
+  const startsOn = parseDisplayDate(checked.data.startsOn.trim())!;
+  const endsOn = parseDisplayDate(checked.data.endsOn.trim())!;
+  const reason = checked.data.reason.trim();
 
   const { error } = await supabase.from("approval_delegations").insert({
     organization_id: ctx.brand.id,
@@ -341,10 +345,10 @@ export async function removeStandIn(id: string): Promise<ActionState> {
 // ───────────── Designations ─────────────
 
 /** Add (id = null) or rename a designation on the client's list. */
-export async function saveDesignation(id: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function saveDesignation(id: string | null, input: DesignationValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (id !== null && !z.uuid().safeParse(id).success) return fail(TRY_AGAIN);
-  const name = cleanDesignationName(text(formData, "name"));
+  const name = cleanDesignationName(String(input?.name ?? ""));
   const problem = designationNameProblem(name);
   if (problem) return fail(problem);
   const duplicate = `“${name}” is already on the list.`;
@@ -375,24 +379,18 @@ export async function deleteDesignation(id: string): Promise<ActionState> {
 
 // ───────────── Departments ─────────────
 
-const departmentSchema = z.object({
-  name: z.string().min(1, "Enter the department's name.").max(80, "Keep the name under 80 characters."),
-  description: z.string().max(500, "Keep the description under 500 characters."),
-});
-
 /** Add (id = null) or edit a department. */
-export async function saveDepartment(id: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function saveDepartment(id: string | null, input: DepartmentValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (id !== null && !z.uuid().safeParse(id).success) return fail(TRY_AGAIN);
 
-  const parsed = departmentSchema.safeParse({
-    name: text(formData, "name"),
-    description: text(formData, "description"),
-  });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
+  // The same rules as the dialog (src/lib/schemas/people.ts).
+  const checked = departmentSchema.safeParse(input);
+  if (!checked.success) return fail(firstIssue(checked.error));
+  const parsed = { data: { name: checked.data.name.trim(), description: checked.data.description.trim() } };
 
-  const parent = optionalId(formData, "parent_id");
-  const head = optionalId(formData, "head_user_id");
+  const parent = idOrNull(checked.data.parentId);
+  const head = idOrNull(checked.data.headUserId);
   if (parent === undefined || head === undefined) return fail("Choose from the lists.");
 
   const values = {

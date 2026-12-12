@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { isConsoleRequest } from "@/lib/auth";
 import { CAPTCHA_MESSAGE, captchaToken, isCaptchaError } from "@/lib/captcha";
-import { passwordAcceptable } from "@/lib/password-rules";
+import { changePasswordSchema, newPasswordSchema } from "@/lib/schemas/auth";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -57,8 +57,9 @@ export async function setPassword(_prev: PasswordState, formData: FormData): Pro
   const person = await signedInPerson();
   if (!person) return { error: "This link has expired. Ask for a new one.", success: null };
 
-  if (!passwordAcceptable(password, person)) return { error: "The password doesn't meet all the points listed.", success: null };
-  if (password !== confirm) return { error: "The two passwords don't match.", success: null };
+  // The same rules as the form (src/lib/schemas/auth.ts).
+  const checked = newPasswordSchema(person).safeParse({ password, confirm });
+  if (!checked.success) return { error: checked.error.issues[0]?.message ?? "The password doesn't meet all the points listed.", success: null };
 
   const { error } = await person.supabase.auth.updateUser({ password });
   if (error) return { error: authError(error.code, error.message), success: null };
@@ -75,10 +76,9 @@ export async function changePassword(_prev: PasswordState, formData: FormData): 
   const person = await signedInPerson();
   if (!person?.email) return { error: "Your session has ended. Sign in again.", success: null };
 
-  if (!current) return { error: "Enter your current password.", success: null };
-  if (!passwordAcceptable(password, person)) return { error: "The new password doesn't meet all the points listed.", success: null };
-  if (password !== confirm) return { error: "The two new passwords don't match.", success: null };
-  if (password === current) return { error: "Choose a password different from your current one.", success: null };
+  // The same rules as the form (src/lib/schemas/auth.ts).
+  const checked = changePasswordSchema(person).safeParse({ current, password, confirm });
+  if (!checked.success) return { error: checked.error.issues[0]?.message ?? "Check the passwords.", success: null };
 
   // Prove the current password with a throwaway client that stores nothing,
   // then end that extra session at once (scope "local" revokes only it).

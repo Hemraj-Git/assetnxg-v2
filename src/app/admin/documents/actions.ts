@@ -5,15 +5,14 @@ import { requireAdmin } from "@/lib/auth";
 import { plainDbError } from "@/lib/db-errors";
 import {
   ACCEPTED_FILES,
-  DOC_TYPES,
   MAX_FILE_NAME,
-  MAX_TITLE,
   checkFile,
   fileTypeOf,
   isDocumentPath,
-  type DocumentType,
 } from "@/lib/documents";
-import { TRY_AGAIN, fail, isId, ok, text, type ActionState } from "@/lib/form-actions";
+import { firstIssue } from "@/lib/schemas/common";
+import { documentSchema, type DocumentValues } from "@/lib/schemas/document";
+import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions";
 
 // Documents library (Admins only). Files go from the browser straight to the
 // private "documents" bucket with a one-time signed upload link, so large
@@ -45,44 +44,35 @@ export async function prepareUpload(file: { name: string; type: string; size: nu
   return { error: null, path, url: data.signedUrl, contentType };
 }
 
-function readLinks(formData: FormData, name: string): string[] | null {
-  const ids = [...new Set(formData.getAll(name).filter((v): v is string => typeof v === "string" && v !== ""))];
-  return ids.every(isId) ? ids : null;
-}
-
-function readDetails(formData: FormData): { title: string; docType: DocumentType } | string {
-  const title = text(formData, "title");
-  if (!title) return "Give the document a title.";
-  if (title.length > MAX_TITLE) return `Keep the title under ${MAX_TITLE} characters.`;
-  const docType = text(formData, "doc_type") as DocumentType;
-  if (!DOC_TYPES.includes(docType)) return "Choose what kind of document it is.";
-  return { title, docType };
-}
+const links = (ids: readonly string[]): string[] | null => {
+  const unique = [...new Set(ids.filter((v) => v !== ""))];
+  return unique.every(isId) ? unique : null;
+};
 
 /** Step 2: save the document (new: after the file is uploaded), or edit its
  *  title, type and asset / contract links (id). Spare links are set when
  *  uploading from a spare, and changed from the spare's page. */
-export async function saveDocument(id: string | null, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function saveDocument(id: string | null, input: DocumentValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (id !== null && !isId(id)) return fail(TRY_AGAIN);
 
-  const details = readDetails(formData);
-  if (typeof details === "string") return fail(details);
-  const assetIds = readLinks(formData, "asset_ids");
-  const contractIds = readLinks(formData, "contract_ids");
+  // The same rules as the dialog (src/lib/schemas/document.ts).
+  const parsed = documentSchema(id === null).safeParse(input);
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  const details = { title: parsed.data.title.trim(), docType: parsed.data.docType };
+  const assetIds = links(parsed.data.assetIds);
+  const contractIds = links(parsed.data.contractIds);
   if (!assetIds || !contractIds) return fail("Choose assets and contracts from the lists.");
-  if (assetIds.length > 2000) return fail("A document can be linked to up to 2,000 assets.");
-  if (contractIds.length > 200) return fail("A document can be linked to up to 200 contracts.");
 
   const values = { title: details.title, doc_type: details.docType, asset_ids: assetIds, contract_ids: contractIds };
 
   if (id === null) {
-    const path = text(formData, "file_path");
-    const fileName = text(formData, "file_name");
+    const path = parsed.data.filePath.trim();
+    const fileName = parsed.data.fileName.trim();
     if (!isDocumentPath(path, ctx.brand.id)) return fail("Choose the file to upload.");
     if (!fileName || fileName.length > MAX_FILE_NAME) return fail("Rename the file to something shorter, then choose it again.");
-    const spareIds = readLinks(formData, "spare_ids");
-    if (!spareIds || spareIds.length > 500) return fail("Choose spares from the list.");
+    const spareIds = links(parsed.data.spareIds);
+    if (!spareIds) return fail("Choose spares from the list.");
 
     const { data, error } = await supabase
       .from("documents")

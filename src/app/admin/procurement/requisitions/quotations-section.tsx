@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { ReasonDialog } from "@/components/form/reason-dialog";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { BadgeCheck, Pencil, Plus, Send, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { inputClass } from "@/components/ui/field";
 import { formatDate, todayIso } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
 import { vendorRatingText } from "@/lib/payments";
@@ -360,63 +359,3 @@ function Row({
   );
 }
 
-function ReasonDialog({
-  title,
-  description,
-  label,
-  placeholder,
-  required,
-  button,
-  destructive,
-  pending,
-  onClose,
-  onConfirm,
-}: {
-  title: string;
-  description: string;
-  label: string;
-  placeholder?: string;
-  required?: boolean;
-  button: string;
-  destructive?: boolean;
-  pending: boolean;
-  onClose: () => void;
-  onConfirm: (reason: string) => void;
-}) {
-  const [reason, setReason] = useState("");
-  const [tried, setTried] = useState(false);
-  const missing = Boolean(required) && !reason.trim();
-  return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="reason" className="text-[13px] font-medium">
-            {label}
-          </label>
-          <textarea id="reason" rows={3} maxLength={500} value={reason} placeholder={placeholder} onChange={(e) => setReason(e.target.value)} aria-invalid={tried && missing ? true : undefined} className={cn(inputClass, "h-auto min-h-20 py-2")} />
-          {tried && missing && <p className="text-xs font-medium text-danger">Say why, for the record.</p>}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant={destructive ? "destructive" : "default"}
-            loading={pending}
-            onClick={() => {
-              setTried(true);
-              if (!missing) onConfirm(reason);
-            }}
-          >
-            {button}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}

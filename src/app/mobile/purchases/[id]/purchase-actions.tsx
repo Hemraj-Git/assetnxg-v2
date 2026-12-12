@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Check, CircleCheck, Pencil, Send, Undo2, X } from "lucide-react";
-import { BottomSheet, Button, ButtonLink, Card, TextAreaField, Toast } from "@/components/field";
+import { Button, ButtonLink, Card, Toast } from "@/components/field";
+import { PhoneReasonSheet } from "@/components/form/phone-reason-sheet";
 import { sendBackText, type ApprovalStage } from "@/lib/procurement";
 import { decideApproval, submitRequisition, withdrawRequisition, type Decision } from "@/lib/requisition-actions";
 
@@ -36,8 +37,6 @@ export function PurchaseActions({
   canWithdraw: boolean;
 }) {
   const [sheet, setSheet] = useState<Decision | "withdraw" | null>(null);
-  const [remarks, setRemarks] = useState("");
-  const [tried, setTried] = useState(false);
   const [toast, setToast] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [busy, start] = useTransition();
   // Once decided (or sent, or withdrawn), the buttons go at once and the page
@@ -52,15 +51,9 @@ export function PurchaseActions({
     router.refresh();
   };
 
-  const open = (s: Decision | "withdraw") => {
-    setRemarks("");
-    setTried(false);
-    setSheet(s);
-  };
-  const confirm = () => {
+  const open = (s: Decision | "withdraw") => setSheet(s);
+  const confirm = (remarks: string) => {
     if (!sheet) return;
-    setTried(true);
-    if (SHEET[sheet].required && !remarks.trim()) return;
     const s = sheet;
     start(async () => {
       const r = s === "withdraw" ? await withdrawRequisition(id, remarks) : await decideApproval(approvalId!, s, remarks);
@@ -131,23 +124,18 @@ export function PurchaseActions({
       </div>
 
       {t ? (
-        <BottomSheet title={`${t.title} ${code}`} onClose={() => !busy && setSheet(null)} preventClose={busy}>
-          <div className="flex flex-col gap-4">
-            <TextAreaField
-              label={t.label}
-              required={t.required}
-              rows={3}
-              maxLength={1000}
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-              hint={t.hint}
-              error={tried && t.required && !remarks.trim() ? "Say why, so they know what to change." : undefined}
-            />
-            <Button variant={sheet === "reject" || sheet === "withdraw" ? "destructive" : "primary"} loading={busy} onClick={confirm}>
-              {t.button}
-            </Button>
-          </div>
-        </BottomSheet>
+        <PhoneReasonSheet
+          key={sheet}
+          title={`${t.title} ${code}`}
+          label={t.label}
+          hint={t.hint}
+          required={t.required}
+          button={t.button}
+          destructive={sheet === "reject" || sheet === "withdraw"}
+          busy={busy}
+          onClose={() => setSheet(null)}
+          onConfirm={confirm}
+        />
       ) : null}
 
       {toast ? (

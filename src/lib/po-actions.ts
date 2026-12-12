@@ -5,6 +5,8 @@ import { requireProcurementDesk } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
+import { firstIssue } from "@/lib/schemas/common";
+import { poChangeSchema, poSentSchema } from "@/lib/schemas/procurement-forms";
 import { DELIVERY_METHODS, PAYMENT_MODES, VENDOR_UPDATE_KINDS, type VendorUpdateKind } from "@/lib/procurement";
 
 // Purchase orders (owner's workflow, 24-11-2026), from the desk. The
@@ -56,17 +58,18 @@ export async function decidePurchaseOrder(approvalId: string, decision: PoDecisi
 export async function updatePurchaseOrder(input: { id: string; deliverBy: string; address: string; terms: string; notes: string }): Promise<PoResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if (!isId(input.id)) return fail(TRY_AGAIN);
-  let deliverBy: string | null = null;
-  if (String(input.deliverBy ?? "").trim()) {
-    deliverBy = parseDisplayDate(String(input.deliverBy).trim());
-    if (!deliverBy) return fail("Enter the delivery date as DD-MM-YYYY.");
-  }
-  const address = String(input.address ?? "").trim();
-  const terms = String(input.terms ?? "").trim();
-  const notes = String(input.notes ?? "").trim();
-  if (address.length > 500) return fail("Keep the address under 500 characters.");
-  if (terms.length > 5000) return fail("Keep the terms under 5,000 characters.");
-  if (notes.length > 2000) return fail("Keep the notes under 2,000 characters.");
+  // The same rules as the form (src/lib/schemas/procurement-forms.ts).
+  const parsed = poChangeSchema.safeParse({
+    deliverBy: String(input.deliverBy ?? ""),
+    address: String(input.address ?? ""),
+    terms: String(input.terms ?? ""),
+    notes: String(input.notes ?? ""),
+  });
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  const deliverBy = parsed.data.deliverBy.trim() ? parseDisplayDate(parsed.data.deliverBy.trim()) : null;
+  const address = parsed.data.address.trim();
+  const terms = parsed.data.terms.trim();
+  const notes = parsed.data.notes.trim();
   const { error } = await supabase.rpc("update_purchase_order", {
     p_org: ctx.brand.id,
     p_po: input.id,
@@ -84,9 +87,9 @@ export async function updatePurchaseOrder(input: { id: string; deliverBy: string
 export async function issuePurchaseOrder(id: string, sentTo: string): Promise<PoResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if (!isId(id)) return fail(TRY_AGAIN);
-  const to = String(sentTo ?? "").trim();
-  if (!to) return fail("Say who it was sent to, e.g. the vendor's email.");
-  if (to.length > 300) return fail("Keep it under 300 characters.");
+  const parsed = poSentSchema.safeParse({ sentTo: String(sentTo ?? "") });
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+  const to = parsed.data.sentTo.trim();
   const { error } = await supabase.rpc("issue_purchase_order", { p_org: ctx.brand.id, p_po: id, p_sent_to: to });
   if (error) return fail(plainDbError(error, TRY_AGAIN));
   refresh();

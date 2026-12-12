@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Check, CircleCheck, Undo2, X } from "lucide-react";
-import { BottomSheet, Button, Card, TextAreaField, Toast } from "@/components/field";
+import { Button, Card, Toast } from "@/components/field";
+import { PhoneReasonSheet } from "@/components/form/phone-reason-sheet";
 import { decidePayment } from "@/lib/payment-actions";
 
 type Decision = "approve" | "send_back" | "reject";
@@ -15,8 +16,6 @@ const SHEET: Record<Decision, { title: string; label: string; button: string; re
 
 export function PaymentDecision({ code, approvalId, amount, vendor }: { code: string; approvalId: string; amount: string; vendor: string }) {
   const [sheet, setSheet] = useState<Decision | null>(null);
-  const [remarks, setRemarks] = useState("");
-  const [tried, setTried] = useState(false);
   const [toast, setToast] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [busy, start] = useTransition();
   // Once decided, the buttons go at once (a second tap would fail) and the
@@ -24,11 +23,7 @@ export function PaymentDecision({ code, approvalId, amount, vendor }: { code: st
   const [decided, setDecided] = useState<string | null>(null);
   const router = useRouter();
   const t = sheet ? SHEET[sheet] : null;
-  const open = (d: Decision) => {
-    setRemarks("");
-    setTried(false);
-    setSheet(d);
-  };
+  const open = (d: Decision) => setSheet(d);
   return (
     <>
       {decided ? (
@@ -52,41 +47,32 @@ export function PaymentDecision({ code, approvalId, amount, vendor }: { code: st
         </div>
       )}
       {sheet && t ? (
-        <BottomSheet title={`${t.title} ${code}`} onClose={() => !busy && setSheet(null)} preventClose={busy}>
-          <div className="flex flex-col gap-4">
+        <PhoneReasonSheet
+          key={sheet}
+          title={`${t.title} ${code}`}
+          intro={
             <p className="m-0 text-base">
               {amount} to {vendor}
             </p>
-            <TextAreaField
-              label={t.label}
-              required={t.required}
-              rows={3}
-              maxLength={1000}
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-              hint={t.hint}
-              error={tried && t.required && !remarks.trim() ? "Say why, so they know what to change." : undefined}
-            />
-            <Button
-              variant={sheet === "reject" ? "destructive" : "primary"}
-              loading={busy}
-              onClick={() => {
-                setTried(true);
-                if (t.required && !remarks.trim()) return;
-                start(async () => {
-                  const r = await decidePayment(approvalId, sheet, remarks);
-                  if (r.error) return setToast({ tone: "error", text: r.error });
-                  setSheet(null);
-                  setToast(null);
-                  setDecided(r.success ?? "Done.");
-                  router.refresh();
-                });
-              }}
-            >
-              {t.button}
-            </Button>
-          </div>
-        </BottomSheet>
+          }
+          label={t.label}
+          hint={t.hint}
+          required={t.required}
+          button={t.button}
+          destructive={sheet === "reject"}
+          busy={busy}
+          onClose={() => setSheet(null)}
+          onConfirm={(remarks) =>
+            start(async () => {
+              const r = await decidePayment(approvalId, sheet, remarks);
+              if (r.error) return setToast({ tone: "error", text: r.error });
+              setSheet(null);
+              setToast(null);
+              setDecided(r.success ?? "Done.");
+              router.refresh();
+            })
+          }
+        />
       ) : null}
       {toast ? (
         <div className="pointer-events-none fixed inset-x-3 bottom-[calc(24px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-[456px]">

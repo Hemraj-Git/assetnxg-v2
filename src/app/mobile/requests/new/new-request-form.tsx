@@ -2,11 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { FormProvider, useWatch } from "react-hook-form";
+import { useFieldError } from "@/components/form/fields";
+import { PhoneSelect, PhoneText, PhoneTextArea } from "@/components/form/phone-fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { DoorOpen, Lock, Search, Send, Sparkles, Wrench } from "lucide-react";
-import { Button, Card, PhotoCapture, PriorityPill, ScreenHeader, SegmentedControl, SelectField, StickyActionBar, TextAreaField, TextButton, TextField, Toast } from "@/components/field";
+import { Button, Card, PhotoCapture, PriorityPill, ScreenHeader, SegmentedControl, StickyActionBar, TextButton, TextField, Toast } from "@/components/field";
 import { usePhotoSlots } from "@/components/field/use-photo-slots";
 import { PRIORITY_LABEL } from "@/lib/categories";
-import { newRequestProblems, WHOLE_ROOM, type NewRequestField } from "@/lib/field-requests";
+import { WHOLE_ROOM } from "@/lib/field-requests";
+import { fieldRequestSchema, type FieldRequestValues } from "@/lib/schemas/request";
 import { StepError } from "../../jobs/[id]/sections";
 import { assetPriority, findRooms, raiseFieldRequest, roomEquipment } from "../actions";
 
@@ -16,21 +21,33 @@ const SLOTS = ["p1", "p2", "p3"] as const;
 
 export function NewRequestForm({ kinds, room: fromScan, asset: scannedAsset, backHref }: { kinds: Kind[]; room: Room | null; asset: { id: string; priority: string | null } | null; backHref: string }) {
   const router = useRouter();
-  const [kind, setKind] = useState<Kind>(kinds[0]);
   const [room, setRoom] = useState<Room | null>(fromScan);
   const [roomLocked, setRoomLocked] = useState(Boolean(fromScan));
-  const [assetId, setAssetId] = useState(scannedAsset?.id ?? "");
   const [locked, setLocked] = useState<string | null>(scannedAsset?.priority ?? null);
-  const [priority, setPriority] = useState("medium");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const onInvalid = useCallback((t: string) => setToast(t), [setToast]);
   // One folder for this draft's photos.
   const [draftId] = useState(() => crypto.randomUUID());
   const target = useMemo(() => ({ table: "service_requests" as const, recordId: draftId }), [draftId]);
   const photos = usePhotoSlots(target, {}, onInvalid);
-  const [tried, setTried] = useState(false);
+  // The same rules as the desk's form and raiseFieldRequest
+  // (src/lib/schemas/request.ts), with what the form knows of the room and photos.
+  const known = { roomHasEquipment: (room?.assets.length ?? 0) > 0, uploading: photos.uploading, failed: photos.failed };
+  const form = useZodForm<FieldRequestValues>(fieldRequestSchema(() => known), {
+    kind: kinds[0],
+    roomId: fromScan?.id ?? "",
+    assetId: scannedAsset?.id ?? "",
+    priority: "medium",
+    title: "",
+    description: "",
+  });
+  const kind = useWatch({ control: form.control, name: "kind" });
+  const assetId = useWatch({ control: form.control, name: "assetId" });
+  const roomError = useFieldError("roomId", form.control);
+  const errors = form.formState.errors;
+  const photosError = errors.root?.photos?.message;
+  const problemCount = ["roomId", "assetId", "description", "title"].filter((k) => errors[k as keyof typeof errors]).length + (photosError ? 1 : 0);
+  const firstProblem = (errors.roomId ?? errors.assetId ?? errors.description ?? errors.title)?.message ?? photosError;
   const [busy, start] = useTransition();
 
   // The asset's own priority decides (03 §5); otherwise the requester says.
@@ -50,42 +67,30 @@ export function NewRequestForm({ kinds, room: fromScan, asset: scannedAsset, bac
   }, [assetId, kind]);
 
   const shown = SLOTS.filter((k, i) => i === 0 || photos.stateOf(SLOTS[i - 1]).status !== "empty");
-  const draft = {
-    kind,
-    roomId: room?.id ?? "",
-    roomHasEquipment: (room?.assets.length ?? 0) > 0,
-    assetId,
-    description,
-    uploading: photos.uploading,
-    failed: photos.failed,
-  };
-  const problems = tried ? newRequestProblems(draft) : [];
-  const err = (f: NewRequestField) => problems.find((p) => p.field === f)?.message;
-
-  const submit = () => {
-    setTried(true);
-    const found = newRequestProblems(draft);
-    if (found.length) {
-      document.getElementById(`req-${found[0].field}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
-    start(async () => {
-      const r = await raiseFieldRequest({
-        kind,
-        roomId: room!.id,
-        assetId: kind === "maintenance" && assetId !== WHOLE_ROOM ? assetId : "",
-        title,
-        description,
-        priority: locked ?? priority,
-        photos: SLOTS.map((k) => photos.pathOf(k)).filter(Boolean),
-      });
-      if (r.id) router.replace(`/mobile/requests/${r.id}?new=1${r.error ? `&note=${encodeURIComponent(r.error)}` : ""}`);
-      else setToast(r.error ?? "The request couldn't be sent. Try again.");
-    });
-  };
+  const submit = form.handleSubmit(
+    (v) =>
+      start(async () => {
+        const r = await raiseFieldRequest({
+          kind: v.kind,
+          roomId: v.roomId,
+          assetId: v.kind === "maintenance" && v.assetId !== WHOLE_ROOM ? v.assetId : "",
+          title: v.title,
+          description: v.description,
+          priority: locked ?? v.priority,
+          photos: SLOTS.map((k) => photos.pathOf(k)).filter(Boolean),
+        });
+        if (r.id) router.replace(`/mobile/requests/${r.id}?new=1${r.error ? `&note=${encodeURIComponent(r.error)}` : ""}`);
+        else setToast(r.error ?? "The request couldn't be sent. Try again.");
+      }),
+    (e) => {
+      // Scroll to the first thing to fix.
+      const field = (["roomId", "assetId", "description"] as const).find((k) => e[k]) ?? (e.root?.photos ? "photos" : null);
+      if (field) document.getElementById(`req-${field}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    },
+  );
 
   return (
-    <>
+    <FormProvider {...form}>
       {photos.input}
       <ScreenHeader kicker="New request" title="Report a problem" backHref={backHref} />
       <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0">
@@ -95,7 +100,7 @@ export function NewRequestForm({ kinds, room: fromScan, asset: scannedAsset, bac
             <SegmentedControl
               label="Type"
               value={kind}
-              onChange={setKind}
+              onChange={(k) => form.setValue("kind", k as Kind, { shouldDirty: true })}
               options={[
                 { value: "maintenance", label: "Maintenance", icon: Wrench },
                 { value: "housekeeping", label: "Housekeeping", icon: Sparkles },
@@ -123,23 +128,22 @@ export function NewRequestForm({ kinds, room: fromScan, asset: scannedAsset, bac
               onPick={async (r) => {
                 const assets = await roomEquipment(r.id);
                 setRoom({ ...r, building: r.place, assets });
-                setAssetId("");
+                form.setValue("roomId", r.id, { shouldValidate: form.formState.isSubmitted });
+                form.setValue("assetId", "");
                 setRoomLocked(true);
               }}
-              error={err("roomId")}
+              error={roomError}
             />
           )}
         </div>
 
         {kind === "maintenance" && room && room.assets.length ? (
           <div id="req-assetId" className="scroll-mt-4">
-            <SelectField
+            <PhoneSelect
+              name="assetId"
               label="Equipment"
               required
               placeholder="Choose the equipment"
-              value={assetId}
-              onChange={(e) => setAssetId(e.target.value)}
-              error={err("assetId")}
               options={[...room.assets.map((a) => ({ value: a.id, label: `${a.name} · ${a.code}` })), { value: WHOLE_ROOM, label: "Something else in the room" }]}
             />
           </div>
@@ -152,17 +156,16 @@ export function NewRequestForm({ kinds, room: fromScan, asset: scannedAsset, bac
             <PriorityPill value={locked} />
           </Card>
         ) : (
-          <SelectField
+          <PhoneSelect
+            name="priority"
             label="How urgent is it?"
-            value={priority}
-            onChange={(e) => setPriority(e.target.value)}
             options={(["low", "medium", "high", "critical"] as const).map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))}
           />
         )}
 
         <div id="req-description" className="scroll-mt-4 flex flex-col gap-4">
-          <TextAreaField label="What's wrong?" required rows={4} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. The AC is making a loud grinding noise and not cooling" error={err("description")} />
-          <TextField label="Short title" maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} hint="Optional. The start of the description is used if empty." />
+          <PhoneTextArea name="description" label="What's wrong?" required rows={4} maxLength={2000} placeholder="e.g. The AC is making a loud grinding noise and not cooling" />
+          <PhoneText name="title" label="Short title" maxLength={160} hint="Optional. The start of the description is used if empty." />
         </div>
 
         <div id="req-photos" className="scroll-mt-4 flex flex-col gap-2.5">
@@ -170,17 +173,17 @@ export function NewRequestForm({ kinds, room: fromScan, asset: scannedAsset, bac
           {shown.map((k, i) => (
             <PhotoCapture key={k} label={i === 0 ? "Photo of the problem" : "Another photo"} state={photos.stateOf(k)} onTake={() => photos.take(k)} onRetry={() => photos.retry(k)} />
           ))}
-          <StepError>{err("photos")}</StepError>
+          <StepError>{photosError}</StepError>
         </div>
       </main>
 
       <StickyActionBar>
-        {problems.length ? (
+        {problemCount ? (
           <p role="alert" className="m-0 text-[15px] font-medium text-danger">
-            {problems.length === 1 ? problems[0].message : `${problems.length} things to fix first, shown in red above.`}
+            {problemCount === 1 ? firstProblem : `${problemCount} things to fix first, shown in red above.`}
           </p>
         ) : null}
-        <Button icon={Send} loading={busy} onClick={submit}>
+        <Button icon={Send} loading={busy} onClick={() => void submit()}>
           Send request
         </Button>
       </StickyActionBar>
@@ -194,7 +197,7 @@ export function NewRequestForm({ kinds, room: fromScan, asset: scannedAsset, bac
           </div>
         </div>
       ) : null}
-    </>
+    </FormProvider>
   );
 }
 

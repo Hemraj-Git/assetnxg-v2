@@ -9,8 +9,7 @@ import { replaceQuery } from "@/lib/use-url-query";
 import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { inputClass } from "@/components/ui/field";
+import { ReasonDialog } from "@/components/form/reason-dialog";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
@@ -288,58 +287,27 @@ export function DecideDialog({
   pending: boolean;
 }) {
   const t = decision === "send_back" && stage === "selection" ? { ...DECIDE_TEXT.send_back, title: "Ask for more quotations on", label: "What's missing?", button: "Send back" } : DECIDE_TEXT[decision];
-  const [remarks, setRemarks] = useState("");
-  const [tried, setTried] = useState(false);
-  const missing = t.required && !remarks.trim();
   return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">
-            {t.title} {code}
-          </DialogTitle>
-          <DialogDescription>
-            {decision === "send_back"
-              ? sendBackText(stage, urgent)
-              : decision === "reject"
-                ? "It closes. The requester is told your reason."
-                : decision === "withdraw"
-                  ? "It stops here; any approvals still open are cancelled."
-                  : "It moves to the next step."}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="decide-remarks" className="text-[13px] font-medium">
-            {t.label}
-          </label>
-          <textarea
-            id="decide-remarks"
-            rows={3}
-            maxLength={1000}
-            value={remarks}
-            onChange={(e) => setRemarks(e.target.value)}
-            aria-invalid={tried && missing ? true : undefined}
-            className={cn(inputClass, "h-auto min-h-20 py-2")}
-          />
-          {tried && missing && <p className="text-xs font-medium text-danger">Say why, so they know what to change.</p>}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant={decision === "reject" || decision === "withdraw" ? "destructive" : "default"}
-            loading={pending}
-            onClick={() => {
-              setTried(true);
-              if (!missing) onDecide(remarks);
-            }}
-          >
-            {t.button}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ReasonDialog
+      title={`${t.title} ${code}`}
+      description={
+        decision === "send_back"
+          ? sendBackText(stage, urgent)
+          : decision === "reject"
+            ? "It closes. The requester is told your reason."
+            : decision === "withdraw"
+              ? "It stops here; any approvals still open are cancelled."
+              : "It moves to the next step."
+      }
+      label={t.label}
+      required={t.required}
+      requiredMessage="Say why, so they know what to change."
+      max={1000}
+      button={t.button}
+      destructive={decision === "reject" || decision === "withdraw"}
+      pending={pending}
+      onClose={onClose}
+      onConfirm={onDecide}
+    />
   );
 }

@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition, type ReactNode } from "react";
+import { FormProvider } from "react-hook-form";
+import { FormRootError, FormSelect, FormText } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { CornerDownRight, DoorOpen, MapPin, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
@@ -21,10 +24,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FormMessage, SelectField, TextField } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import type { BuildingNode, CampusNode, PlaceRow } from "@/lib/locations";
+import { buildingSchema, campusSchema, type BuildingValues, type CampusValues } from "@/lib/schemas/location";
 import { formatCount } from "@/lib/table-params";
 import { deleteLocation, saveBuilding, saveCampus } from "./actions";
 
@@ -273,34 +276,40 @@ function CampusDialog({
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await saveCampus(campus?.id ?? null, prev, formData);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initialActionState);
+  const form = useZodForm<CampusValues>(campusSchema, { name: campus?.name ?? "", address: campus?.address ?? "" });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await saveCampus(campus?.id ?? null, v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Saved.");
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">{campus ? `Edit ${campus.name}` : "Add campus"}</DialogTitle>
-            <DialogDescription>{campus ? campus.code : "The number (CAM-…) is given when you save."}</DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <TextField label="Name" name="name" required maxLength={80} defaultValue={campus?.name ?? ""} />
-            <TextField label="Address" name="address" optional maxLength={300} defaultValue={campus?.address ?? ""} />
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              {campus ? "Save" : "Add campus"}
-            </Button>
-          </DialogFooter>
-        </form>
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">{campus ? `Edit ${campus.name}` : "Add campus"}</DialogTitle>
+              <DialogDescription>{campus ? campus.code : "The number (CAM-…) is given when you save."}</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <FormText label="Name" name="name" required maxLength={80} />
+              <FormText label="Address" name="address" optional maxLength={300} />
+              <FormRootError />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                {campus ? "Save" : "Add campus"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
@@ -319,56 +328,58 @@ function BuildingDialog({
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    const result = await saveBuilding(building?.id ?? null, prev, formData);
-    if (result.success) onDone(result.success);
-    return result;
-  }, initialActionState);
-
   const sorted = [...campuses].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
   const defaultCampus = building?.campusId ?? campusId ?? (sorted.length === 1 ? sorted[0].id : "");
+  const form = useZodForm<BuildingValues>(buildingSchema, {
+    name: building?.name ?? "",
+    campusId: defaultCampus,
+    totalFloors: building?.totalFloors != null ? String(building.totalFloors) : "",
+  });
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    start(async () => {
+      const result = await saveBuilding(building?.id ?? null, v);
+      if (result.error) form.setError("root.server", { message: result.error });
+      else onDone(result.success ?? "Saved.");
+    }),
+  );
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
-        <form action={action} noValidate className="contents">
-          <DialogHeader>
-            <DialogTitle className="text-card-title">{building ? `Edit ${building.name}` : "Add building"}</DialogTitle>
-            <DialogDescription>
-              {building ? building.code : "A building or block. The number (BLD-…) is given when you save."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-4">
-            <TextField label="Name" name="name" required maxLength={80} defaultValue={building?.name ?? ""} />
-            <SelectField
-              label="Campus"
-              name="campus_id"
-              defaultValue={defaultCampus}
-              options={[
-                ...(defaultCampus ? [] : [{ value: "", label: "Choose a campus" }]),
-                ...sorted.map((c) => ({ value: c.id, label: c.name })),
-              ]}
-              help={building ? "Changing the campus moves the building and its rooms." : undefined}
-            />
-            <TextField
-              label="Floors"
-              name="total_floors"
-              optional
-              inputMode="numeric"
-              defaultValue={building?.totalFloors ?? ""}
-              help="Counting the ground floor: 2 means Ground floor and 1st floor. Rooms then choose from these."
-            />
-            {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              {building ? "Save" : "Add building"}
-            </Button>
-          </DialogFooter>
-        </form>
+        <FormProvider {...form}>
+          <form onSubmit={submit} noValidate className="contents">
+            <DialogHeader>
+              <DialogTitle className="text-card-title">{building ? `Edit ${building.name}` : "Add building"}</DialogTitle>
+              <DialogDescription>{building ? building.code : "A building or block. The number (BLD-…) is given when you save."}</DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-4">
+              <FormText label="Name" name="name" required maxLength={80} />
+              <FormSelect
+                label="Campus"
+                name="campusId"
+                options={[...(defaultCampus ? [] : [{ value: "", label: "Choose a campus" }]), ...sorted.map((c) => ({ value: c.id, label: c.name }))]}
+                help={building ? "Changing the campus moves the building and its rooms." : undefined}
+              />
+              <FormText
+                label="Floors"
+                name="totalFloors"
+                optional
+                inputMode="numeric"
+                help="Counting the ground floor: 2 means Ground floor and 1st floor. Rooms then choose from these."
+              />
+              <FormRootError />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={pending}>
+                {building ? "Save" : "Add building"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );

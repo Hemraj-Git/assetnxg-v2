@@ -109,7 +109,7 @@ export function CategoriesView({
         {editing?.kind === "category" && (
           <CategoryDialog
             category={null}
-            save={(prev, formData) => saveCategory(null, prev, formData)}
+            save={(v) => saveCategory(null, v)}
             onClose={() => setEditing(null)}
             onDone={(r) => {
               if (r.id) setChosenId(r.id);
@@ -293,7 +293,7 @@ export function CategoriesView({
         <CategoryDialog
           key={editing.category?.id ?? "new"}
           category={editing.category}
-          save={(prev, formData) => saveCategory(editing.category?.id ?? null, prev, formData)}
+          save={(v) => saveCategory(editing.category?.id ?? null, v)}
           onClose={() => setEditing(null)}
           onDone={(r) => {
             if (!editing.category && r.id) setChosenId(r.id);
@@ -309,7 +309,7 @@ export function CategoriesView({
           category={editing.category}
           templates={templates}
           kinds={pickerKinds}
-          save={(prev, formData) => saveSubCategory(editing.sub?.id ?? null, editing.category.id, prev, formData)}
+          save={(v) => saveSubCategory(editing.sub?.id ?? null, editing.category.id, v)}
           onClose={() => setEditing(null)}
           onDone={(r) => done(r.success ?? "")}
         />

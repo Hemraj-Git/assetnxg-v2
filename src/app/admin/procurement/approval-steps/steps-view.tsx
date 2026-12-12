@@ -1,16 +1,19 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { FormProvider, useWatch } from "react-hook-form";
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FormMessage, TextField, inputClass } from "@/components/ui/field";
+import { FormCheckList, FormCheckbox, FormRootError, FormText, FormTextarea } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { Panel } from "@/components/ui/panel";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
 import { ROUTE_LABEL, STEP_ROLES, STEP_STAGE_LABEL, approverText, bandPreview, bandText, type Route, type Stage, type StepLike } from "@/lib/procurement";
 import { ROLE_LABELS } from "@/lib/roles";
+import { approvalStepSchema, procurementRulesSchema, type ApprovalStepValues, type ProcurementRulesValues } from "@/lib/schemas/procurement-forms";
 import { cn } from "cn";
 import { moveStep, removeStep, saveRules, saveStep, setStepActive } from "./actions";
 
@@ -204,172 +207,155 @@ function StepDialog({
   onDone: (message: string) => void;
 }) {
   const s = editing.step;
-  const [label, setLabel] = useState(s?.label ?? "");
-  const [kind, setKind] = useState<StepLike["approverKind"]>(s?.approverKind ?? "role");
-  const [roles, setRoles] = useState<string[]>(s ? [...s.roles] : []);
-  const [from, setFrom] = useState(s?.amountFrom === null || !s ? "" : String(s.amountFrom));
-  const [to, setTo] = useState(s?.amountTo === null || !s ? "" : String(s.amountTo));
-  const [error, setError] = useState<string | null>(null);
+  const form = useZodForm<ApprovalStepValues>(approvalStepSchema, {
+    label: s?.label ?? "",
+    approverKind: s?.approverKind ?? "role",
+    roles: s ? [...s.roles] : [],
+    amountFrom: s?.amountFrom == null ? "" : String(s.amountFrom),
+    amountTo: s?.amountTo == null ? "" : String(s.amountTo),
+  });
+  const kind = useWatch({ control: form.control, name: "approverKind" });
   const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) => {
+    form.clearErrors("root.server");
+    start(async () => {
+      const r = await saveStep({ ...v, roles: v.approverKind === "role" ? v.roles : [], id: s?.id ?? null, route: editing.route, stage: editing.stage });
+      if (r.error) form.setError("root.server", { message: r.error });
+      else onDone(r.success ?? "Saved.");
+    });
+  });
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">{s ? `Change "${s.label}"` : "Add a step"}</DialogTitle>
-          <DialogDescription>
-            {editing.stage === "po" ? "Purchase orders" : editing.stage === "payment" ? "Payments" : `${ROUTE_LABEL[editing.route]} requests`} · {STEP_STAGE_LABEL[editing.stage].toLowerCase()}. New steps go last; move them with the arrows.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          <TextField label="Name of the step" name="step-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="e.g. Accounts" />
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-[13px] font-medium">Who approves</legend>
-            <label className="flex items-center gap-2 text-[13.5px]">
-              <input type="radio" name="step-kind" checked={kind === "department_head"} onChange={() => setKind("department_head")} className="accent-(--color-primary)" />
-              The head of the requester&apos;s department (or the head above, when the requester is the head)
-            </label>
-            <label className="flex items-center gap-2 text-[13.5px]">
-              <input type="radio" name="step-kind" checked={kind === "role"} onChange={() => setKind("role")} className="accent-(--color-primary)" />
-              Anyone with one of these roles:
-            </label>
-            {kind === "role" && (
-              <div className="grid grid-cols-2 gap-1.5 pl-6">
-                {STEP_ROLES.map((r) => (
-                  <label key={r} className="flex items-center gap-2 text-[13px]">
-                    <input
-                      type="checkbox"
-                      checked={roles.includes(r)}
-                      onChange={(e) => setRoles((list) => (e.target.checked ? [...list, r] : list.filter((x) => x !== r)))}
-                      className="accent-(--color-primary)"
-                    />
-                    {ROLE_LABELS[r]}
-                  </label>
-                ))}
-              </div>
-            )}
-          </fieldset>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <TextField label={`Above (${currency})`} name="step-from" optional inputMode="decimal" value={from} onChange={(e) => setFrom(e.target.value)} help="Only for amounts above this. Blank: any amount." />
-            <TextField label={`Up to and including (${currency})`} name="step-to" optional inputMode="decimal" value={to} onChange={(e) => setTo(e.target.value)} help="Blank: no upper limit." />
+        <FormProvider {...form}>
+          <DialogHeader>
+            <DialogTitle className="text-card-title">{s ? `Change "${s.label}"` : "Add a step"}</DialogTitle>
+            <DialogDescription>
+              {editing.stage === "po" ? "Purchase orders" : editing.stage === "payment" ? "Payments" : `${ROUTE_LABEL[editing.route]} requests`} · {STEP_STAGE_LABEL[editing.stage].toLowerCase()}. New steps go last; move them with the arrows.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <FormRootError />
+            <FormText label="Name of the step" name="label" maxLength={80} placeholder="e.g. Accounts" />
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-[13px] font-medium">Who approves</legend>
+              <label className="flex items-center gap-2 text-[13.5px]">
+                <input type="radio" value="department_head" {...form.register("approverKind")} className="accent-(--color-primary)" />
+                The head of the requester&apos;s department (or the head above, when the requester is the head)
+              </label>
+              <label className="flex items-center gap-2 text-[13.5px]">
+                <input type="radio" value="role" {...form.register("approverKind")} className="accent-(--color-primary)" />
+                Anyone with one of these roles:
+              </label>
+              {kind === "role" && (
+                <div className="pl-6">
+                  <FormCheckList name="roles" legend={<span className="sr-only">Roles that approve</span>} options={STEP_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))} className="grid-cols-2" />
+                </div>
+              )}
+            </fieldset>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormText label={`Above (${currency})`} name="amountFrom" optional inputMode="decimal" help="Only for amounts above this. Blank: any amount." />
+              <FormText label={`Up to and including (${currency})`} name="amountTo" optional inputMode="decimal" help="Blank: no upper limit." />
+            </div>
           </div>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            onClick={() =>
-              start(async () => {
-                const r = await saveStep({ id: s?.id ?? null, route: editing.route, stage: editing.stage, label, approverKind: kind, roles, amountFrom: from, amountTo: to });
-                if (r.error) setError(r.error);
-                else onDone(r.success ?? "Saved.");
-              })
-            }
-          >
-            {s ? "Save step" : "Add step"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+              Cancel
+            </Button>
+            <Button type="button" loading={pending} onClick={() => void submit()}>
+              {s ? "Save step" : "Add step"}
+            </Button>
+          </DialogFooter>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
 }
 
 function RulesPanel({ rules, copyChoices }: { rules: Rules; copyChoices: CopyChoice[] }) {
-  const [state, action, pending] = useActionState(saveRules, initialActionState);
+  const form = useZodForm<ProcurementRulesValues>(procurementRulesSchema, {
+    minQuotes: String(rules.minQuotes),
+    reminderDays: String(rules.reminderDays),
+    onePerPerson: rules.onePerPerson,
+    includesTax: rules.includesTax,
+    poPrefix: rules.poPrefix,
+    poEnding: rules.poEnding,
+    poAddress: rules.poAddress,
+    poTerms: rules.poTerms,
+    poCopies: rules.poCopies.filter((id) => copyChoices.some((p) => p.id === id)),
+  });
+  const [notice, setNotice] = useState<ActionState>(initialActionState);
+  const [pending, start] = useTransition();
+  const submit = form.handleSubmit((v) => {
+    form.clearErrors("root.server");
+    start(async () => {
+      const r = await saveRules(v);
+      if (r.error) form.setError("root.server", { message: r.error });
+      else {
+        form.reset(v);
+        setNotice(r);
+      }
+    });
+  });
   return (
     <Panel title="Rules">
-      <form action={action} className="flex max-w-xl flex-col gap-4">
-        {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
-        <NoticeToast notice={state} successOnly />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Minimum quotations" name="min_quotes" type="number" min={1} max={10} defaultValue={rules.minQuotes} help="Before a quotation can be chosen (urgent: 1)." />
-          <TextField label="Remind approvers after (days)" name="approval_reminder_days" type="number" min={0} max={30} defaultValue={rules.reminderDays} help="0: no reminders." />
-        </div>
-        <label className="flex items-start gap-2 text-[13.5px]">
-          <input type="checkbox" name="one_approval_per_person" defaultChecked={rules.onePerPerson} className="mt-0.5 accent-(--color-primary)" />
-          <span>
-            One approval per person
-            <span className="block text-xs text-text-3">Nobody approves two steps of the same request.</span>
-          </span>
-        </label>
-        <label className="flex items-start gap-2 text-[13.5px]">
-          <input type="checkbox" name="amount_includes_tax" defaultChecked={rules.includesTax} className="mt-0.5 accent-(--color-primary)" />
-          <span>
-            Amounts include tax
-            <span className="block text-xs text-text-3">The spend stage compares the quotation total with tax.</span>
-          </span>
-        </label>
+      <FormProvider {...form}>
+        <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-4">
+          <FormRootError />
+          <NoticeToast notice={notice} successOnly />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormText label="Minimum quotations" name="minQuotes" type="number" min={1} max={10} help="Before a quotation can be chosen (urgent: 1)." />
+            <FormText label="Remind approvers after (days)" name="reminderDays" type="number" min={0} max={30} help="0: no reminders." />
+          </div>
+          <FormCheckbox name="onePerPerson" label="One approval per person" description="Nobody approves two steps of the same request." />
+          <FormCheckbox name="includesTax" label="Amounts include tax" description="The spend stage compares the quotation total with tax." />
 
-        <h3 className="mt-2 text-sm font-semibold">Purchase orders</h3>
-        <TextField
-          label="Number prefix"
-          name="po_prefix"
-          optional
-          maxLength={40}
-          defaultValue={rules.poPrefix}
-          placeholder="PO"
-          help="Numbers read <prefix>-<year>-0001. Blank: PO. SoMS: SOMSQP-PRO-01-FL5-PO."
-        />
-        <TextField
-          label="Number ends with"
-          name="po_ending"
-          optional
-          maxLength={20}
-          defaultValue={rules.poEnding}
-          placeholder="v1"
-          help="Added after the running number. SoMS: v1, so numbers read SOMSQP-PRO-01-FL5-PO-2026-0001-v1. Changes apply to new purchase orders."
-        />
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="po_delivery_address" className="text-[13px] font-medium">
-            Deliver to <span className="text-xs font-normal text-text-3">(optional)</span>
-          </label>
-          <textarea
-            id="po_delivery_address"
-            name="po_delivery_address"
+          <h3 className="mt-2 text-sm font-semibold">Purchase orders</h3>
+          <FormText
+            label="Number prefix"
+            name="poPrefix"
+            optional
+            maxLength={40}
+            placeholder="PO"
+            help="Numbers read <prefix>-<year>-0001. Blank: PO. SoMS: SOMSQP-PRO-01-FL5-PO."
+          />
+          <FormText
+            label="Number ends with"
+            name="poEnding"
+            optional
+            maxLength={20}
+            placeholder="v1"
+            help="Added after the running number. SoMS: v1, so numbers read SOMSQP-PRO-01-FL5-PO-2026-0001-v1. Changes apply to new purchase orders."
+          />
+          <FormTextarea
+            label="Deliver to"
+            name="poAddress"
+            optional
             rows={2}
             maxLength={500}
-            defaultValue={rules.poAddress}
-            aria-describedby="po_delivery_address-help"
-            className={cn(inputClass, "h-auto py-2")}
+            help="Copied onto each new purchase order. Left blank, new orders use your address from PO terms."
           />
-          <p id="po_delivery_address-help" className="text-xs text-text-3">
-            Copied onto each new purchase order. Left blank, new orders use your address from PO terms.
-          </p>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="po_terms" className="text-[13px] font-medium">
-            Standard terms and conditions <span className="text-xs font-normal text-text-3">(optional)</span>
-          </label>
-          <textarea id="po_terms" name="po_terms" rows={6} maxLength={5000} defaultValue={rules.poTerms} className={cn(inputClass, "h-auto py-2")} />
-          <p className="text-xs text-text-3">Copied onto each new purchase order; it can be changed there while it is a draft.</p>
-        </div>
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1 text-[13px] font-medium">Told when a purchase order is issued</legend>
-          {copyChoices.length === 0 ? (
-            <p className="text-xs text-text-3">Nobody with a procurement, Accounts or Director role yet.</p>
-          ) : (
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              {copyChoices.map((p) => (
-                <label key={p.id} className="flex items-start gap-2 text-[13px]">
-                  <input type="checkbox" name="po_copy" value={p.id} defaultChecked={rules.poCopies.includes(p.id)} className="mt-0.5 accent-(--color-primary)" />
-                  <span>
-                    {p.name}
-                    <span className="block text-xs text-text-3">{p.roles}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          )}
-          <p className="text-xs text-text-3">E.g. the Director and the Head of Accounts (SOMSQP-PRO-01 5.7).</p>
-        </fieldset>
-        <Button type="submit" className="w-fit" loading={pending}>
-          Save rules
-        </Button>
-      </form>
+          <FormTextarea
+            label="Standard terms and conditions"
+            name="poTerms"
+            optional
+            rows={6}
+            maxLength={5000}
+            help="Copied onto each new purchase order; it can be changed there while it is a draft."
+          />
+          <FormCheckList
+            name="poCopies"
+            legend="Told when a purchase order is issued"
+            options={copyChoices.map((p) => ({ value: p.id, label: p.name, description: p.roles }))}
+            empty={<p className="text-xs text-text-3">Nobody with a procurement, Accounts or Director role yet.</p>}
+            help="E.g. the Director and the Head of Accounts (SOMSQP-PRO-01 5.7)."
+          />
+          <Button type="submit" className="w-fit" loading={pending}>
+            Save rules
+          </Button>
+        </form>
+      </FormProvider>
     </Panel>
   );
 }

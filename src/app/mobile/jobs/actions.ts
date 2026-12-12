@@ -5,6 +5,8 @@ import { requireMember } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { isEvidencePath } from "@/lib/evidence";
+import { fieldVendorSchema } from "@/lib/schemas/field-job";
+import { expectedBackSchema, returnRepairSchema, sendRepairSchema, type SendRepairValues } from "@/lib/schemas/repair";
 import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions";
 
 // Working a job from the phone. Everything goes through the database's own
@@ -28,6 +30,9 @@ export async function saveJob(id: string, patch: JobPatch, complete: boolean, re
 
 export async function addFieldVendor(name: string, phone: string, contact: string): Promise<{ id: string | null; error: string | null }> {
   const { ctx, supabase } = await requireMember();
+  // The same rules as the sheet (src/lib/schemas/field-job.ts).
+  const checked = fieldVendorSchema.safeParse({ name: String(name ?? ""), phone: String(phone ?? ""), contact: String(contact ?? "") });
+  if (!checked.success) return { id: null, error: checked.error.issues[0]?.message ?? "Check the details." };
   const { data, error } = await supabase.rpc("field_add_vendor", { p_org: ctx.brand.id, p_name: name, p_phone: phone, p_contact: contact || undefined });
   if (error || !data) return { id: null, error: plainDbError(error ?? { message: "" }, TRY_AGAIN, error?.message) };
   refresh();
@@ -43,16 +48,18 @@ const amount = (v: string): number | null | undefined => {
 /** Send a part or the whole asset to a workshop, from the job. */
 export async function sendOutFromJob(
   jobId: string,
-  input: { scope: string; component: string; fault: string; sentBy: string; vendorId: string; sentOn: string; backOn: string; dispatchRef: string; estimate: string; photo: string },
+  values: SendRepairValues & { photo: string },
 ): Promise<ActionState> {
   const { ctx, supabase } = await requireMember();
-  if (!isId(jobId) || !isId(input.vendorId)) return fail("Choose the vendor it went to.");
-  if (input.scope !== "component" && input.scope !== "complete_asset") return fail(TRY_AGAIN);
-  if (input.scope === "component" && !input.component.trim()) return fail("Name the part that was sent.");
-  const sentOn = parseDisplayDate(input.sentOn);
-  const backOn = parseDisplayDate(input.backOn);
-  if (!sentOn || !backOn) return fail("Enter the dates as DD-MM-YYYY.");
-  const estimate = amount(input.estimate);
+  // The same rules as the sheet and the desk (src/lib/schemas/repair.ts).
+  const checked = sendRepairSchema.safeParse({ ...values, workOrderId: jobId });
+  if (!checked.success) return fail(checked.error.issues[0]?.message ?? "Check the details.");
+  const v = checked.data;
+  if (!isId(jobId) || !isId(v.vendorId)) return fail("Choose the vendor it went to.");
+  const input = { scope: v.scope, component: v.componentName, fault: v.fault, sentBy: v.sentBy, vendorId: v.vendorId, dispatchRef: v.dispatchRef, photo: String(values.photo ?? "") };
+  const sentOn = parseDisplayDate(v.sentOn.trim())!;
+  const backOn = parseDisplayDate(v.expectedBackOn.trim())!;
+  const estimate = amount(v.estimatedCost);
   if (estimate === undefined) return fail("Enter the estimate as a number.");
   if (input.photo && !isEvidencePath(input.photo, ctx.brand.id)) return fail("Take the photo again.");
   const { data, error } = await supabase
@@ -86,17 +93,18 @@ export async function updateRepairFromJob(
   const { ctx, supabase } = await requireMember();
   if (!isId(repairId)) return fail(TRY_AGAIN);
   if (input.kind === "etd") {
-    const backOn = parseDisplayDate(input.backOn);
-    if (!backOn) return fail("Enter the date as DD-MM-YYYY.");
+    const checked = expectedBackSchema.safeParse({ expectedBackOn: String(input.backOn ?? "") });
+    if (!checked.success) return fail(checked.error.issues[0]?.message ?? "Enter the date as DD-MM-YYYY.");
+    const backOn = parseDisplayDate(checked.data.expectedBackOn.trim())!;
     const { data, error } = await supabase.from("outside_repairs").update({ expected_back_on: backOn }).eq("id", repairId).eq("status", "out").select("code");
     if (error) return fail(plainDbError(error, TRY_AGAIN));
     if (!data?.length) return fail("This repair is already back. Refresh.");
     refresh();
     return ok("Expected date changed.");
   }
-  const returnedOn = parseDisplayDate(input.returnedOn);
-  if (!returnedOn) return fail("Enter the date it came back as DD-MM-YYYY.");
-  if (!["repaired", "replaced", "not_repairable"].includes(input.outcome)) return fail("Choose the outcome.");
+  const checked = returnRepairSchema.safeParse({ returnedOn: String(input.returnedOn ?? ""), outcome: input.outcome, actualCost: String(input.actual ?? ""), vendorRef: "", returnRemarks: String(input.remarks ?? "") });
+  if (!checked.success) return fail(checked.error.issues[0]?.message ?? "Check the details.");
+  const returnedOn = parseDisplayDate(checked.data.returnedOn.trim())!;
   const actual = amount(input.actual);
   if (actual === undefined) return fail("Enter the cost as a number.");
   if (input.photo && !isEvidencePath(input.photo, ctx.brand.id)) return fail("Take the photo again.");

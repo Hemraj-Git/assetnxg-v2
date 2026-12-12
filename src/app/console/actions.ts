@@ -11,6 +11,16 @@ import { requestHost } from "@/lib/request-host";
 import { deliverSignInDetails, noticeAddedToOrg } from "@/lib/sign-in-details";
 import { createWithPassword, setTemporaryPassword } from "@/lib/supabase/auth-admin";
 import { makeTempPassword, type AccountDetails } from "@/lib/temp-password";
+import {
+  clientDetailsSchema,
+  inviteAdminSchema,
+  modulesSchema,
+  newClientSchema,
+  type ClientDetailsValues,
+  type InviteAdminValues,
+  type ModulesValues,
+  type NewClientValues,
+} from "@/lib/schemas/console";
 
 // Super-admin console actions. Each one re-checks the platform admin on the
 // server (requirePlatformAdmin) and calls a platform_* database function that
@@ -20,19 +30,6 @@ export type ActionState = { error: string | null; success: string | null };
 
 const ok = (success: string): ActionState => ({ error: null, success });
 const fail = (error: string): ActionState => ({ error, success: null });
-
-const details = z.object({
-  name: z.string().trim().min(1, "Enter the client's name.").max(120, "Keep the name under 120 characters."),
-  short_name: z.string().trim().min(1, "Enter a short name.").max(20, "Keep the short name under 20 characters."),
-  locale: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/, "Choose a language and region."),
-  currency: z.string().regex(/^[A-Za-z]{3}$/, "Choose a currency."),
-  time_zone: z.string().min(1, "Choose a time zone."),
-});
-
-function field(formData: FormData, name: string): string {
-  const v = formData.get(name);
-  return typeof v === "string" ? v : "";
-}
 
 /** The client's portal address, from the address the console is on. */
 async function portalOrigin(slug: string): Promise<string> {
@@ -122,19 +119,14 @@ async function inviteOrAddAdmin(orgId: string, slug: string, rawEmail: string): 
  *  in a modal before going on to the client's page. */
 export type CreateResult = AdminResult & { next?: string };
 
-export async function createOrganization(_prev: CreateResult, formData: FormData): Promise<CreateResult> {
+export async function createOrganization(input: NewClientValues): Promise<CreateResult> {
   const { supabase } = await requirePlatformAdmin();
 
-  const parsed = details.safeParse({
-    name: field(formData, "name"),
-    short_name: field(formData, "short_name"),
-    locale: field(formData, "locale"),
-    currency: field(formData, "currency"),
-    time_zone: field(formData, "time_zone"),
-  });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
-
-  const slug = field(formData, "slug").trim().toLowerCase();
+  // The same rules as the form (src/lib/schemas/console.ts).
+  const checked = newClientSchema.safeParse(input);
+  if (!checked.success) return fail(checked.error.issues[0]?.message ?? "Check the details.");
+  const parsed = { data: { name: checked.data.name.trim(), short_name: checked.data.shortName.trim(), locale: checked.data.locale, currency: checked.data.currency, time_zone: checked.data.timeZone } };
+  const slug = checked.data.slug.trim().toLowerCase();
   if (!isValidOrgSlug(slug)) {
     return fail("Use up to 40 lower-case letters, digits and hyphens for the address (not www, admin, console…).");
   }
@@ -146,13 +138,13 @@ export async function createOrganization(_prev: CreateResult, formData: FormData
     p_locale: parsed.data.locale,
     p_currency: parsed.data.currency.toUpperCase(),
     p_time_zone: parsed.data.time_zone,
-    p_modules: parseModules(formData.getAll("modules")),
+    p_modules: parseModules(checked.data.modules),
   });
   if (error || !orgId) return fail(error?.message ?? "The client could not be created.");
   // Its address may have been looked up (and found empty) before it existed.
   updateTag(BRAND_TAG);
 
-  const adminEmail = field(formData, "admin_email").trim();
+  const adminEmail = checked.data.adminEmail.trim();
   let note = "created";
   if (adminEmail) {
     const invited = await inviteOrAddAdmin(orgId, slug, adminEmail);
@@ -165,16 +157,12 @@ export async function createOrganization(_prev: CreateResult, formData: FormData
 
 // ───────────── Edit a client ─────────────
 
-export async function updateOrganization(orgId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function updateOrganization(orgId: string, input: ClientDetailsValues): Promise<ActionState> {
   const { supabase } = await requirePlatformAdmin();
-  const parsed = details.safeParse({
-    name: field(formData, "name"),
-    short_name: field(formData, "short_name"),
-    locale: field(formData, "locale"),
-    currency: field(formData, "currency"),
-    time_zone: field(formData, "time_zone"),
-  });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the details.");
+  // The same rules as the form (src/lib/schemas/console.ts).
+  const checked = clientDetailsSchema.safeParse(input);
+  if (!checked.success) return fail(checked.error.issues[0]?.message ?? "Check the details.");
+  const parsed = { data: { name: checked.data.name.trim(), short_name: checked.data.shortName.trim(), locale: checked.data.locale, currency: checked.data.currency, time_zone: checked.data.timeZone } };
 
   const { error } = await supabase.rpc("platform_update_organization", {
     p_org: orgId,
@@ -190,11 +178,13 @@ export async function updateOrganization(orgId: string, _prev: ActionState, form
   return ok("Details saved.");
 }
 
-export async function setModules(orgId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function setModules(orgId: string, input: ModulesValues): Promise<ActionState> {
   const { supabase } = await requirePlatformAdmin();
+  const checked = modulesSchema.safeParse(input);
+  if (!checked.success) return fail("Choose modules from the list.");
   const { error } = await supabase.rpc("platform_set_modules", {
     p_org: orgId,
-    p_modules: parseModules(formData.getAll("modules")),
+    p_modules: parseModules(checked.data.modules),
   });
   if (error) return fail(error.message);
   refresh();
@@ -210,8 +200,10 @@ export async function setStatus(orgId: string, status: "active" | "suspended"): 
   return ok(status === "suspended" ? "Client paused." : "Client resumed.");
 }
 
-export async function inviteAdmin(orgId: string, slug: string, _prev: AdminResult, formData: FormData): Promise<AdminResult> {
-  const result = await inviteOrAddAdmin(orgId, slug, field(formData, "email"));
+export async function inviteAdmin(orgId: string, slug: string, input: InviteAdminValues): Promise<AdminResult> {
+  const checked = inviteAdminSchema.safeParse(input);
+  if (!checked.success) return fail(checked.error.issues[0]?.message ?? "Enter a valid email address.");
+  const result = await inviteOrAddAdmin(orgId, slug, checked.data.email);
   if (!result.error) refresh();
   return result;
 }

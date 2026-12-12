@@ -3,16 +3,21 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ChevronRight, DoorOpen, LogIn, LogOut, MapPin, MessageSquareWarning, UserCheck } from "lucide-react";
-import { ButtonLink, Button, Card, CardTitle, ConfirmSheet, FilterChips, IdText, Pill, RoomPill, ScreenHeader, TextField, Toast } from "@/components/field";
+import { ButtonLink, Button, Card, CardTitle, ConfirmSheet, FilterChips, IdText, Pill, RoomPill, ScreenHeader, Toast } from "@/components/field";
 import { CHECK_IN_PURPOSES } from "@/lib/field-scan";
 import { floorText } from "@/lib/field-jobs";
+import { FormProvider, useWatch } from "react-hook-form";
+import { PhoneText } from "@/components/form/phone-fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { checkInSchema, type CheckInValues } from "@/lib/schemas/field";
 import { checkIn, checkOutOf } from "../actions";
 import type { FieldRoom } from "../../places";
 
 export function RoomView({ room, since, lastUse, elsewhere }: { room: FieldRoom; since: string | null; lastUse: string | null; elsewhere: { id: string; name: string } | null }) {
-  const [choice, setChoice] = useState("");
-  const [details, setDetails] = useState("");
-  const [problem, setProblem] = useState<string | undefined>();
+  // The visit's purpose (src/lib/schemas/field.ts; checkIn checks again).
+  const form = useZodForm<CheckInValues>(checkInSchema, { choice: "", details: "" });
+  const choice = useWatch({ control: form.control, name: "choice" });
+  const choiceError = form.formState.errors.choice?.message;
   const [busy, start] = useTransition();
   const [confirmOut, setConfirmOut] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: "success" | "error" } | null>(null);
@@ -24,12 +29,10 @@ export function RoomView({ room, since, lastUse, elsewhere }: { room: FieldRoom;
       const r = await task();
       setConfirmOut(false);
       if (r.error) {
-        setProblem(r.error);
+        form.setError("details", { message: r.error });
         setToast({ text: r.error, tone: "error" });
       } else {
-        setChoice("");
-        setDetails("");
-        setProblem(undefined);
+        form.reset({ choice: "", details: "" });
         setToast({ text: r.success ?? "Done.", tone: "success" });
       }
     });
@@ -105,23 +108,24 @@ export function RoomView({ room, since, lastUse, elsewhere }: { room: FieldRoom;
                 label="Purpose of visit"
                 value={choice}
                 onChange={(v) => {
-                  setChoice(v);
-                  setProblem(undefined);
+                  form.setValue("choice", v, { shouldDirty: true });
+                  form.clearErrors();
                 }}
                 chips={CHECK_IN_PURPOSES.map((p) => ({ value: p, label: p }))}
                 className="mx-0 flex-wrap px-0"
               />
+              {choiceError ? <p className="m-0 text-[15px] font-medium text-danger">{choiceError}</p> : null}
             </div>
-            <TextField
-              label={choice === "Other" ? "What is the visit for?" : "Details (optional)"}
-              required={choice === "Other"}
-              maxLength={160}
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              placeholder="e.g. 2nd-year galley practical"
-              error={problem}
-            />
-            <Button icon={LogIn} loading={busy} onClick={() => run(() => checkIn(room.id, choice, details))}>
+            <FormProvider {...form}>
+              <PhoneText
+                name="details"
+                label={choice === "Other" ? "What is the visit for?" : "Details (optional)"}
+                required={choice === "Other"}
+                maxLength={160}
+                placeholder="e.g. 2nd-year galley practical"
+              />
+            </FormProvider>
+            <Button icon={LogIn} loading={busy} onClick={() => void form.handleSubmit((v) => run(() => checkIn(room.id, v.choice, v.details)))()}>
               Confirm check-in
             </Button>
           </Card>

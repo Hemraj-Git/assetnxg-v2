@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/detail-drawer";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { DateInput } from "@/components/ui/date-field";
-import { inputClass } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { addDays, formatDate, formatTime, parseDisplayDate } from "@/lib/dates";

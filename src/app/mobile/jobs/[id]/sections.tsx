@@ -18,7 +18,11 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { BottomSheet, Button, Card, CardTitle, IconButton, IdText, SelectField, TextAreaField, TextButton, TextField } from "@/components/field";
+import { FormProvider } from "react-hook-form";
+import { PhoneText, PhoneTextArea } from "@/components/form/phone-fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { fieldVendorSchema, partSchema, stepNoteSchema, type FieldVendorValues, type PartValues, type StepNoteValues } from "@/lib/schemas/field-job";
+import { BottomSheet, Button, Card, CardTitle, IconButton, IdText, SelectField, TextButton } from "@/components/field";
 import { evidenceSrc } from "@/lib/evidence";
 import { addFieldVendor } from "../actions";
 
@@ -197,25 +201,21 @@ export function PartsList({ parts, onChange, readOnly }: { parts: Part[]; onChan
 }
 
 function AddPartSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (p: Part) => void }) {
-  const [name, setName] = useState("");
-  const [qty, setQty] = useState("1");
-  const [notes, setNotes] = useState("");
-  const [error, setError] = useState<string | undefined>();
-  const add = () => {
-    if (!name.trim()) return setError("Enter the part's name.");
-    onAdd({ name: name.trim().slice(0, 120), qty: Math.min(999, Math.max(1, Math.round(Number(qty)) || 1)), notes: notes.trim() || undefined });
-  };
+  const form = useZodForm<PartValues>(partSchema, { name: "", qty: "1", notes: "" });
+  const add = form.handleSubmit((v) => onAdd({ name: v.name.trim(), qty: Number(v.qty), notes: v.notes.trim() || undefined }));
   return (
     <BottomSheet title="Add part" onClose={onClose}>
       <h2 className="m-0 flex items-center gap-2 text-[22px] font-bold">
         <Package className="h-6 w-6" strokeWidth={2} aria-hidden />
         Add part
       </h2>
-      <TextField label="Part" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Air filter element" error={error} autoFocus />
-      <TextField label="Quantity" type="number" inputMode="numeric" min={1} max={999} value={qty} onChange={(e) => setQty(e.target.value)} />
-      <TextField label="Note" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional, e.g. litres, size" />
+      <FormProvider {...form}>
+        <PhoneText name="name" label="Part" required maxLength={120} placeholder="e.g. Air filter element" autoFocus />
+        <PhoneText name="qty" label="Quantity" type="number" inputMode="numeric" min={1} max={999} />
+        <PhoneText name="notes" label="Note" maxLength={120} placeholder="Optional, e.g. litres, size" />
+      </FormProvider>
       <div className="flex flex-col gap-2.5">
-        <Button icon={Plus} onClick={add}>
+        <Button icon={Plus} onClick={() => void add()}>
           Add part
         </Button>
         <Button variant="secondary" onClick={onClose}>
@@ -227,7 +227,8 @@ function AddPartSheet({ onClose, onAdd }: { onClose: () => void; onAdd: (p: Part
 }
 
 export function NoteSheet({ step, value, onSave, onClose }: { step: string; value: string; onSave: (v: string) => void; onClose: () => void }) {
-  const [text, setText] = useState(value);
+  const form = useZodForm<StepNoteValues>(stepNoteSchema, { text: value });
+  const save = form.handleSubmit((v) => onSave(v.text.trim()));
   return (
     <BottomSheet title="Note" onClose={onClose}>
       <div>
@@ -237,9 +238,11 @@ export function NoteSheet({ step, value, onSave, onClose }: { step: string; valu
         </h2>
         <p className="m-0 text-base text-text-2">{step}</p>
       </div>
-      <TextAreaField label="What you found or did" rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Topped up 0.5 L" autoFocus />
+      <FormProvider {...form}>
+        <PhoneTextArea name="text" label="What you found or did" rows={3} maxLength={500} placeholder="e.g. Topped up 0.5 L" autoFocus />
+      </FormProvider>
       <div className="flex flex-col gap-2.5">
-        <Button onClick={() => onSave(text.trim())}>Save note</Button>
+        <Button onClick={() => void save()}>Save note</Button>
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
@@ -318,31 +321,28 @@ export function VendorPicker({
 }
 
 function AddVendorSheet({ onClose, onAdded }: { onClose: () => void; onAdded: (v: VendorOption) => void }) {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [contact, setContact] = useState("");
-  const [errors, setErrors] = useState<{ name?: string; phone?: string; save?: string }>({});
+  const form = useZodForm<FieldVendorValues>(fieldVendorSchema, { name: "", phone: "", contact: "" });
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const save = async () => {
-    const next = { name: name.trim() ? undefined : "Enter the vendor's name.", phone: phone.trim() ? undefined : "Enter a phone number." };
-    setErrors(next);
-    if (next.name || next.phone) return;
+  const save = form.handleSubmit(async (v) => {
     setBusy(true);
-    const r = await addFieldVendor(name, phone, contact);
+    const r = await addFieldVendor(v.name, v.phone, v.contact);
     setBusy(false);
-    if (r.id) onAdded({ id: r.id, name: name.trim(), phone: phone.trim() });
-    else setErrors({ save: r.error ?? "That didn't work. Try again." });
-  };
+    if (r.id) onAdded({ id: r.id, name: v.name.trim(), phone: v.phone.trim() });
+    else setSaveError(r.error ?? "That didn't work. Try again.");
+  });
   return (
     <BottomSheet title="Add a vendor" onClose={onClose} preventClose={busy}>
       <div>
         <h2 className="m-0 text-[22px] font-bold">Add a vendor</h2>
         <p className="m-0 text-base text-text-2">The office can add their email, address and contracts later.</p>
       </div>
-      <TextField label="Vendor / workshop name" required value={name} onChange={(e) => setName(e.target.value)} error={errors.name} placeholder="e.g. CoolFix Workshop" autoFocus />
-      <TextField label="Phone" required type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={errors.phone} placeholder="10-digit number" />
-      <TextField label="Contact person" value={contact} onChange={(e) => setContact(e.target.value)} />
-      {errors.save ? <StepError>{errors.save}</StepError> : null}
+      <FormProvider {...form}>
+        <PhoneText name="name" label="Vendor / workshop name" required maxLength={120} placeholder="e.g. CoolFix Workshop" autoFocus />
+        <PhoneText name="phone" label="Phone" required type="tel" inputMode="tel" maxLength={20} placeholder="10-digit number" />
+        <PhoneText name="contact" label="Contact person" maxLength={120} />
+      </FormProvider>
+      {saveError ? <StepError>{saveError}</StepError> : null}
       <div className="flex flex-col gap-2.5">
         <Button icon={Plus} loading={busy} onClick={() => void save()}>
           Add vendor

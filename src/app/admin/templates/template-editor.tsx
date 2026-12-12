@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { FormProvider, useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { ArrowDown, ArrowUp, Camera, Copy, Info, MessageSquareText, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
-import { initialActionState, type ActionState } from "@/lib/form-actions";
+import { FormRootError, FormSelect, FormText, useFieldError } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
+import { FormMessage, inputClass } from "@/components/ui/field";
+import { templateSchema, type TemplateFormValues } from "@/lib/schemas/template";
 import {
   MAX_ITEMS,
   REPEATS,
@@ -26,17 +29,6 @@ import { createTemplateInline, deleteTemplate, saveTemplate, type InlineTemplate
 // with arrows; keyboard friendly) and a phone preview of the selected item.
 
 type Draft = ChecklistItem & { showInstructions?: boolean };
-
-/** The saved shape (without the editor-only flag). */
-const toItem = (d: Draft): ChecklistItem => ({
-  key: d.key,
-  text: d.text,
-  instructions: d.instructions,
-  response: d.response,
-  unit: d.unit,
-  mandatory: d.mandatory,
-  photo_required: d.photo_required,
-});
 
 const blankItem = (): Draft => ({
   key: newItemKey(),
@@ -68,39 +60,52 @@ export function TemplateEditor({
    *  is created there and handed back; no page change, no preview. */
   inline?: { onSaved: (t: InlineTemplate) => void; onCancel: () => void };
 }) {
-  const [items, setItems] = useState<Draft[]>(
-    template?.items.length ? template.items.map((i) => ({ ...i, key: template.id ? i.key : newItemKey() })) : [blankItem()],
-  );
+  const form = useZodForm<TemplateFormValues>(templateSchema, {
+    title: template?.title ?? "",
+    description: template?.description ?? "",
+    repeats: template?.repeats ?? "monthly",
+    items: template?.items.length ? template.items.map((i) => ({ ...i, key: template.id ? i.key : newItemKey() })) : [blankItem()],
+  });
+  // keyName: the items have their own "key"; the list's row id is kept apart.
+  const list = useFieldArray({ control: form.control, name: "items", keyName: "rowId" });
+  const items = (useWatch({ control: form.control, name: "items" }) ?? []) as Draft[];
+  const itemsError = useFieldError("items", form.control);
   const [selected, setSelected] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [busy, startTransition] = useTransition();
   const id = template?.id ?? null;
 
-  const [state, action, pending] = useActionState(async (prev: ActionState, formData: FormData) => {
-    if (!inline) return saveTemplate(id, kind, prev, formData);
-    const r = await createTemplateInline(kind, prev, formData);
-    if (r.template) inline.onSaved(r.template);
-    return r;
-  }, initialActionState);
+  const [pending, startSave] = useTransition();
+  const submit = form.handleSubmit((v) =>
+    startSave(async () => {
+      form.clearErrors("root.server");
+      // Saved on its own page: the action opens the template.
+      const r = inline ? await createTemplateInline(kind, v) : await saveTemplate(id, kind, v);
+      if (r?.error) return form.setError("root.server", { message: r.error });
+      const made = (r as { template?: InlineTemplate }).template;
+      if (inline && made) inline.onSaved(made);
+    }),
+  );
 
-  const update = (i: number, change: Partial<Draft>) => setItems((list) => list.map((it, j) => (j === i ? { ...it, ...change } : it)));
+  const update = (i: number, change: Partial<Draft>) => {
+    for (const [k, val] of Object.entries(change)) form.setValue(`items.${i}.${k}` as `items.${number}.unit`, val as never, { shouldDirty: true });
+  };
   const move = (i: number, by: -1 | 1) => {
-    setItems((list) => {
-      const next = [...list];
-      const [it] = next.splice(i, 1);
-      next.splice(i + by, 0, it);
-      return next;
-    });
+    list.move(i, i + by);
     setSelected(i + by);
   };
   const preview = items[Math.min(selected, items.length - 1)];
 
   return (
+    <FormProvider {...form}>
     <form
-      action={action}
       noValidate
-      onSubmit={inline ? (e) => e.stopPropagation() : undefined}
+      onSubmit={(e) => {
+        // Inside the asset wizard's modal: don't submit the wizard too.
+        if (inline) e.stopPropagation();
+        void submit(e);
+      }}
       className={cn("grid items-start gap-5", !inline && "xl:grid-cols-[minmax(0,1fr)_340px]")}
     >
       <div className="flex min-w-0 flex-col gap-4">
@@ -118,15 +123,10 @@ export function TemplateEditor({
 
         <section className="flex flex-col gap-4 rounded-md border border-border bg-surface p-5 max-sm:p-4">
           <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
-            <TextField label="Title" name="title" required maxLength={120} defaultValue={template?.title ?? ""} placeholder="e.g. Split AC monthly service" />
-            <SelectField
-              label="Repeats"
-              name="repeats"
-              defaultValue={template?.repeats ?? "monthly"}
-              options={REPEATS.map((r) => ({ value: r, label: REPEAT_LABEL[r] }))}
-            />
+            <FormText label="Title" name="title" required maxLength={120} placeholder="e.g. Split AC monthly service" />
+            <FormSelect label="Repeats" name="repeats" options={REPEATS.map((r) => ({ value: r, label: REPEAT_LABEL[r] }))} />
           </div>
-          <TextField label="Description" name="description" optional maxLength={300} defaultValue={template?.description ?? ""} />
+          <FormText label="Description" name="description" optional maxLength={300} />
         </section>
 
         <section className="flex flex-col gap-3 rounded-md border border-border bg-surface p-5 max-sm:p-4">
@@ -136,25 +136,20 @@ export function TemplateEditor({
               {items.length} {items.length === 1 ? "item" : "items"} · in the order the technician sees them
             </span>
           </div>
-          <input type="hidden" name="items" value={JSON.stringify(items.map(toItem))} />
+          {itemsError && <p className="text-xs font-medium text-danger">{itemsError}</p>}
 
           <ol className="flex flex-col gap-2">
-            {items.map((it, i) => (
+            {list.fields.map((row, i) => {
+              const it = items[i] ?? row;
+              return (
               <li
-                key={it.key}
+                key={row.rowId}
                 onFocusCapture={() => setSelected(i)}
                 className={cn("flex flex-col gap-2 rounded-sm border p-2.5", i === selected ? "border-primary bg-primary-weak/40" : "border-border")}
               >
                 <div className="grid grid-cols-[auto_1fr] items-center gap-2 sm:grid-cols-[auto_1fr_150px_auto]">
                   <span className="w-6 text-center text-small text-text-3 tabular-nums">{i + 1}</span>
-                  <input
-                    aria-label={`Item ${i + 1} wording`}
-                    value={it.text}
-                    maxLength={200}
-                    placeholder="What to check or do"
-                    onChange={(e) => update(i, { text: e.target.value })}
-                    className={cn(inputClass, "h-8")}
-                  />
+                  <ItemText index={i} />
                   <select
                     aria-label={`Item ${i + 1} answer`}
                     value={it.response}
@@ -184,7 +179,7 @@ export function TemplateEditor({
                       aria-label={`Remove item ${i + 1}`}
                       disabled={items.length === 1}
                       onClick={() => {
-                        setItems((list) => list.filter((_, j) => j !== i));
+                        list.remove(i);
                         setSelected(Math.max(0, i - 1));
                       }}
                     >
@@ -238,7 +233,8 @@ export function TemplateEditor({
                   />
                 )}
               </li>
-            ))}
+              );
+            })}
           </ol>
           <div>
             <Button
@@ -247,7 +243,7 @@ export function TemplateEditor({
               size="sm"
               disabled={items.length >= MAX_ITEMS}
               onClick={() => {
-                setItems((list) => [...list, blankItem()]);
+                list.append(blankItem());
                 setSelected(items.length);
               }}
             >
@@ -256,7 +252,7 @@ export function TemplateEditor({
           </div>
         </section>
 
-        {state.error && <FormMessage tone="error">{state.error}</FormMessage>}
+        <FormRootError />
 
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
           {inline ? (
@@ -343,6 +339,26 @@ export function TemplateEditor({
         }}
       />
     </form>
+    </FormProvider>
+  );
+}
+
+/** An item's wording, with its own problem under it. */
+function ItemText({ index }: { index: number }) {
+  const error = useFieldError(`items.${index}.text`);
+  const { register } = useFormContext<TemplateFormValues>();
+  return (
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <input
+        aria-label={`Item ${index + 1} wording`}
+        maxLength={200}
+        placeholder="What to check or do"
+        aria-invalid={error ? true : undefined}
+        className={cn(inputClass, "h-8")}
+        {...register(`items.${index}.text`)}
+      />
+      {error && <span className="text-xs font-medium text-danger">{error}</span>}
+    </span>
   );
 }
 

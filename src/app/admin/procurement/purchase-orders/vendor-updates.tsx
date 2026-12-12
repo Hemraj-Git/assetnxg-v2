@@ -2,15 +2,16 @@
 
 import { useState, useTransition } from "react";
 import { MessageSquarePlus } from "lucide-react";
+import { FormProvider, useWatch } from "react-hook-form";
+import { FormDate, FormRootError, FormSelect, FormText, FormTextarea } from "@/components/form/fields";
+import { useZodForm } from "@/components/form/use-zod-form";
 import { Button } from "@/components/ui/button";
-import { DateField } from "@/components/ui/date-field";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { formatDate, formatTime } from "@/lib/dates";
 import { addVendorUpdate } from "@/lib/po-actions";
 import { VENDOR_UPDATE_LABEL, vendorUpdateKinds, type VendorUpdateKind } from "@/lib/procurement";
 import type { PoDetail } from "@/lib/purchase-orders-server";
-import { cn } from "cn";
+import { vendorUpdateSchema, type VendorUpdateValues } from "@/lib/schemas/procurement-forms";
 
 type Notice = { error: string | null; success: string | null };
 
@@ -72,68 +73,46 @@ export function VendorUpdates({ po, canAct, timeZone, onNotice }: { po: PoDetail
 
 function AddDialog({ po, onClose, onDone }: { po: PoDetail; onClose: () => void; onDone: (n: Notice) => void }) {
   const kinds = vendorUpdateKinds(po.kind);
-  const [kind, setKind] = useState<VendorUpdateKind>(po.status === "issued" ? "confirmed" : kinds[1]);
-  const [note, setNote] = useState("");
-  const [newDate, setNewDate] = useState("");
-  const [ref, setRef] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const form = useZodForm<VendorUpdateValues>(vendorUpdateSchema, { kind: po.status === "issued" ? "confirmed" : kinds[1], note: "", newDate: "", ref: "" });
   const [pending, start] = useTransition();
+  const kind = useWatch({ control: form.control, name: "kind" }) as VendorUpdateKind;
   const dated = kind === "new_date" || kind === "delayed" || kind === "dispatched" || kind === "partly_dispatched";
+  const submit = form.handleSubmit((v) => {
+    form.clearErrors("root.server");
+    start(async () => {
+      const r = await addVendorUpdate({ poId: po.id, kind: v.kind as VendorUpdateKind, note: v.note, newDate: dated ? v.newDate : "", ref: v.kind === "confirmed" ? v.ref : "" });
+      if (r.error) form.setError("root.server", { message: r.error });
+      else onDone(r);
+    });
+  });
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">Update from {po.vendorName}</DialogTitle>
-          <DialogDescription>
-            What the vendor said about {po.code}. {po.requesterName} is told about dispatches, delays, new dates and finished work.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          <SelectField
-            label="What did the vendor say?"
-            name="vu-kind"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as VendorUpdateKind)}
-            options={kinds.map((k) => ({ value: k, label: VENDOR_UPDATE_LABEL[k] }))}
-          />
-          {kind === "confirmed" && <TextField label="Their reference" name="vu-ref" optional maxLength={120} value={ref} onChange={(e) => setRef(e.target.value)} />}
-          {dated && (
-            <DateField
-              label={kind === "new_date" ? "New date" : "Now expected on"}
-              name="vu-date"
-              optional={kind !== "new_date"}
-              value={newDate}
-              onChange={setNewDate}
-            />
-          )}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="vu-note" className="text-[13px] font-medium">
-              Note {kind !== "note" && <span className="text-xs font-normal text-text-3">(optional)</span>}
-            </label>
-            <textarea id="vu-note" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className={cn(inputClass, "h-auto py-2")} />
+        <FormProvider {...form}>
+          <DialogHeader>
+            <DialogTitle className="text-card-title">Update from {po.vendorName}</DialogTitle>
+            <DialogDescription>
+              What the vendor said about {po.code}. {po.requesterName} is told about dispatches, delays, new dates and finished work.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <FormRootError />
+            <FormSelect label="What did the vendor say?" name="kind" options={kinds.map((k) => ({ value: k, label: VENDOR_UPDATE_LABEL[k] }))} />
+            {kind === "confirmed" && <FormText label="Their reference" name="ref" optional maxLength={120} />}
+            {dated && <FormDate label={kind === "new_date" ? "New date" : "Now expected on"} name="newDate" optional={kind !== "new_date"} />}
+            <FormTextarea label="Note" name="note" optional={kind !== "note"} rows={3} maxLength={1000} />
+            <p className="text-xs text-text-3">Attach a courier slip or the vendor&apos;s email under Files.</p>
           </div>
-          <p className="text-xs text-text-3">Attach a courier slip or the vendor&apos;s email under Files.</p>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
-            Back
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            onClick={() =>
-              start(async () => {
-                const r = await addVendorUpdate({ poId: po.id, kind, note, newDate: dated ? newDate : "", ref: kind === "confirmed" ? ref : "" });
-                if (r.error) setError(r.error);
-                else onDone(r);
-              })
-            }
-          >
-            Record update
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={pending}>
+              Back
+            </Button>
+            <Button type="button" loading={pending} onClick={() => void submit()}>
+              Record update
+            </Button>
+          </DialogFooter>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );

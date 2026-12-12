@@ -1,12 +1,13 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { plainDbError } from "@/lib/db-errors";
-import { TRY_AGAIN, fail, isId, ok, text, type ActionState } from "@/lib/form-actions";
+import { TRY_AGAIN, fail, isId, ok, type ActionState } from "@/lib/form-actions";
 import type { AppModule } from "@/lib/modules";
-import { REPEATS, kindsFor, parseChecklistItems, type ChecklistItem, type ChecklistKind, type RepeatInterval } from "@/lib/templates";
+import { firstIssueIn } from "@/lib/schemas/common";
+import { templateSchema, type TemplateFormValues } from "@/lib/schemas/template";
+import { kindsFor, parseChecklistItems, type ChecklistItem, type ChecklistKind, type RepeatInterval } from "@/lib/templates";
 
 // Checklist templates (Admins only, with the Maintenance or Inspections
 // module). The database checks the items again, keeps the kind, bumps the
@@ -21,23 +22,20 @@ type TemplateValues = { title: string; description: string | null; repeats: Repe
 function readTemplate(
   kind: ChecklistKind,
   modules: readonly AppModule[],
-  formData: FormData,
+  input: TemplateFormValues,
 ): { error: string } | { values: TemplateValues; duplicate: string } {
   if (!kindsFor(modules).includes(kind)) return { error: "This kind of template isn't switched on for your organisation." };
-  const parsed = z
-    .object({
-      title: z.string().min(1, "Enter the template's title.").max(120, "Keep the title under 120 characters."),
-      description: z.string().max(300, "Keep the description under 300 characters."),
-    })
-    .safeParse({ title: text(formData, "title"), description: text(formData, "description") });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the details." };
-  const repeats = text(formData, "repeats") as RepeatInterval;
-  if (!REPEATS.includes(repeats)) return { error: "Choose how often it repeats." };
-  const items = parseChecklistItems(formData.get("items"));
+  // The same rules as the editor (src/lib/schemas/template.ts).
+  const parsed = templateSchema.safeParse(input);
+  if (!parsed.success) return { error: firstIssueIn(parsed.error, { items: "Item" }) };
+  const items = parseChecklistItems(
+    parsed.data.items.map((i) => ({ key: i.key, text: i.text, instructions: i.instructions, response: i.response, unit: i.unit, mandatory: i.mandatory, photo_required: i.photo_required })),
+  );
   if (!items.ok) return { error: items.error };
+  const title = parsed.data.title.trim();
   return {
-    values: { title: parsed.data.title, description: parsed.data.description || null, repeats, items: items.items },
-    duplicate: `There is already a ${kind === "pm" ? "PM" : "inspection"} template called “${parsed.data.title}”.`,
+    values: { title, description: parsed.data.description.trim() || null, repeats: parsed.data.repeats as RepeatInterval, items: items.items },
+    duplicate: `There is already a ${kind === "pm" ? "PM" : "inspection"} template called “${title}”.`,
   };
 }
 
@@ -46,13 +44,9 @@ export type InlineTemplate = { id: string; title: string; kind: ChecklistKind; r
 
 /** Add a template from inside another screen (the asset wizard's modal):
  *  the same checks, and the new template comes back instead of opening it. */
-export async function createTemplateInline(
-  kind: ChecklistKind,
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState & { template?: InlineTemplate }> {
+export async function createTemplateInline(kind: ChecklistKind, input: TemplateFormValues): Promise<ActionState & { template?: InlineTemplate }> {
   const { ctx, supabase } = await requireAdmin();
-  const read = readTemplate(kind, ctx.modules, formData);
+  const read = readTemplate(kind, ctx.modules, input);
   if ("error" in read) return fail(read.error);
   const { data, error } = await supabase
     .from("checklist_templates")
@@ -67,15 +61,10 @@ export async function createTemplateInline(
 }
 
 /** Add (id = null) or edit a template; opens the template afterwards. */
-export async function saveTemplate(
-  id: string | null,
-  kind: ChecklistKind,
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
+export async function saveTemplate(id: string | null, kind: ChecklistKind, input: TemplateFormValues): Promise<ActionState> {
   const { ctx, supabase } = await requireAdmin();
   if (id !== null && !isId(id)) return fail(TRY_AGAIN);
-  const read = readTemplate(kind, ctx.modules, formData);
+  const read = readTemplate(kind, ctx.modules, input);
   if ("error" in read) return fail(read.error);
   const { values, duplicate } = read;
 

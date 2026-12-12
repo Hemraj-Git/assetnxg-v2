@@ -2,16 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { CalendarPlus, CircleStop } from "lucide-react";
+import { ReasonDialog } from "@/components/form/reason-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { FormMessage, TextField } from "@/components/ui/field";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
@@ -130,43 +122,33 @@ export function AssetSchedulesPanel({
 }
 
 function StopDialog({ schedule, onClose, onDone }: { schedule: ScheduleRow; onClose: () => void; onDone: (r: ActionState) => void }) {
-  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle className="text-card-title">Stop “{schedule.templateTitle}”?</DialogTitle>
-          <DialogDescription>
-            Its next job {schedule.nextJob?.status === "in_progress" ? "is already under way and finishes, but no new job follows" : "is cancelled and no new job follows"}. You can start it again later.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-3">
-          <TextField label="Why" name="reason" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Now under the vendor's AMC" />
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
-            Keep it running
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            loading={pending}
-            disabled={!reason.trim()}
-            onClick={() =>
-              start(async () => {
-                const r = await stopSchedule(schedule.id, reason);
-                if (r.error) setError(r.error);
-                else onDone(r);
-              })
-            }
-          >
-            Stop schedule
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ReasonDialog
+      title={`Stop “${schedule.templateTitle}”?`}
+      description={
+        <>
+          Its next job {schedule.nextJob?.status === "in_progress" ? "is already under way and finishes, but no new job follows" : "is cancelled and no new job follows"}. You can start it again later.
+          {error && <span className="mt-2 block font-medium text-danger">{error}</span>}
+        </>
+      }
+      label="Why"
+      placeholder="e.g. Now under the vendor's AMC"
+      required
+      max={200}
+      button="Stop schedule"
+      backLabel="Keep it running"
+      destructive
+      pending={pending}
+      onClose={onClose}
+      onConfirm={(reason) =>
+        start(async () => {
+          const r = await stopSchedule(schedule.id, reason);
+          if (r.error) setError(r.error);
+          else onDone(r);
+        })
+      }
+    />
   );
 }

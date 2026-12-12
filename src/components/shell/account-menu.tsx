@@ -10,6 +10,9 @@ import { Captcha, useCaptchaGate } from "@/components/ui/captcha";
 import { NewPasswordFields } from "@/components/ui/new-password-fields";
 import { PasswordInput } from "@/components/ui/password-input";
 import { changePassword, type PasswordState } from "@/lib/account-actions";
+import { changePasswordSchema, type ChangePasswordValues } from "@/lib/schemas/auth";
+import { FormProvider } from "react-hook-form";
+import { useNativeZodForm } from "@/components/form/use-native-zod-form";
 import {
   Dialog,
   DialogContent,
@@ -182,6 +185,9 @@ const passwordInitial: PasswordState = { error: null, success: null };
 function ChangePasswordDialog({ account, onClose }: { account: AccountSummary; onClose: () => void }) {
   const [state, action, pending] = useActionState(changePassword, passwordInitial);
   const gate = useCaptchaGate();
+  // React Hook Form checks the fields before the post (src/lib/schemas/auth.ts).
+  const { form, guard } = useNativeZodForm<ChangePasswordValues>(changePasswordSchema({ email: account.email, name: account.name }), { current: "", password: "", confirm: "" }, { answer: state, after: () => ({ current: "", password: "", confirm: "" }) });
+  const currentError = form.formState.errors.current?.message;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -199,13 +205,22 @@ function ChangePasswordDialog({ account, onClose }: { account: AccountSummary; o
             </DialogFooter>
           </>
         ) : (
-          <form action={action} onSubmit={gate.onSubmit} className="flex flex-col gap-5" noValidate>
+          <FormProvider {...form}>
+          <form
+            action={action}
+            onSubmit={(e) => {
+              if (guard(e)) gate.onSubmit(e);
+            }}
+            className="flex flex-col gap-5"
+            noValidate
+          >
             {state.error && <Alert tone="danger" title={state.error} />}
             <div className="flex flex-col gap-1.5">
               <label htmlFor="current-password" className="text-[13px] leading-[18px] font-medium">
                 Current password
               </label>
-              <PasswordInput id="current-password" name="current" autoComplete="current-password" required />
+              <PasswordInput id="current-password" autoComplete="current-password" required aria-invalid={currentError ? true : undefined} {...form.register("current")} />
+              {currentError && <p className="text-xs leading-4 font-medium text-danger dark:text-danger-ink">{currentError}</p>}
             </div>
             <NewPasswordFields email={account.email} name={account.name} idPrefix="change" />
             <Captcha action="change_password" resetKey={state} onReady={gate.onReady} waiting={gate.waiting} />
@@ -219,6 +234,7 @@ function ChangePasswordDialog({ account, onClose }: { account: AccountSummary; o
               </Button>
             </DialogFooter>
           </form>
+          </FormProvider>
         )}
       </DialogContent>
     </Dialog>

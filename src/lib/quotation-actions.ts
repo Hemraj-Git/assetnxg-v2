@@ -5,7 +5,8 @@ import { requireModule, requireProcurementDesk } from "@/lib/auth";
 import { parseDisplayDate } from "@/lib/dates";
 import { plainDbError } from "@/lib/db-errors";
 import { TRY_AGAIN, isId } from "@/lib/form-actions";
-import { parseAmount, quoteLineProblem, type QuoteLineDraft } from "@/lib/procurement";
+import { parseAmount, type QuoteLineDraft } from "@/lib/procurement";
+import { quotationFields } from "@/lib/schemas/quotation";
 
 // Quotations (owner's workflow, 24-11-2026). Standard: the Procurement
 // Executive (or Manager) records them on the desk and sends them to the HOD,
@@ -37,24 +38,28 @@ const optionalDate = (s: string): string | null | "bad" => (s.trim() ? (parseDis
 export async function saveQuotation(input: QuotationInput): Promise<QuotationResult> {
   const { ctx, supabase } = await requireProcurementDesk();
   if ((input.id !== null && !isId(input.id)) || !isId(input.requisitionId)) return fail(TRY_AGAIN);
+  // The same rules as the wizard (src/lib/schemas/quotation.ts).
+  const parsed = quotationFields.safeParse({
+    vendorId: String(input.vendorId ?? ""),
+    vendorRef: String(input.vendorRef ?? ""),
+    quotedOn: String(input.quotedOn ?? ""),
+    validUntil: String(input.validUntil ?? ""),
+    deliveryDays: String(input.deliveryDays ?? ""),
+    terms: String(input.terms ?? ""),
+    notes: String(input.notes ?? ""),
+    matchesSpec: Boolean(input.matchesSpec),
+    lines: Array.isArray(input.lines) ? input.lines : [],
+  });
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const item = issue?.path[0] === "lines" && typeof issue.path[1] === "number" ? `Item ${issue.path[1] + 1}: ` : "";
+    return fail(`${item}${issue?.message ?? "Check the details."}`);
+  }
   if (!isId(input.vendorId)) return fail("Choose the vendor.");
   const quotedOn = optionalDate(String(input.quotedOn ?? ""));
   const validUntil = optionalDate(String(input.validUntil ?? ""));
-  if (quotedOn === "bad" || validUntil === "bad") return fail("Enter dates as DD-MM-YYYY.");
   const days = String(input.deliveryDays ?? "").trim();
-  if (days && (!/^\d{1,4}$/.test(days) || Number(days) > 3650)) return fail("Delivery is a number of days.");
-  const lines = Array.isArray(input.lines) ? input.lines : [];
-  for (const [i, line] of lines.entries()) {
-    const problem = quoteLineProblem(line);
-    if (problem) return fail(`Item ${i + 1}: ${problem}`);
-  }
-  for (const [label, value, max] of [
-    ["vendor's reference", input.vendorRef, 80],
-    ["terms", input.terms, 2000],
-    ["notes", input.notes, 2000],
-  ] as const) {
-    if (String(value ?? "").trim().length > max) return fail(`Keep the ${label} under ${max.toLocaleString("en-IN")} characters.`);
-  }
+  const lines = parsed.data.lines;
 
   const { data: savedId, error } = await supabase.rpc("save_quotation", {
     p_org: ctx.brand.id,
