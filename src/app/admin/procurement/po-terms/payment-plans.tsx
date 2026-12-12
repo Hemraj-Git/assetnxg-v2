@@ -81,7 +81,7 @@ function PlanDialog({ plan, onClose, onDone }: { plan: PlanRow | null; onClose: 
     isDefault: plan?.isDefault ?? false,
     active: plan?.active ?? true,
   });
-  const partsError = useFieldError("parts");
+  const partsError = useFieldError("parts", form.control);
   const [pending, start] = useTransition();
   const submit = form.handleSubmit((v) => {
     form.clearErrors("root.server");

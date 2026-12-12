@@ -57,7 +57,7 @@ export function BookDialog({
   const to = useWatch({ control: form.control, name: "to" });
   const weekdayList = useWatch({ control: form.control, name: "weekdays" });
   const slotList = useWatch({ control: form.control, name: "slots" });
-  const slotsError = useFieldError("slots");
+  const slotsError = useFieldError("slots", form.control);
   const weekdays = useMemo(() => new Set(weekdayList), [weekdayList]);
   const slots = new Set(slotList);
   const [pending, start] = useTransition();

@@ -60,7 +60,7 @@ export function SendRepairDialog({
   });
   const scope = useWatch({ control: form.control, name: "scope" }) as RepairScope;
   const jobId = useWatch({ control: form.control, name: "workOrderId" });
-  const jobError = useFieldError("workOrderId");
+  const jobError = useFieldError("workOrderId", form.control);
   // The job search only narrows the list; it isn't saved.
   const [jobQ, setJobQ] = useState("");
   const [pending, start] = useTransition();

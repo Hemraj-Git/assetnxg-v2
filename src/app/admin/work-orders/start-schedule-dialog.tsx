@@ -54,7 +54,7 @@ export function StartScheduleDialog({
   const when = useWatch({ control: form.control, name: "when" }) as When;
   const ticked = new Set(assetIds);
   const setTicked = (next: Set<string>) => form.setValue("assetIds", [...next], { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
-  const assetsError = useFieldError("assetIds");
+  const assetsError = useFieldError("assetIds", form.control);
   const group = groups.find((g) => g.templateId === templateId);
   const single = group?.assets.length === 1;
   const [result, setResult] = useState<StartResult | null>(null);

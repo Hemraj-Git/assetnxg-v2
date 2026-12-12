@@ -77,7 +77,7 @@ export function ContractDialog({
       else onDone(result.success ?? "Saved.");
     }),
   );
-  const assetsError = useFieldError("assetIds");
+  const assetsError = useFieldError("assetIds", form.control);
 
   const title = dialog.mode === "edit" ? `Edit ${dialog.contract.code}` : renewing ? `Renew ${base!.code}` : "Add warranty or AMC";
 

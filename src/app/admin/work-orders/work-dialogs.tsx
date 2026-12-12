@@ -86,7 +86,7 @@ export function CreateWorkDialog({
   const kind = useWatch({ control: form.control, name: "kind" });
   const assetId = useWatch({ control: form.control, name: "assetId" });
   const buildingId = useWatch({ control: form.control, name: "buildingId" });
-  const assetError = useFieldError("assetId");
+  const assetError = useFieldError("assetId", form.control);
   // The asset search only narrows the list; it isn't saved.
   const [assetQ, setAssetQ] = useState("");
   const [pending, start] = useTransition();

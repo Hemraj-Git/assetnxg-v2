@@ -43,7 +43,7 @@ export function NewRequestForm({ kinds, room: fromScan, asset: scannedAsset, bac
   });
   const kind = useWatch({ control: form.control, name: "kind" });
   const assetId = useWatch({ control: form.control, name: "assetId" });
-  const roomError = useFieldError("roomId");
+  const roomError = useFieldError("roomId", form.control);
   const errors = form.formState.errors;
   const photosError = errors.root?.photos?.message;
   const problemCount = ["roomId", "assetId", "description", "title"].filter((k) => errors[k as keyof typeof errors]).length + (photosError ? 1 : 0);

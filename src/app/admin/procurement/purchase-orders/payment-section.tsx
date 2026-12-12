@@ -161,7 +161,7 @@ function ScheduleDialog({ po, schedule, plans, currency, onClose, onDone }: { po
       ? schedule.map((p) => ({ label: p.label, percent: String(p.percent), due: p.due, days: String(p.daysAfter), date: p.dueDate ? formatDate(p.dueDate) : "" }))
       : planForKind(plans.find((p) => p.isDefault)?.parts ?? [{ label: "Full payment", percent: "100", due: "after_receipt", days: "30", date: "" }], service),
   });
-  const partsError = useFieldError("parts");
+  const partsError = useFieldError("parts", form.control);
   const [pending, start] = useTransition();
   const submit = form.handleSubmit((v) => {
     form.clearErrors("root.server");

@@ -362,7 +362,7 @@ export function ReceiptDialog({
       };
     }),
   });
-  const linesError = useFieldError("lines");
+  const linesError = useFieldError("lines", form.control);
   const [pending, start] = useTransition();
   // Documents that came with this delivery, each with its file if there is
   // one (files are uploaded after the delivery is saved, as before).
@@ -595,7 +595,7 @@ export function InventoryDialog({
   const [step, setStep] = useState(0);
   const [popup, setPopup] = useState<Popup>(null);
   const [pending, start] = useTransition();
-  const stepError = useFieldError(`picks.${step}`);
+  const stepError = useFieldError(`picks.${step}`, form.control);
   const last = lines.length; // the "Check and add" step
   const set = (i: number, patch: Partial<ItemPick>) => {
     for (const [k, v] of Object.entries(patch))

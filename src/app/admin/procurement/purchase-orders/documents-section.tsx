@@ -132,7 +132,7 @@ export function DocumentsSection({
 function ReceivedDialog({ d, onClose, onDone }: { d: DocumentCheck; onClose: () => void; onDone: (n: Notice) => void }) {
   const form = useZodForm<ReceivedDocumentValues>(receivedDocumentSchema, { note: "", file: null });
   const file = useWatch({ control: form.control, name: "file" });
-  const fileError = useFieldError("file");
+  const fileError = useFieldError("file", form.control);
   const [pending, start] = useTransition();
   const submit = form.handleSubmit((v) => {
     form.clearErrors("root.server");

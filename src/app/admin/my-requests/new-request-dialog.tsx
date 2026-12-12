@@ -45,7 +45,7 @@ export function NewRequestDialog({ kinds, onClose, onDone }: { kinds: Kind[]; on
   });
   const kind = useWatch({ control: form.control, name: "kind" });
   const assetId = useWatch({ control: form.control, name: "assetId" });
-  const roomError = useFieldError("roomId");
+  const roomError = useFieldError("roomId", form.control);
   const photosError = form.formState.errors.root?.photos?.message;
   const setRoom = (r: Room | null) => {
     setRoomState(r);

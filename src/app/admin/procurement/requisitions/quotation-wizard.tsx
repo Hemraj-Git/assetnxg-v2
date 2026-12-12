@@ -184,7 +184,7 @@ export function QuotationWizard({
   const errors = form.formState.errors;
   const stepHasErrors = (s: number) => stepFields(s).some((f) => f in errors);
   const showNote = blocked === step && stepHasErrors(step);
-  const fileError = useFieldError("file");
+  const fileError = useFieldError("file", control);
 
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>

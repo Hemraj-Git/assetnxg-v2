@@ -69,7 +69,7 @@ export function TemplateEditor({
   // keyName: the items have their own "key"; the list's row id is kept apart.
   const list = useFieldArray({ control: form.control, name: "items", keyName: "rowId" });
   const items = (useWatch({ control: form.control, name: "items" }) ?? []) as Draft[];
-  const itemsError = useFieldError("items");
+  const itemsError = useFieldError("items", form.control);
   const [selected, setSelected] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);

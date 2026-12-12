@@ -62,8 +62,8 @@ export function RequisitionDialog({
   const urgent = useWatch({ control, name: "urgent" });
   const items = (useWatch({ control, name: "items" }) ?? []) as ItemDraft[];
   const total = itemsTotal(items);
-  const basisError = useFieldError("urgentBasis");
-  const itemsError = useFieldError("items");
+  const basisError = useFieldError("urgentBasis", control);
+  const itemsError = useFieldError("items", control);
   const [pending, start] = useTransition();
 
   // Once saved (even if a later step failed: "Saved, but…"), saving again

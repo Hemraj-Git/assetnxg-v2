@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
-import { Controller, get, useFormContext, useFormState } from "react-hook-form";
+import { Controller, get, useFormContext, useFormState, type Control, type FieldValues, type Path } from "react-hook-form";
 import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { cn } from "cn";
@@ -11,8 +11,9 @@ import { cn } from "cn";
 // its own error under it. Same look and accessibility as the plain fields.
 
 /** The error message for one field (re-renders only when it changes). */
-export function useFieldError(name: string): string | undefined {
-  const { errors } = useFormState({ name });
+export function useFieldError<T extends FieldValues = FieldValues, U extends FieldValues = T>(name: string, control?: Control<T, unknown, U>): string | undefined {
+  // In the component that renders <FormProvider> itself, pass the form's control.
+  const { errors } = useFormState<T, U>({ name: name as Path<T>, control });
   // A list's own error (e.g. "add at least one") sits under .root once its rows are on screen.
   const e = get(errors, name) as { message?: unknown; root?: { message?: unknown } } | undefined;
   const message = e?.message ?? e?.root?.message;

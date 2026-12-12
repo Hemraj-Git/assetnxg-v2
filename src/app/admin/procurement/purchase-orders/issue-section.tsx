@@ -31,7 +31,7 @@ export function IssueSection({ po, canIssue, timeZone, onNotice }: { po: PoDetai
   });
   const values = (useWatch({ control: form.control, name: "lines" }) ?? []) as IssueValues["lines"];
   const qty = Object.fromEntries(values.map((v) => [v.requisitionItemId, v.quantity]));
-  const linesError = useFieldError("lines");
+  const linesError = useFieldError("lines", form.control);
   const [confirming, setConfirming] = useState(false);
   const [busy, start] = useTransition();
   const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;

@@ -57,7 +57,7 @@ export function PurchaseForm({
   const kind = useWatch({ control, name: "kind" });
   const urgent = useWatch({ control, name: "urgent" });
   const items = (useWatch({ control, name: "items" }) ?? []) as ItemDraft[];
-  const itemsError = useFieldError("items");
+  const itemsError = useFieldError("items", control);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
