@@ -59,6 +59,9 @@ describe("who has it now", () => {
   };
   it("speaks in plain words for each step", () => {
     expect(whoIsNext({ ...w, status: "spend_pending", poStatus: null, currentStep: "Dean" })).toBe("Waiting for Dean.");
+    expect(whoIsNext({ ...w, status: "selection_pending", poStatus: null, currentStep: "Select a quotation (Head of department)" })).toBe(
+      "Waiting for Head of department to select a quotation.",
+    );
     expect(whoIsNext({ ...w, status: "need_approved", poStatus: null, urgent: true })).toBe("With the Procurement Manager, to choose the vendor.");
     expect(whoIsNext({ ...w, poStatus: "pending_approval" })).toBe("Waiting for Accounts to approve the purchase order.");
     expect(whoIsNext({ ...w, status: "approved", poStatus: "pending_approval" })).toBe("Waiting for Accounts to approve the purchase order.");

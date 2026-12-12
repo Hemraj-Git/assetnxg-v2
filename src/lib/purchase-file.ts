@@ -138,7 +138,8 @@ export function whoIsNext(w: WhoInput): string {
     case "need_approved":
       return w.urgent ? "With the Procurement Manager, to choose the vendor." : "With the Procurement Executive, collecting quotations.";
     case "selection_pending":
-      return `Waiting for ${w.currentStep ?? "the HOD"} to select a quotation.`;
+      // The step is named "Select a quotation (Head of department)": say only who.
+      return `Waiting for ${w.currentStep?.match(/\(([^)]+)\)\s*$/)?.[1] ?? w.currentStep ?? "the HOD"} to select a quotation.`;
     case "spend_pending":
       return `Waiting for ${w.currentStep ?? "approval"}.`;
     case "approved":
