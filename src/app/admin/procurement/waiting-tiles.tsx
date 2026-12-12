@@ -1,12 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { formatAmount } from "@/lib/money";
+import { useMoney } from "@/components/org-format";
 import type { Tile } from "@/lib/procurement-dashboard";
 import { formatCount } from "@/lib/table-params";
 import { cn } from "cn";
 
 /** What is waiting for this person: a tile per kind of work. */
 export function WaitingTiles({ tiles, currency }: { tiles: readonly Tile[]; currency: string }) {
+  const { amount } = useMoney();
   return (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {tiles.map((t) => (
@@ -25,7 +28,7 @@ export function WaitingTiles({ tiles, currency }: { tiles: readonly Tile[]; curr
             </span>
             {t.amount ? (
               <span className="text-caption text-text-2 tabular-nums">
-                {currency} {formatAmount(t.amount)}
+                {currency} {amount(t.amount)}
               </span>
             ) : null}
             {t.hint ? <span className="text-caption text-text-3">{t.hint}</span> : null}

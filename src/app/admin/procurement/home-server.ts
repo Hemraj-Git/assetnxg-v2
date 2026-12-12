@@ -31,9 +31,9 @@ export async function loadProcurementHome(supabase: Supabase, ctx: OkContext): P
   const today = todayIso(ctx.timeZone);
   const [{ input, events }, org] = await Promise.all([
     loadProcurementDashboard(supabase, ctx.brand.id, ctx.user.id, ctx.roles, today),
-    supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
+    supabase.from("organizations").select("currency, locale").eq("id", ctx.brand.id).maybeSingle(),
   ]);
-  return { input, events, currency: currencySymbol(org.data?.currency ?? "INR"), today };
+  return { input, events, currency: currencySymbol(org.data?.currency ?? "INR", org.data?.locale ?? "en-IN"), today };
 }
 
 /** The financial year so far (from 1 April), by department (owner, 28-11-2026). */

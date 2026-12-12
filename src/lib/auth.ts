@@ -8,6 +8,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { createClient } from "@/lib/supabase/server";
 import { moduleEnabled, type AppModule, type ModuleRequirement } from "@/lib/modules";
+import { DEFAULT_CURRENCY, DEFAULT_LOCALE, moneyFormatter, type MoneyFormatter } from "@/lib/money";
 import { isConsoleHost, isValidOrgSlug, orgSlugFromHost } from "@/lib/org-slug";
 import { deskAccess } from "@/lib/procurement";
 import { requestHost } from "@/lib/request-host";
@@ -42,6 +43,10 @@ export type OrgContext =
       roles: AppRole[];
       modules: AppModule[];
       timeZone: string;
+      /** ISO 4217 code: INR, NGN… (console setting). */
+      currency: string;
+      /** Number format: en-IN, en-GB… (console setting). */
+      locale: string;
     };
 
 /** True when this request is for the super-admin console's address. */
@@ -134,6 +139,8 @@ export const getOrgContext = cache(async (): Promise<OrgContext> => {
     roles: account.roles,
     modules: account.modules,
     timeZone: account.timeZone,
+    currency: account.currency,
+    locale: account.locale,
   };
 });
 
@@ -144,6 +151,8 @@ type Account = {
   mustSetPassword: boolean;
   modules: AppModule[];
   timeZone: string;
+  currency: string;
+  locale: string;
 };
 
 /**
@@ -157,7 +166,17 @@ async function loadAccount(supabase: Awaited<ReturnType<typeof createClient>>, o
   if (!one.error) {
     const row = one.data?.[0];
     return row
-      ? { roles: row.roles, email: row.email, fullName: row.full_name, mustSetPassword: row.must_set_password, modules: row.modules, timeZone: row.time_zone }
+      ? {
+          roles: row.roles,
+          email: row.email,
+          fullName: row.full_name,
+          mustSetPassword: row.must_set_password,
+          modules: row.modules,
+          timeZone: row.time_zone,
+          // Until 20261212130000 is in the database the function has no currency or locale.
+          currency: (row as { currency?: string | null }).currency?.trim() || DEFAULT_CURRENCY,
+          locale: (row as { locale?: string | null }).locale || DEFAULT_LOCALE,
+        }
       : null;
   }
   if (one.error.code !== "PGRST202") throw new Error(`Could not load your account: ${one.error.message}`);
@@ -165,7 +184,7 @@ async function loadAccount(supabase: Awaited<ReturnType<typeof createClient>>, o
   const [membership, profile, org, modules] = await Promise.all([
     supabase.from("memberships").select("roles").eq("organization_id", orgId).eq("user_id", userId).maybeSingle(),
     supabase.from("profiles").select("email, full_name, must_set_password").eq("id", userId).maybeSingle(),
-    supabase.from("organizations").select("time_zone").eq("id", orgId).maybeSingle(),
+    supabase.from("organizations").select("time_zone, currency, locale").eq("id", orgId).maybeSingle(),
     supabase.from("organization_modules").select("module").eq("organization_id", orgId).eq("enabled", true),
   ]);
   const failed = membership.error ?? profile.error ?? org.error ?? modules.error;
@@ -178,7 +197,14 @@ async function loadAccount(supabase: Awaited<ReturnType<typeof createClient>>, o
     mustSetPassword: Boolean(profile.data?.must_set_password),
     modules: (modules.data ?? []).map((m) => m.module),
     timeZone: org.data.time_zone,
+    currency: org.data.currency?.trim() || DEFAULT_CURRENCY,
+    locale: org.data.locale || DEFAULT_LOCALE,
   };
+}
+
+/** This client's amounts for server code: symbol, amount(n), money(n). */
+export function orgMoney(ctx: { currency: string; locale: string }): MoneyFormatter {
+  return moneyFormatter({ currency: ctx.currency, locale: ctx.locale });
 }
 
 /** Desktop pages are for Admins only (docs/context/01-product.md). */

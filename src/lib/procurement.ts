@@ -159,14 +159,27 @@ export function approverText(step: Pick<StepLike, "approverKind" | "roles">): st
   return step.roles.map((r) => ROLE_LABELS[r]).join(" or ");
 }
 
-// Band limits read better without paise: ₹1,00,000, ₹2,500.50.
-const wholeAmount = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+// Band limits read better without paise: ₹1,00,000, ₹2,500.50. In the
+// client's number format (en-IN groups the Indian way).
+const wholeAmounts = new Map<string, Intl.NumberFormat>();
+function wholeAmount(locale: string): Intl.NumberFormat {
+  let f = wholeAmounts.get(locale);
+  if (!f) {
+    try {
+      f = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    } catch {
+      f = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+    }
+    wholeAmounts.set(locale, f);
+  }
+  return f;
+}
 
 /** Bands read "above X, up to and including Y" (owner, 24-11-2026: the
  *  Director signs above ₹1,00,000, so exactly ₹1,00,000 stays with the Dean).
  *  "Any amount", "Up to ₹1,00,000", "Above ₹1,00,000", "Above ₹1,00,000, up to ₹5,00,000". */
-export function bandText(from: number | null, to: number | null, symbol = "₹"): string {
-  const m = (n: number) => `${symbol}${wholeAmount.format(n)}`;
+export function bandText(from: number | null, to: number | null, symbol = "₹", locale = "en-IN"): string {
+  const m = (n: number) => `${symbol}${wholeAmount(locale).format(n)}`;
   if (from === null && to === null) return "Any amount";
   if (from === null) return `Up to ${m(to!)}`;
   if (to === null) return `Above ${m(from)}`;
@@ -190,7 +203,7 @@ export function chainFor(steps: readonly StepLike[], route: Route, amount: numbe
  * The live preview on "Who approves what": the chain for each band of
  * amounts where it changes. "Under ₹1,00,000: HOD → PM → Accounts".
  */
-export function bandPreview(steps: readonly StepLike[], route: Route, symbol = "₹"): { band: string; chain: string[] }[] {
+export function bandPreview(steps: readonly StepLike[], route: Route, symbol = "₹", locale = "en-IN"): { band: string; chain: string[] }[] {
   // Payments have their own steps and amounts, shown on their own.
   const mine = steps.filter((s) => s.stage !== "payment" && (s.route === route || s.stage === "po") && s.active);
   const cuts = [...new Set(mine.flatMap((s) => [s.amountFrom, s.amountTo]).filter((n): n is number => n !== null && n > 0))].sort((a, b) => a - b);
@@ -204,12 +217,13 @@ export function bandPreview(steps: readonly StepLike[], route: Route, symbol = "
     if (last && last.chain.join("|") === chain.join("|")) last.to = to;
     else out.push({ from, to, chain });
   });
-  return out.map((b) => ({ band: bandText(b.from === 0 ? null : b.from, b.to, symbol), chain: b.chain }));
+  return out.map((b) => ({ band: bandText(b.from === 0 ? null : b.from, b.to, symbol, locale), chain: b.chain }));
 }
 
-/** A typed amount ("1,00,000", "250000.50") as a number, or null when blank. */
+/** A typed amount ("1,00,000", "250000.50", "₹ 2,500") as a number, or null
+ *  when blank. A currency sign in front is ignored. */
 export function parseAmount(input: string): number | null | "bad" {
-  const t = input.replace(/[,\s₹]/g, "");
+  const t = input.replace(/[,\s]/g, "").replace(/^[^\d.-]+(?=[\d.])/, "");
   if (!t) return null;
   if (!/^\d{1,12}(\.\d{1,2})?$/.test(t)) return "bad";
   return Number(t);

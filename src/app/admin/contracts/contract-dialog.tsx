@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useTransition } from "react";
 import { Controller, FormProvider, useWatch } from "react-hook-form";
 import { FormDate, FormRootError, FormSelect, FormText, FormTextarea, useFieldError } from "@/components/form/fields";
@@ -16,7 +17,6 @@ import {
 } from "@/components/ui/dialog";
 import { CONTRACT_KINDS, KIND_LABEL, needsVendor, type ContractKind } from "@/lib/contracts";
 import { addDays, daysBetween, formatDate } from "@/lib/dates";
-import { currencySymbol } from "@/lib/money";
 import { saveContract } from "./actions";
 import { AssetPicker } from "./asset-picker";
 import type { ContractRow } from "./contracts-table";
@@ -47,6 +47,7 @@ export function ContractDialog({
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
+  const { symbol } = useMoney();
   const base = dialog.mode === "new" ? null : dialog.contract;
   const renewing = dialog.mode === "renew";
 
@@ -113,7 +114,7 @@ export function ContractDialog({
                 <FormDate label="Ends" name="endsOn" />
                 <FormText label="Contract no." name="contractNo" optional maxLength={60} />
               </div>
-              <FormText label="Cost" name="cost" optional inputMode="decimal" suffix={currencySymbol()} className="sm:max-w-[260px]" />
+              <FormText label="Cost" name="cost" optional inputMode="decimal" suffix={symbol} className="sm:max-w-[260px]" />
               {/* Owner, 10-12-2026: no "Visits a year"; what it covers can be long. */}
               <FormTextarea
                 label="What it covers"

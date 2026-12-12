@@ -1,10 +1,10 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { queryOptions } from "@tanstack/react-query";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { ErrorFallback } from "@/components/ui/error-fallback";
-import { formatAmount } from "@/lib/money";
 import { PAYMENT_STATUS_LABEL, inPaymentView, parsePaymentView, type PaymentView } from "@/lib/payments";
 import type { PaymentRow } from "@/lib/payments-server";
 import { getJson } from "@/lib/query/fetch-json";
@@ -25,6 +25,7 @@ const paymentsQuery = (orgId: string) =>
 
 /** Payments (owner, 01-12-2026), kept in the browser (TanStack Query). */
 export function PaymentsList({ orgId, timeZone, isPm, isAccounts, renderedAt }: { orgId: string; timeZone: string; isPm: boolean; isAccounts: boolean; renderedAt: number }) {
+  const { amount } = useMoney();
   const { data, error, refetch } = useListData(paymentsQuery(orgId), renderedAt);
   const query = useUrlQuery();
   if (error && !data) return <ErrorFallback error={error} retry={() => void refetch()} />;
@@ -43,7 +44,7 @@ export function PaymentsList({ orgId, timeZone, isPm, isAccounts, renderedAt }: 
 
   return (
     <PageBody>
-      <PageHeader title="Payments" description={toPay.length ? `${formatCount(toPay.length)} to pay · ${currency} ${formatAmount(outstanding)}` : "Nothing is waiting to be paid"} />
+      <PageHeader title="Payments" description={toPay.length ? `${formatCount(toPay.length)} to pay · ${currency} ${amount(outstanding)}` : "Nothing is waiting to be paid"} />
       <PaymentsView
         rows={result.rows}
         total={result.total}

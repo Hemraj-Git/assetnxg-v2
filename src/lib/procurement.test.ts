@@ -84,6 +84,8 @@ describe("who approves what", () => {
     expect(bandText(null, 100000)).toBe("Up to ₹1,00,000");
     expect(bandText(100000, null)).toBe("Above ₹1,00,000");
     expect(bandText(100000, 500000)).toBe("Above ₹1,00,000, up to ₹5,00,000");
+    // In the client's currency and number format.
+    expect(bandText(100000, 500000, "₦", "en-GB")).toBe("Above ₦100,000, up to ₦500,000");
   });
 
   it("picks the steps for an amount: need, purchase, then the PO; ₹1,00,000 exactly stays with the Dean", () => {
@@ -125,6 +127,8 @@ describe("requisition items", () => {
   it("reads amounts with Indian grouping", () => {
     expect(parseAmount("1,00,000")).toBe(100000);
     expect(parseAmount(" ₹2,500.50 ")).toBe(2500.5);
+    expect(parseAmount("₦ 2,500")).toBe(2500);
+    expect(parseAmount("AED 1,250.75")).toBe(1250.75);
     expect(parseAmount("")).toBeNull();
     expect(parseAmount("12.345")).toBe("bad");
     expect(parseAmount("abc")).toBe("bad");

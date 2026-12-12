@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -15,7 +16,6 @@ import { useZodForm } from "@/components/form/use-zod-form";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import { PO_STATUS_LABEL, PO_STATUS_TONE, type PoStatus } from "@/lib/procurement";
 import type { PoDetail, PoRow } from "@/lib/purchase-orders-server";
 import { poChangeSchema, type PoChangeValues } from "@/lib/schemas/procurement-forms";
@@ -64,6 +64,7 @@ export function PoView({
   /** Every order is in the browser (TanStack Query). */
   inBrowser?: boolean;
 }) {
+  const { amount } = useMoney();
   const router = useRouter();
   const [notice] = useState<Notice>({ error: null, success: null });
   const [, start] = useTransition();
@@ -99,7 +100,7 @@ export function PoView({
       meta: { priority: 2 },
       cell: ({ row }) => <KindChip kind={row.original.kind} />,
     },
-    { id: "total", header: `Total (${currency})`, meta: { priority: 1, align: "end" }, cell: ({ row }) => <span className="tabular-nums">{formatAmount(row.original.total)}</span> },
+    { id: "total", header: `Total (${currency})`, meta: { priority: 1, align: "end" }, cell: ({ row }) => <span className="tabular-nums">{amount(row.original.total)}</span> },
     { id: "status", header: "Status", meta: { priority: 0 }, cell: ({ row }) => <PoChip status={row.original.status} /> },
     {
       id: "raised",
@@ -153,7 +154,7 @@ export function PoView({
             </span>
             <span className="col-span-2 text-sm font-medium">{r.vendorName}</span>
             <span className="col-span-2 text-small text-text-2 tabular-nums">
-              {r.requisitionCode} · {currency} {formatAmount(r.total)}
+              {r.requisitionCode} · {currency} {amount(r.total)}
             </span>
           </span>
         )}

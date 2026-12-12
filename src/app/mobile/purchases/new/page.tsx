@@ -30,7 +30,7 @@ async function NewPurchase({ searchParams }: Pick<PageProps<"/mobile/purchases/n
   const editId = typeof query.edit === "string" && isId(query.edit) ? query.edit : null;
   const [editing, org, me] = await Promise.all([
     editId ? loadRequisition(supabase, ctx.brand.id, editId) : Promise.resolve(null),
-    supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
+    supabase.from("organizations").select("currency, locale").eq("id", ctx.brand.id).maybeSingle(),
     supabase.from("memberships").select("department_id").eq("organization_id", ctx.brand.id).eq("user_id", ctx.user.id).maybeSingle(),
   ]);
   const usable = editing && editing.requesterId === ctx.user.id && isEditable(editing.status) ? editing : null;
@@ -57,7 +57,7 @@ async function NewPurchase({ searchParams }: Pick<PageProps<"/mobile/purchases/n
   return (
     <FreshOnVisit>
       <PurchaseForm
-        currency={currencySymbol(org.data?.currency ?? "INR")}
+        currency={currencySymbol(org.data?.currency ?? "INR", org.data?.locale ?? "en-IN")}
         editing={
           usable
             ? {

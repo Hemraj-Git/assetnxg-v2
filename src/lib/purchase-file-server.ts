@@ -91,7 +91,7 @@ export async function loadPurchaseFile(member: Member, requisitionId: string): P
 
   const [req, orgRow, vendors, settings] = await Promise.all([
     loadRequisition(supabase, org, requisitionId),
-    supabase.from("organizations").select("currency").eq("id", org).maybeSingle(),
+    supabase.from("organizations").select("currency, locale").eq("id", org).maybeSingle(),
     canAct ? supabase.from("vendors").select("id, name").eq("organization_id", org).order("name") : none,
     supabase.from("procurement_settings").select("min_quotes").eq("organization_id", org).maybeSingle(),
   ]);
@@ -155,7 +155,7 @@ export async function loadPurchaseFile(member: Member, requisitionId: string): P
       })),
     },
     vendors: vendors.data ?? [],
-    currency: currencySymbol(orgRow.data?.currency ?? "INR"),
+    currency: currencySymbol(orgRow.data?.currency ?? "INR", orgRow.data?.locale ?? "en-IN"),
     me: ctx.user.id,
     timeZone: ctx.timeZone,
     todayIso: today,

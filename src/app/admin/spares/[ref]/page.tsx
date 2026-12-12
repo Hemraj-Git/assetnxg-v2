@@ -5,9 +5,8 @@ import type { ReactNode } from "react";
 import { BackLink, PageBody } from "@/components/shell/page-header";
 import { FlagToast } from "@/components/ui/notice-toast";
 import { specDisplay } from "@/lib/assets";
-import { requireInventory } from "@/lib/auth";
+import { orgMoney, requireInventory } from "@/lib/auth";
 import { daysBetween, formatDate, formatTime, todayIso } from "@/lib/dates";
-import { currencySymbol, formatAmount } from "@/lib/money";
 import { DEFAULT_MIN_STOCK, STOCK_REASON_LABEL, formatChange, stockState, stockValue } from "@/lib/spares";
 import { cn } from "cn";
 import { loadAssetRefs } from "../../assets/data";
@@ -85,8 +84,8 @@ export default async function SparePage({ params, searchParams }: PageProps<"/ad
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="In stock" value={spare.quantity.toLocaleString("en-IN")} note={state === "ok" ? "" : state === "out" ? "order more" : "at or below the minimum"} tone={state} />
         <Kpi label="Minimum" value={(spare.minStock ?? DEFAULT_MIN_STOCK).toLocaleString("en-IN")} note={spare.minStock === null ? "default (not set)" : "set on this spare"} />
-        <Kpi label="Unit cost" value={spare.unitCost !== null ? `${currencySymbol()} ${formatAmount(spare.unitCost)}` : "—"} note={vendor ? `from ${vendor.name}` : "supplier not recorded"} />
-        <Kpi label="Stock value" value={value !== null ? `${currencySymbol()} ${formatAmount(value)}` : "—"} note="quantity × unit cost" />
+        <Kpi label="Unit cost" value={spare.unitCost !== null ? orgMoney(ctx).money(spare.unitCost) : "—"} note={vendor ? `from ${vendor.name}` : "supplier not recorded"} />
+        <Kpi label="Stock value" value={value !== null ? orgMoney(ctx).money(value) : "—"} note="quantity × unit cost" />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">

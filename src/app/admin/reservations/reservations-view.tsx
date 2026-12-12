@@ -1,5 +1,6 @@
 "use client";
 
+import { useOrgTimeZone } from "@/components/org-format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -74,6 +75,7 @@ export function ReservationsView({
   /** ?create=1 (header Create menu): open the create dialog. */
   create?: boolean;
 }) {
+  const tz = useOrgTimeZone();
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
   const [dialog, setDialog] = useState<Dialog | null>(create && rooms.some((r) => r.reservable) ? { mode: "book", initial: { date: day } } : null);
@@ -256,7 +258,7 @@ export function ReservationsView({
                     { label: "When", value: `${formatDate(open.bookedOn)} · ${slotLabel(open.slotHour)}` },
                     { label: "Booked for", value: open.bookedFor ?? "—" },
                     { label: "Department", value: open.departmentName ?? "—" },
-                    { label: "Booked by", value: `${open.bookedByName ?? "—"} on ${formatDate(open.createdAt)} ${formatTime(open.createdAt)}` },
+                    { label: "Booked by", value: `${open.bookedByName ?? "—"} on ${formatDate(open.createdAt, tz)} ${formatTime(open.createdAt, tz)}` },
                     ...(open.status === "cancelled"
                       ? [{ label: "Cancelled", value: `${open.cancelReason ?? ""}${open.cancelledByName ? ` (${open.cancelledByName})` : ""}` }]
                       : []),

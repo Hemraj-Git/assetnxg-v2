@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { FormProvider, useWatch } from "react-hook-form";
@@ -12,7 +13,6 @@ import { useZodForm } from "@/components/form/use-zod-form";
 import { TextField } from "@/components/ui/field";
 import { specInputValue } from "@/lib/assets";
 import { formatDate } from "@/lib/dates";
-import { currencySymbol } from "@/lib/money";
 import { spareSchema, type SpareValues } from "@/lib/schemas/spare";
 import { DEFAULT_MIN_STOCK } from "@/lib/spares";
 import type { AssetRefs } from "../assets/data";
@@ -35,6 +35,7 @@ export function SpareForm({
    *  keepers do everything an Admin does in the inventory). */
   canAddCategories?: boolean;
 }) {
+  const { symbol } = useMoney();
   // Categories and sub-categories added here join the lists at once.
   const [added, setAdded] = useState<{ categories: AssetRefs["categories"]; subCategories: AssetRefs["subCategories"] }>({ categories: [], subCategories: [] });
   const [adding, setAdding] = useState<"category" | "sub" | null>(null);
@@ -190,7 +191,7 @@ export function SpareForm({
             <FormText label="In stock now" name="quantity" inputMode="numeric" help="Recorded as the opening stock." />
           )}
           <FormText label="Minimum stock" name="minStock" optional inputMode="numeric" help={`At or below this it shows as low stock. Empty = ${DEFAULT_MIN_STOCK}.`} />
-          <FormText label="Unit cost" name="unitCost" optional inputMode="decimal" suffix={currencySymbol()} />
+          <FormText label="Unit cost" name="unitCost" optional inputMode="decimal" suffix={symbol} />
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <FormSelect

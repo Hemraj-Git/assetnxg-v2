@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { queryOptions } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -8,7 +9,6 @@ import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { ErrorFallback } from "@/components/ui/error-fallback";
 import { FormMessage } from "@/components/ui/field";
-import { currencySymbol, formatAmount } from "@/lib/money";
 import { getJson } from "@/lib/query/fetch-json";
 import { qk } from "@/lib/query/keys";
 import { useListData } from "@/lib/query/use-list-data";
@@ -23,6 +23,7 @@ const sparesQuery = (orgId: string) =>
 
 /** Spares in stock (02 "Spares (Inventory Hub)"), kept in the browser (TanStack Query). */
 export function SparesList({ orgId, renderedAt }: { orgId: string; renderedAt: number }) {
+  const { amount, symbol } = useMoney();
   const { data, error, refetch } = useListData(sparesQuery(orgId), renderedAt);
   const query = useUrlQuery();
   if (error && !data) return <ErrorFallback error={error} retry={() => void refetch()} />;
@@ -43,7 +44,7 @@ export function SparesList({ orgId, renderedAt }: { orgId: string; renderedAt: n
         description={
           all.length === 0
             ? "Spare parts and equipment in store, with their stock and history."
-            : `${formatCount(all.length)} ${all.length === 1 ? "spare" : "spares"}${value ? ` · ${currencySymbol()} ${formatAmount(value)} in stock` : ""}`
+            : `${formatCount(all.length)} ${all.length === 1 ? "spare" : "spares"}${value ? ` · ${symbol} ${amount(value)} in stock` : ""}`
         }
         actions={
           ready ? (

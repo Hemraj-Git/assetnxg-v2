@@ -86,7 +86,7 @@ export async function POST(request: Request) {
   if (saveError) return json(500, "Couldn't save your question. Try again.");
 
   const today = todayIso(ctx.timeZone);
-  const org = await supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle();
+  const org = await supabase.from("organizations").select("currency, locale").eq("id", ctx.brand.id).maybeSingle();
   const facts = factsFor({
     orgName: ctx.brand.name,
     personName: ctx.user.fullName ?? ctx.user.email ?? "Someone",
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
     today: formatDate(today),
     todayIso: today,
     timeZone: ctx.timeZone,
-    currency: currencySymbol(org.data?.currency ?? "INR"),
+    currency: currencySymbol(org.data?.currency ?? "INR", org.data?.locale ?? "en-IN"),
     modules: ctx.modules.map((m) => MODULE_INFO[m].label).join(", ") || "core features only",
   });
   const client = new Anthropic();

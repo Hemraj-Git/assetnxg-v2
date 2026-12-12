@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { FormProvider, useFormContext, useWatch, type FieldPath } from "react-hook-form";
 import { z } from "zod";
@@ -10,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TextField, inputClass } from "@/components/ui/field";
 import { formatDate } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import { parseAmount, quoteTotals } from "@/lib/procurement";
 import { fileProblem, fileSize } from "@/lib/procurement-files";
 import { addVendorForQuotation, saveQuotation } from "@/lib/quotation-actions";
@@ -68,6 +68,7 @@ export function QuotationWizard({
   onClose: () => void;
   onDone: (n: Notice) => void;
 }) {
+  const { amount } = useMoney();
   const taken = new Set(req.quotations.filter((q) => q.status === "received" && q.id !== quote?.id).map((q) => q.vendorId));
   const choices = vendors.filter((v) => !taken.has(v.id));
   const existingFiles = (quote?.files ?? []).filter((f) => f.kind === "quotation" || f.kind === "other");
@@ -292,9 +293,9 @@ export function QuotationWizard({
                   <PriceRow key={item.id} index={i} label={item.description} detail={`× ${item.quantity} ${item.unit}`} />
                 ))}
                 <p className="text-right text-small text-text-2 tabular-nums">
-                  {currency} {formatAmount(totals.subtotal)} + tax {formatAmount(totals.tax)} ={" "}
+                  {currency} {amount(totals.subtotal)} + tax {amount(totals.tax)} ={" "}
                   <span className="font-semibold text-text">
-                    {currency} {formatAmount(totals.total)}
+                    {currency} {amount(totals.total)}
                   </span>
                 </p>
               </fieldset>
@@ -385,7 +386,7 @@ export function QuotationWizard({
                       </li>
                     ))}
                     <li className="font-semibold tabular-nums">
-                      Total {currency} {formatAmount(totals.total)}
+                      Total {currency} {amount(totals.total)}
                     </li>
                   </ul>
                 </Fact>

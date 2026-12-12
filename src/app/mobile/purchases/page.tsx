@@ -47,7 +47,7 @@ async function Purchases() {
     // Payments waiting for my approval (owner, 01-12-2026). Nobody else sees any.
     loadPayments(supabase, ctx.brand.id).then((list) => list.filter((p) => p.myApprovalId)),
     loadRequisitions(supabase, ctx.brand.id),
-    supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
+    supabase.from("organizations").select("currency, locale").eq("id", ctx.brand.id).maybeSingle(),
     // The departments this person heads: "Your department's" counts only these
     // (a Dean or Accounts sees every request, but they aren't all "theirs").
     supabase.from("departments").select("name").eq("organization_id", ctx.brand.id).eq("head_user_id", ctx.user.id),
@@ -55,7 +55,7 @@ async function Purchases() {
     supabase.from("issued_units").select("id", { count: "exact", head: true }).eq("organization_id", ctx.brand.id).eq("requester_id", ctx.user.id).is("registered_at", null),
   ]);
   const myDepartments = new Set((headed.data ?? []).map((d) => d.name));
-  const currency = currencySymbol(org.data?.currency ?? "INR");
+  const currency = currencySymbol(org.data?.currency ?? "INR", org.data?.locale ?? "en-IN");
   const waiting = all.filter((r) => r.myApprovalId);
   const mine = all.filter((r) => r.requesterId === ctx.user.id);
   // The summary (owner, 27-11-2026): what is waiting for them, their own
@@ -107,7 +107,7 @@ async function Purchases() {
                         </span>
                         <span className="truncate text-[17px] font-semibold text-text">{p.vendorName}</span>
                         <span className="text-[15px] font-semibold text-primary-ink tabular-nums">
-                          {p.partLabel} · {currency} {formatAmount(p.amount)}
+                          {p.partLabel} · {currency} {formatAmount(p.amount, ctx.locale)}
                         </span>
                       </span>
                       <ChevronRight className="h-5 w-5 shrink-0 text-text-2" strokeWidth={2} aria-hidden />
@@ -123,10 +123,10 @@ async function Purchases() {
               <CardTitle as="h2">Waiting for your approval ({waiting.length})</CardTitle>
               <div className="flex flex-col gap-2 lg:hidden">
                 {waiting.map((r) => (
-                  <Row key={r.id} r={r} currency={currency} timeZone={ctx.timeZone} note={r.currentStep ?? "Your decision"} />
+                  <Row key={r.id} r={r} currency={currency} locale={ctx.locale} timeZone={ctx.timeZone} note={r.currentStep ?? "Your decision"} />
                 ))}
               </div>
-              <Table rows={waiting} currency={currency} timeZone={ctx.timeZone} label="Waiting for your approval" showRequester note={(r) => (r.myStage === "selection" ? "Select a quotation" : (r.currentStep ?? "Your decision"))} />
+              <Table rows={waiting} currency={currency} locale={ctx.locale} timeZone={ctx.timeZone} label="Waiting for your approval" showRequester note={(r) => (r.myStage === "selection" ? "Select a quotation" : (r.currentStep ?? "Your decision"))} />
             </section>
           )}
 
@@ -138,10 +138,10 @@ async function Purchases() {
               <>
                 <div className="flex flex-col gap-2 lg:hidden">
                   {mine.map((r) => (
-                    <Row key={r.id} r={r} currency={currency} timeZone={ctx.timeZone} note={r.currentStep ? `With: ${r.currentStep}` : REQUISITION_STATUS_LABEL[r.status]} />
+                    <Row key={r.id} r={r} currency={currency} locale={ctx.locale} timeZone={ctx.timeZone} note={r.currentStep ? `With: ${r.currentStep}` : REQUISITION_STATUS_LABEL[r.status]} />
                   ))}
                 </div>
-                <Table rows={mine} currency={currency} timeZone={ctx.timeZone} label="My requests" note={(r) => (r.currentStep ? `With: ${r.currentStep}` : REQUISITION_STATUS_LABEL[r.status])} />
+                <Table rows={mine} currency={currency} locale={ctx.locale} timeZone={ctx.timeZone} label="My requests" note={(r) => (r.currentStep ? `With: ${r.currentStep}` : REQUISITION_STATUS_LABEL[r.status])} />
               </>
             )}
           </section>
@@ -156,6 +156,7 @@ async function Purchases() {
 function Table({
   rows,
   currency,
+  locale,
   timeZone,
   label,
   note,
@@ -163,6 +164,7 @@ function Table({
 }: {
   rows: RequisitionRow[];
   currency: string;
+  locale: string;
   timeZone: string;
   label: string;
   note: (r: RequisitionRow) => string;
@@ -207,7 +209,7 @@ function Table({
                 </span>
               </td>
               <td className={cn(td, "text-right tabular-nums")}>
-                {currency} {formatAmount(r.estimatedTotal)}
+                {currency} {formatAmount(r.estimatedTotal, locale)}
               </td>
               <td className={cn(td, "text-right tabular-nums text-text-2")}>{formatDate(r.createdAt, timeZone)}</td>
             </tr>
@@ -235,7 +237,7 @@ function Tags({ r }: { r: RequisitionRow }) {
   );
 }
 
-function Row({ r, currency, timeZone, note }: { r: RequisitionRow; currency: string; timeZone: string; note: string }) {
+function Row({ r, currency, locale, timeZone, note }: { r: RequisitionRow; currency: string; locale: string; timeZone: string; note: string }) {
   return (
     <Link href={`/mobile/purchases/${r.id}`} className="no-underline">
       <Card className="flex-row items-center gap-3">
@@ -247,7 +249,7 @@ function Row({ r, currency, timeZone, note }: { r: RequisitionRow; currency: str
           </span>
           <span className="truncate text-[17px] font-semibold text-text">{r.title}</span>
           <span className={cn("text-[15px]", r.myApprovalId ? "font-semibold text-primary-ink" : "text-text-2")}>
-            {note} · {currency} {formatAmount(r.estimatedTotal)}
+            {note} · {currency} {formatAmount(r.estimatedTotal, locale)}
           </span>
           <JourneyStrip steps={journey(r)} className="mt-1" />
         </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { FormProvider, useFormContext } from "react-hook-form";
@@ -8,7 +9,6 @@ import { FormDate, FormTextarea, useFieldError } from "@/components/form/fields"
 import { useZodForm } from "@/components/form/use-zod-form";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
-import { formatAmount } from "@/lib/money";
 import { requestPayment } from "@/lib/payment-actions";
 import { dueText, partState } from "@/lib/payments";
 import type { PartToRequest } from "@/lib/payments-server";
@@ -39,13 +39,14 @@ export function BulkAsk({
   onAskOne: (d: PartToRequest) => void;
   onNotice: (n: Notice) => void;
 }) {
+  const { amount } = useMoney();
   const id = useId();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState(false);
   // The invoice details and remarks; a part unticked (or Cancel) drops its details.
   const form = useZodForm<BulkAskValues>(bulkAskSchema, { rows: {}, remarks: "" }, { shouldUnregister: true });
   const [pending, start] = useTransition();
-  const money = (n: number) => `${currency} ${formatAmount(n)}`;
+  const money = (n: number) => `${currency} ${amount(n)}`;
   const chosen = due.filter((d) => picked.has(d.part.id));
   const sum = chosen.reduce((n, d) => n + d.left, 0);
   const toggle = (partId: string) =>

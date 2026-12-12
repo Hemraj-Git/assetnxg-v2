@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -21,7 +22,6 @@ import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
-import { currencySymbol, formatAmount } from "@/lib/money";
 import {
   OUTCOME_LABEL,
   REPAIR_STATE_LABEL,
@@ -54,7 +54,6 @@ export function RepairStateChip({ repair, today }: { repair: RepairRow; today: s
   );
 }
 
-const money = (v: number | null) => (v !== null ? `${currencySymbol()} ${formatAmount(v)}` : "—");
 
 type Dialog = { mode: "send" } | { mode: "return" | "edit"; repair: RepairRow };
 
@@ -84,6 +83,7 @@ export function RepairsView({
   /** ?create=1 (header Create menu): open the create dialog. */
   create?: boolean;
 }) {
+  const { amount, symbol } = useMoney();
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
   const [dialog, setDialog] = useState<Dialog | null>(create && jobs.length > 0 ? { mode: "send" } : null);
@@ -154,7 +154,7 @@ export function RepairsView({
     { label: "Out now", value: formatCount(counts.out), view: "out" },
     { label: "Overdue", value: formatCount(counts.overdue), tone: counts.overdue ? "text-danger-ink" : undefined, view: "overdue" },
     { label: "Back", value: formatCount(counts.returned), view: "returned" },
-    { label: `Spent (${currencySymbol()})`, value: formatAmount(spent), note: `on repairs back in ${today.slice(0, 4)}` },
+    { label: `Spent (${symbol})`, value: amount(spent), note: `on repairs back in ${today.slice(0, 4)}` },
   ];
 
   const sendButton =
@@ -306,6 +306,8 @@ export function RepairsView({
 
 /** Sent and Return sections; shared with the job's details. */
 export function RepairFacts({ repair: r, today, showJob }: { repair: RepairRow; today: string; showJob?: boolean }) {
+  const fmt = useMoney();
+  const money = (v: number | null) => (v !== null ? fmt.money(v) : "—");
   return (
     <>
       <DrawerSection title="Sent">

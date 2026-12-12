@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useWatch, type Path } from "react-hook-form";
@@ -23,7 +24,6 @@ import { KIND_LABEL } from "@/lib/contracts";
 import { addDays, formatDate, parseDisplayDate } from "@/lib/dates";
 import { DOC_TYPES, DOC_TYPE_LABEL, type DocumentType } from "@/lib/documents";
 import type { AppModule } from "@/lib/modules";
-import { currencySymbol } from "@/lib/money";
 import {
   NO_COVER,
   assetFormSchema,
@@ -103,6 +103,7 @@ export function AssetForm({
   today: string;
   timeZone: string;
 }) {
+  const { symbol } = useMoney();
   const todayIso = parseDisplayDate(today) ?? "";
   // The file choosers are opened from a button (a focused hidden input made
   // the whole screen jump when the file window opened).
@@ -571,7 +572,7 @@ export function AssetForm({
                 name="price"
                 optional
                 inputMode="decimal"
-                suffix={currencySymbol()}
+                suffix={symbol}
                 value={basics.price}
                 onChange={(e) => setBasic("price", e.target.value)}
                 error={err("what", "price")}
@@ -859,7 +860,7 @@ export function AssetForm({
                       name="amc_cost"
                       optional
                       inputMode="decimal"
-                      suffix={currencySymbol()}
+                      suffix={symbol}
                       value={amc.cost}
                       error={err("cover", "amc_cost")}
                       onChange={(e) => {
@@ -1065,7 +1066,7 @@ export function AssetForm({
                 {
                   label: "Purchase",
                   value:
-                    [basics.price && `${currencySymbol()} ${basics.price}`, basics.purchaseDate && `on ${basics.purchaseDate}`, purchasedFrom && `from ${vendorName(purchasedFrom)}`]
+                    [basics.price && `${symbol} ${basics.price}`, basics.purchaseDate && `on ${basics.purchaseDate}`, purchasedFrom && `from ${vendorName(purchasedFrom)}`]
                       .filter(Boolean)
                       .join(" ") || "—",
                 },

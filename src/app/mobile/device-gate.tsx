@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { OrgFormatProvider } from "@/components/org-format";
 import { getOrgContext } from "@/lib/auth";
 import { deskAccess } from "@/lib/procurement";
 import { getDevice, hasBothWorkspaces } from "@/lib/workspace-server";
@@ -15,8 +16,17 @@ export async function onComputerWithDesktop(): Promise<boolean> {
 }
 
 export async function DeviceGate({ children }: { children: ReactNode }) {
-  if (!(await onComputerWithDesktop())) return <>{children}</>;
   const ctx = await getOrgContext();
+  if (!(await onComputerWithDesktop())) {
+    // The client's currency, number format and time zone for the phone screens.
+    return ctx.status === "ok" ? (
+      <OrgFormatProvider currency={ctx.currency} locale={ctx.locale} timeZone={ctx.timeZone}>
+        {children}
+      </OrgFormatProvider>
+    ) : (
+      <>{children}</>
+    );
+  }
   if (ctx.status !== "ok") return null;
   return (
     <Suspense fallback={<FieldSkeleton />}>

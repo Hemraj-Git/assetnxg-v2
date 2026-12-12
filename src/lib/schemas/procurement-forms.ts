@@ -113,8 +113,8 @@ export const approvalStepSchema = z
     if (v.approverKind === "role" && v.roles.length === 0) ctx.addIssue({ code: "custom", path: ["roles"], message: "Choose at least one role that approves this step." });
     const from = parseAmount(v.amountFrom);
     const to = parseAmount(v.amountTo);
-    if (from === "bad") ctx.addIssue({ code: "custom", path: ["amountFrom"], message: "Enter the amount as a number, for example 1,00,000." });
-    if (to === "bad") ctx.addIssue({ code: "custom", path: ["amountTo"], message: "Enter the amount as a number, for example 1,00,000." });
+    if (from === "bad") ctx.addIssue({ code: "custom", path: ["amountFrom"], message: "Enter the amount as a number, for example 100000." });
+    if (to === "bad") ctx.addIssue({ code: "custom", path: ["amountTo"], message: "Enter the amount as a number, for example 100000." });
     else if (to === 0) ctx.addIssue({ code: "custom", path: ["amountTo"], message: '"Up to" must be more than 0, or left blank.' });
     else if (typeof from === "number" && typeof to === "number" && from >= to) ctx.addIssue({ code: "custom", path: ["amountTo"], message: '"Up to" must be more than "above".' });
   });

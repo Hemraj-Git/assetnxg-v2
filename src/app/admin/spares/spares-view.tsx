@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
@@ -11,7 +12,6 @@ import { TableMessage } from "@/components/data-table/table-message";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { inputClass } from "@/components/ui/field";
-import { currencySymbol, formatAmount } from "@/lib/money";
 import { DEFAULT_MIN_STOCK } from "@/lib/spares";
 import { type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
@@ -43,6 +43,7 @@ export function SparesView({
   /** Every spare is in the browser (TanStack Query). */
   inBrowser?: boolean;
 }) {
+  const { amount, symbol } = useMoney();
   const router = useRouter();
   const [, startTransition] = useTransition();
 
@@ -98,7 +99,7 @@ export function SparesView({
       meta: { priority: 2, align: "end" },
       cell: ({ row }) => (
         <span className="text-text-2 tabular-nums">
-          {row.original.value !== null ? `${currencySymbol()} ${formatAmount(row.original.value)}` : "—"}
+          {row.original.value !== null ? `${symbol} ${amount(row.original.value)}` : "—"}
         </span>
       ),
     },

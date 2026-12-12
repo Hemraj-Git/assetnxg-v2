@@ -15,7 +15,7 @@ export const contractSchema = z
     contractNo: maxText(60, "Keep the contract number under 60 characters."),
     cost: z
       .string()
-      .refine((v) => !v.trim() || (/^\d{1,12}(\.\d{1,2})?$/.test(v.replace(/,/g, "").trim())), "Enter the cost as a number, without the ₹ sign."),
+      .refine((v) => !v.trim() || (/^\d{1,12}(\.\d{1,2})?$/.test(v.replace(/,/g, "").trim())), "Enter the cost as a number, without the currency sign."),
     coverage: maxText(500, "Keep the coverage note under 500 characters."),
     assetIds: z.array(z.string()).min(1, "Choose at least one asset the contract covers.").max(2000, "A contract can cover up to 2,000 assets."),
     /** Not asked any more (owner, 10-12-2026); left out, a saved number stays. */

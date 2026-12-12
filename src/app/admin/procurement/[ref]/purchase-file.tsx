@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
@@ -12,7 +13,6 @@ import { DrawerFacts } from "@/components/ui/detail-drawer";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { CheckWork } from "@/components/procurement/check-work";
 import { formatDate, formatTime } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import { DOCUMENT_STATUS_LABEL, documentsText, dueText, isDue, leftToRequest } from "@/lib/payments";
 import { ITEM_TYPE_LABEL, PO_STATUS_LABEL, URGENT_BASIS_LABEL, isWithdrawable, quoteExpired, sendBackText, urgentClock } from "@/lib/procurement";
 import { journeyAt, myTasks, purchaseJourney, startSection, stoppedAtOf, whoIsNext, WAITING_ON_VENDOR, type JourneyKey, type MyTask, type SectionKey } from "@/lib/purchase-file";
@@ -58,6 +58,7 @@ const SECTION_STEP: Record<SectionKey, JourneyKey> = {
 /** One page per purchase (owner, 10-12-2026): the journey across the top,
  *  whose turn it is, then the purchase's story in order. */
 export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: string }) {
+  const { amount } = useMoney();
   const { req, po, schedule, payments, documents, evaluation, previous, plans, termChoices, inventory, vendors, currency, me, timeZone, roles } = data;
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
@@ -67,7 +68,7 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
   const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;
   const day = (ts: string | null) => (ts ? formatDate(ts, timeZone) : "");
   const short = (ts: string | null) => day(ts).slice(0, 5);
-  const money = (n: number) => `${currency} ${formatAmount(n)}`;
+  const money = (n: number) => `${currency} ${amount(n)}`;
 
   // ── Facts the rules need ──
   const mine = req.requesterId === me;
@@ -321,7 +322,7 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
                       <td className="py-1.5 text-right tabular-nums">
                         {i.quantity} {i.unit}
                       </td>
-                      <td className="py-1.5 text-right tabular-nums">{i.estUnitCost ? formatAmount(i.estUnitCost) : "—"}</td>
+                      <td className="py-1.5 text-right tabular-nums">{i.estUnitCost ? amount(i.estUnitCost) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -411,10 +412,10 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
                           {l.receivedQuantity > 0 && <span className="block text-xs text-text-3">{l.receivedQuantity} received</span>}
                         </td>
                         <td className="py-1.5 text-right tabular-nums">
-                          {formatAmount(l.unitPrice)}
+                          {amount(l.unitPrice)}
                           {l.taxPercent > 0 && <span className="block text-xs text-text-3">+{l.taxPercent}%</span>}
                         </td>
-                        <td className="py-1.5 text-right tabular-nums">{formatAmount(l.lineTotal)}</td>
+                        <td className="py-1.5 text-right tabular-nums">{amount(l.lineTotal)}</td>
                       </tr>
                     ))}
                     <tr className="border-t border-border">
@@ -422,14 +423,14 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
                         Before tax · tax
                       </td>
                       <td className="py-1.5 text-right tabular-nums">
-                        {formatAmount(po.subtotal)} · {formatAmount(po.tax)}
+                        {amount(po.subtotal)} · {amount(po.tax)}
                       </td>
                     </tr>
                     <tr>
                       <td colSpan={3} className="py-1.5 text-right font-semibold">
                         Total
                       </td>
-                      <td className="py-1.5 text-right font-semibold tabular-nums">{formatAmount(po.total)}</td>
+                      <td className="py-1.5 text-right font-semibold tabular-nums">{amount(po.total)}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -704,7 +705,7 @@ export function PurchaseFile({ data, now }: { data: PurchaseFileData; now: strin
 const LATER_TEXT: Record<JourneyKey, (kind: "goods" | "service") => string> = {
   request: () => "",
   quotations: () => "The Procurement Executive collects quotations; the HOD selects one.",
-  approval: () => "The Procurement Manager, the Dean and, above ₹1,00,000, the Director approve.",
+  approval: () => "The Procurement Manager, the Dean and, for larger amounts, the Director approve.",
   order: () => "The Manager writes the purchase order; Accounts approves it before it goes to the vendor.",
   delivery: (k) => (k === "service" ? "The vendor does the work; the requester checks it." : "Received against the order, added to the inventory and issued to the requester."),
   payment: () => "Asked for by the Manager when due; the Dean and Director approve; Accounts pays.",
@@ -801,6 +802,7 @@ function TaskBody({
   onPoSend: (to: string) => void;
   goTo: (k: SectionKey) => void;
 }) {
+  const { amount } = useMoney();
   const { req, po } = data;
   const base = `/admin/procurement/${encodeURIComponent(req.code)}`;
   switch (task.key) {
@@ -883,7 +885,7 @@ function TaskBody({
       return po ? (
         <Decide
           busy={busy}
-          intro={`${po.code} · ${po.vendorName} · ${data.currency} ${formatAmount(po.total)}. Approving fixes its payment schedule.`}
+          intro={`${po.code} · ${po.vendorName} · ${data.currency} ${amount(po.total)}. Approving fixes its payment schedule.`}
           sendBackLabel="Send back to the Manager"
           noReject
           extra={
@@ -1045,6 +1047,7 @@ function Facts({ rows }: { rows: [string, string][] }) {
 }
 
 function History({ events, when, currency }: { events: PurchaseFileData["req"]["events"]; when: (ts: string) => string; currency: string }) {
+  const { amount } = useMoney();
   return (
     <ol className="flex flex-col gap-2 border-l border-border pl-3 text-cell">
       {events.map((e) => (
@@ -1052,7 +1055,7 @@ function History({ events, when, currency }: { events: PurchaseFileData["req"]["
           <span aria-hidden className="absolute top-1.5 -left-[17px] size-2 rounded-full bg-border-strong" />
           <span className="block text-text">
             {e.summary}
-            {e.amount !== null ? <span className="text-text-2 tabular-nums"> · {currency} {formatAmount(e.amount)}</span> : null}
+            {e.amount !== null ? <span className="text-text-2 tabular-nums"> · {currency} {amount(e.amount)}</span> : null}
           </span>
           <span className="block text-xs text-text-3">
             {when(e.at)}

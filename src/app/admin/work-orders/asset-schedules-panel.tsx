@@ -1,5 +1,6 @@
 "use client";
 
+import { useOrgTimeZone } from "@/components/org-format";
 import { useState, useTransition } from "react";
 import { CalendarPlus, CircleStop } from "lucide-react";
 import { ReasonDialog } from "@/components/form/reason-dialog";
@@ -29,6 +30,7 @@ export function AssetSchedulesPanel({
   /** No Start or Stop (owner, 10-12-2026: the inventory keepers see assets read only). */
   readOnly?: boolean;
 }) {
+  const tz = useOrgTimeZone();
   const [starting, setStarting] = useState<string | null>(null);
   const [stopping, setStopping] = useState<ScheduleRow | null>(null);
   const [notice, setNotice] = useState<ActionState>(initialActionState);
@@ -97,7 +99,7 @@ export function AssetSchedulesPanel({
           <ul className="mt-1 flex flex-col gap-1">
             {ended.map((s) => (
               <li key={s.id}>
-                {s.templateTitle} · ended {formatDate(s.endedAt)} · {s.endReason}
+                {s.templateTitle} · ended {formatDate(s.endedAt, tz)} · {s.endReason}
               </li>
             ))}
           </ul>

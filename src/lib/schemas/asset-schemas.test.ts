@@ -49,7 +49,7 @@ describe("asset wizard rules, step by step", () => {
     expect(assetProblems({ ...asset, basics: { ...asset.basics, name: " " } }, ctx).what.name).toBe("Enter the asset's name.");
     expect(assetProblems({ ...asset, categoryId: "" }, ctx).what.category_id).toBe("Choose a category.");
     expect(assetProblems({ ...asset, subId: "" }, ctx).what.sub_category_id).toBe("Choose a sub-category. It decides the specifications.");
-    expect(assetProblems({ ...asset, basics: { ...asset.basics, price: "₹500" } }, ctx).what.price).toBe("Enter the price as a number, without the ₹ sign.");
+    expect(assetProblems({ ...asset, basics: { ...asset.basics, price: "₹500" } }, ctx).what.price).toBe("Enter the price as a number, without the currency sign.");
     expect(assetProblems({ ...asset, basics: { ...asset.basics, purchaseDate: "13-12-2026" } }, ctx).what.purchase_date).toBe("The purchase date can't be after today.");
     expect(assetProblems({ ...asset, basics: { ...asset.basics, purchaseDate: "10-12-2026", installationDate: "09-12-2026" } }, ctx).what.installation_date).toMatch(/before the purchase date/);
   });

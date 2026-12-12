@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -9,7 +10,6 @@ import { DataTable } from "@/components/data-table/data-table";
 import { TableMessage } from "@/components/data-table/table-message";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { formatDate } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import { PAYMENT_VIEWS, leftToRequest, type PaymentView } from "@/lib/payments";
 import type { PartToRequest, PaymentRow } from "@/lib/payments-server";
 import { formatCount, type TableParams } from "@/lib/table-params";
@@ -53,11 +53,12 @@ export function PaymentsView({
   /** Every payment is in the browser (TanStack Query). */
   inBrowser?: boolean;
 }) {
+  const { amount } = useMoney();
   const router = useRouter();
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
   const [asking, setAsking] = useState<PartToRequest | null>(null);
   const [, start] = useTransition();
-  const money = (n: number) => `${currency} ${formatAmount(n)}`;
+  const money = (n: number) => `${currency} ${amount(n)}`;
 
   const go = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(window.location.search);
@@ -91,8 +92,8 @@ export function PaymentsView({
       meta: { priority: 0, align: "end" },
       cell: ({ row }) => (
         <span className="tabular-nums">
-          {formatAmount(row.original.amount)}
-          {row.original.paid > 0 && row.original.paid < row.original.amount && <span className="block text-xs text-text-3">{formatAmount(row.original.paid)} paid</span>}
+          {amount(row.original.amount)}
+          {row.original.paid > 0 && row.original.paid < row.original.amount && <span className="block text-xs text-text-3">{amount(row.original.paid)} paid</span>}
         </span>
       ),
     },
