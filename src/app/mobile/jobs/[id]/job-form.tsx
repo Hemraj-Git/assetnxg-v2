@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Camera, CheckCheck, CircleCheck, ClipboardList, Flag, Lock, Package, Phone, Save, Sparkles, Truck, Wrench } from "lucide-react";
@@ -25,7 +26,6 @@ import { useZodForm } from "@/components/form/use-zod-form";
 import { fieldJobSchema, type FieldJobContext, type FieldJobValues } from "@/lib/schemas/field-job";
 import { formatDate, parseDisplayDate } from "@/lib/dates";
 import { draftProblems, floorText, jobDateText, JOB_KIND, preventiveLock, type DraftField, type SaveIntent } from "@/lib/field-jobs";
-import { formatAmount } from "@/lib/money";
 import type { ChecklistItem, RepeatInterval } from "@/lib/templates";
 import { REPEAT_LABEL } from "@/lib/templates";
 import type { WorkKind, WorkStatus } from "@/lib/work-orders";
@@ -88,6 +88,7 @@ export function JobForm({
   job,
   vendors: initialVendors,
   today,
+  timeZone,
   backHref,
   canAddVendor,
 }: {
@@ -98,6 +99,7 @@ export function JobForm({
   backHref: string;
   canAddVendor: boolean;
 }) {
+  const { money, symbol } = useMoney();
   const router = useRouter();
   const [saving, startSaving] = useTransition();
   const preventive = job.kind === "preventive";
@@ -413,7 +415,7 @@ export function JobForm({
             ticket={job.request.code}
             text={job.request.text}
             who={job.request.who}
-            when={`Raised ${formatDate(job.request.createdAt)} · fix by ${formatDate(job.request.dueAt)}`}
+            when={`Raised ${formatDate(job.request.createdAt, timeZone)} · fix by ${formatDate(job.request.dueAt, timeZone)}`}
             photos={job.request.photos}
           />
         ) : null}
@@ -502,7 +504,7 @@ export function JobForm({
                     <Fact label="Vendor's job no." value={ticket} />
                     <Fact label="Visit date" value={visitDate} />
                     <Fact label="Engineer" value={[engineer, engineerPhone].filter(Boolean).join(" · ")} />
-                    <Fact label="Vendor cost" value={cost ? `₹ ${formatAmount(Number(cost))}` : ""} />
+                    <Fact label="Vendor cost" value={cost ? money(Number(cost)) : ""} />
                     <Fact label="Remarks / parts replaced" value={vendorRemarks} />
                   </>
                 ) : (
@@ -515,7 +517,7 @@ export function JobForm({
                       <TextField label="Engineer name" maxLength={120} value={engineer} onChange={(e) => setEngineer(e.target.value)} />
                       <TextField label="Engineer phone" type="tel" inputMode="tel" maxLength={30} value={engineerPhone} onChange={(e) => setEngineerPhone(e.target.value)} />
                     </div>
-                    <TextField label="Vendor cost (₹)" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" hint="Work covered by an AMC is ₹ 0." />
+                    <TextField label={`Vendor cost (${symbol})`} inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" hint={`Work covered by an AMC is ${symbol} 0.`} />
                     <TextAreaField label="Remarks / parts replaced" rows={3} maxLength={1000} value={vendorRemarks} onChange={(e) => setVendorRemarks(e.target.value)} placeholder="Vendor's diagnosis, parts they supplied, warranty" />
                   </>
                 )}

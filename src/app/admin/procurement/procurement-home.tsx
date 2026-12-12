@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { GroupBars, KpiTile, StageBar } from "@/components/charts/figures";
@@ -8,7 +9,6 @@ import { PageSkeleton, Skel } from "@/components/shell/page-skeleton";
 import { ErrorFallback } from "@/components/ui/error-fallback";
 import { Panel } from "@/components/ui/panel";
 import { formatDate } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import { byDepartment } from "@/lib/procurement-analytics";
 import { monthFigures, monthStart, pipeline, waitingTiles } from "@/lib/procurement-dashboard";
 import { getJson } from "@/lib/query/fetch-json";
@@ -50,6 +50,7 @@ export function ProcurementHome({
   reports: boolean;
   renderedAt: number;
 }) {
+  const { amount } = useMoney();
   const { data, error, refetch } = useListData(homeQuery(orgId), renderedAt);
   if (error && !data) return <ErrorFallback error={error} retry={() => void refetch()} />;
   if (!data) return <PageSkeleton />;
@@ -95,7 +96,7 @@ export function ProcurementHome({
             <div className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-surface p-4">
               <span className="text-small text-text-2">Sent to vendors</span>
               <span className="text-kpi font-semibold tabular-nums">
-                {currency} {formatAmount(month.ordered)}
+                {currency} {amount(month.ordered)}
               </span>
             </div>
             <KpiTile label="Requests completed" value={month.completed} />
@@ -118,6 +119,7 @@ export function ProcurementHome({
 
 /** The year's orders by department: its own query, shown when it arrives. */
 function DepartmentPanel({ orgId, currency, reports }: { orgId: string; currency: string; reports: boolean }) {
+  const { amount } = useMoney();
   const { data } = useQuery(analyticsQuery(orgId));
   const departments = data ? byDepartment(data.requisitions, data.lines).filter((d) => d.total > 0) : [];
   return (
@@ -140,7 +142,7 @@ function DepartmentPanel({ orgId, currency, reports }: { orgId: string; currency
           label="Department"
           parts={["Assets", "Consumables", "Services"]}
           rows={departments.map((d) => ({ key: d.department, label: d.department, values: [d.asset, d.consumable, d.service] }))}
-          format={(n) => `${currency} ${formatAmount(n)}`}
+          format={(n) => `${currency} ${amount(n)}`}
         />
       )}
     </Panel>

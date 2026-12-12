@@ -1,10 +1,10 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useState, useTransition } from "react";
 import { Pencil, RotateCcw, Wallet, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatTime } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import { cancelPayment, decidePayment, reversePayment } from "@/lib/payment-actions";
 import type { PaymentDetail, PaymentMade } from "@/lib/payments-server";
 import { APPROVAL_STATUS_LABEL, PAYMENT_MODE_LABEL } from "@/lib/procurement";
@@ -43,10 +43,11 @@ export function PaymentCard({
   focus?: boolean;
   onNotice: (n: Notice) => void;
 }) {
+  const { amount } = useMoney();
   const [busy, start] = useTransition();
   const [mode, setMode] = useState<"pay" | "change" | null>(focus && canPay(p, who) ? "pay" : null);
   const [dialog, setDialog] = useState<"cancel" | { reverse: PaymentMade } | null>(null);
-  const money = (n: number) => `${currency} ${formatAmount(n)}`;
+  const money = (n: number) => `${currency} ${amount(n)}`;
   const when = (ts: string) => `${formatDate(ts, timeZone)} ${formatTime(ts, timeZone)}`;
   const run = (task: () => Promise<Notice>, after?: () => void) =>
     start(async () => {

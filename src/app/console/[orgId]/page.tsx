@@ -18,6 +18,7 @@ import {
   SupportPanel,
   type ConsoleClient,
 } from "./client-panels";
+import { consoleChoices } from "../options";
 
 export const metadata: Metadata = { title: "Client" };
 
@@ -81,7 +82,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
       )}
 
       <div className="grid max-w-5xl gap-4 lg:grid-cols-2">
-        <DetailsPanel client={client} />
+        <DetailsPanel client={client} choices={consoleChoices()} />
         <ModulesPanel client={client} />
         <LogoPanel client={client} />
         <AdminsPanel client={client} />

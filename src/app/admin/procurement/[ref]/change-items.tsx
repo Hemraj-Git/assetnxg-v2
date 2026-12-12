@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useState, useTransition } from "react";
 import { FormProvider, useFormContext, useWatch } from "react-hook-form";
 import { Check, Pencil, RotateCcw } from "lucide-react";
@@ -7,7 +8,6 @@ import { FormText, useFieldError } from "@/components/form/fields";
 import { useZodForm } from "@/components/form/use-zod-form";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
-import { formatAmount } from "@/lib/money";
 import { ITEM_TYPE_LABEL } from "@/lib/procurement";
 import { amendNeedAndApprove } from "@/lib/requisition-actions";
 import { itemChange, type ItemDraftEdit as Draft } from "@/lib/purchase-file";
@@ -77,6 +77,7 @@ function ChangeItems({
   onCancel: () => void;
   onNotice: (n: Notice) => void;
 }) {
+  const { amount } = useMoney();
   const form = useZodForm<NeedChangeValues>(needChangeSchema(items, requesterName), {
     drafts: items.map((i) => ({ quantity: String(i.quantity), description: i.description, specs: i.specs ?? "" })),
     reason: "",
@@ -122,8 +123,8 @@ function ChangeItems({
                   Estimate
                 </td>
                 <td className="py-2 text-right font-semibold tabular-nums">
-                  {formatAmount(after)}
-                  {after !== before && <span className="ml-1.5 font-normal text-text-3 line-through">{formatAmount(before)}</span>}
+                  {amount(after)}
+                  {after !== before && <span className="ml-1.5 font-normal text-text-3 line-through">{amount(before)}</span>}
                 </td>
               </tr>
             </tbody>
@@ -152,6 +153,7 @@ function ChangeItems({
 }
 
 function ItemRow({ item: i, index, draft }: { item: RequisitionItem; index: number; draft: Draft | undefined }) {
+  const { amount } = useMoney();
   const { register } = useFormContext<NeedChangeValues>();
   const problem = useFieldError(`drafts.${index}.quantity`);
   const c = draft ? itemChange(i, draft) : null;
@@ -178,7 +180,7 @@ function ItemRow({ item: i, index, draft }: { item: RequisitionItem; index: numb
         {c?.quantity !== undefined && <span className="mt-0.5 block text-right text-xs text-warning-ink">was {i.quantity}</span>}
         {problem && <span className="mt-0.5 block text-xs font-medium text-danger">{problem}</span>}
       </td>
-      <td className="py-2 text-right tabular-nums">{formatAmount((Number(draft?.quantity) || 0) * i.estUnitCost)}</td>
+      <td className="py-2 text-right tabular-nums">{amount((Number(draft?.quantity) || 0) * i.estUnitCost)}</td>
     </tr>
   );
 }

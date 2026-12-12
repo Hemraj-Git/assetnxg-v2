@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -24,7 +25,6 @@ import { NoticeToast } from "@/components/ui/notice-toast";
 import { CONTRACT_KINDS, CONTRACT_STATE_LABEL, KIND_LABEL, reminderDaysText, reminderSentLabel } from "@/lib/contracts";
 import { formatDate } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
-import { currencySymbol, formatAmount } from "@/lib/money";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { cn } from "cn";
 import type { DocumentRow } from "../documents/data";
@@ -67,6 +67,7 @@ export function ContractsView({
   /** Every contract is in the browser (TanStack Query). */
   inBrowser?: boolean;
 }) {
+  const { amount, symbol } = useMoney();
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
   const [editReminders, setEditReminders] = useState(false);
@@ -308,7 +309,7 @@ export function ContractsView({
                     { label: "Contract no.", value: open.contractNo ?? "—" },
                     { label: "Period", value: `${formatDate(open.startsOn, timeZone)} – ${formatDate(open.endsOn, timeZone)}` },
                     { label: "Status", value: [CONTRACT_STATE_LABEL[open.state], contractDaysText(open.state, open.daysLeft)].filter(Boolean).join(" · ") },
-                    { label: "Cost", value: open.cost !== null ? `${currencySymbol()} ${formatAmount(open.cost)}` : "—" },
+                    { label: "Cost", value: open.cost !== null ? `${symbol} ${amount(open.cost)}` : "—" },
                     { label: "Visits a year", value: open.visitsPerYear ?? "—" },
                     { label: "Covers", value: open.coverage ?? "—" },
                     ...(open.renewedFromCode ? [{ label: "Renews", value: open.renewedFromCode }] : []),

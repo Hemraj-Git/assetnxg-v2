@@ -111,7 +111,7 @@ export function coreProblems(
   else if (b.name.trim().length > 120) what.name = "Keep the name under 120 characters.";
   if (!v.categoryId) what.category_id = "Choose a category.";
   else if (!v.subId) what.sub_category_id = "Choose a sub-category. It decides the specifications.";
-  if (b.price.trim() && !PRICE.test(b.price.replace(/,/g, "").trim())) what.price = "Enter the price as a number, without the ₹ sign.";
+  if (b.price.trim() && !PRICE.test(b.price.replace(/,/g, "").trim())) what.price = "Enter the price as a number, without the currency sign.";
   Object.assign(what, purchaseDateProblems(b.purchaseDate, ctx.installationLocked ? "" : b.installationDate, ctx.todayIso));
   if (b.manufacturer.trim().length > 80) what.manufacturer = "Keep the manufacturer under 80 characters.";
   if (b.model.trim().length > 80) what.model = "Keep the model under 80 characters.";
@@ -168,7 +168,7 @@ export function assetProblems(v: AssetFormValues, ctx: AssetRuleContext): Record
     const p = coverProblems(v.amc.startsOn, v.amc.endsOn);
     if (p.startsOn) cover.amc_starts = p.startsOn;
     if (p.endsOn) cover.amc_ends = p.endsOn;
-    if (v.amc.cost.trim() && !PRICE.test(v.amc.cost.replace(/,/g, "").trim())) cover.amc_cost = "Enter the cost as a number, without the ₹ sign.";
+    if (v.amc.cost.trim() && !PRICE.test(v.amc.cost.replace(/,/g, "").trim())) cover.amc_cost = "Enter the cost as a number, without the currency sign.";
     if (v.amc.contractNo.trim().length > 60) cover.amc_no = "Keep the AMC number under 60 characters.";
   }
 

@@ -30,7 +30,7 @@ async function Payment({ params }: Pick<PageProps<"/mobile/purchases/payments/[i
   const { ctx, supabase } = await requireField({ next: `/mobile/purchases/payments/${id}` });
   const [p, org] = await Promise.all([
     isId(id) && ctx.modules.includes("procurement") ? loadPayment(supabase, ctx.brand.id, id, ctx.user.id) : Promise.resolve(null),
-    supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
+    supabase.from("organizations").select("currency, locale").eq("id", ctx.brand.id).maybeSingle(),
   ]);
   if (!p) {
     return (
@@ -44,8 +44,8 @@ async function Payment({ params }: Pick<PageProps<"/mobile/purchases/payments/[i
       </>
     );
   }
-  const currency = currencySymbol(org.data?.currency ?? "INR");
-  const money = (n: number) => `${currency} ${formatAmount(n)}`;
+  const currency = currencySymbol(org.data?.currency ?? "INR", org.data?.locale ?? "en-IN");
+  const money = (n: number) => `${currency} ${formatAmount(n, ctx.locale)}`;
   const when = (ts: string) => `${formatDate(ts, ctx.timeZone)} ${formatTime(ts, ctx.timeZone)}`;
   const round = Math.max(0, ...p.approvals.map((a) => a.round));
   const steps: TimelineStep[] = p.approvals

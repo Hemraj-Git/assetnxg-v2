@@ -12,7 +12,7 @@ export async function loadPaymentList(supabase: Awaited<ReturnType<typeof create
   const [rows, due, org] = await Promise.all([
     loadPayments(supabase, orgId),
     loadPartsToRequest(supabase, orgId, today),
-    supabase.from("organizations").select("currency").eq("id", orgId).maybeSingle(),
+    supabase.from("organizations").select("currency, locale").eq("id", orgId).maybeSingle(),
   ]);
-  return { rows, due, currency: currencySymbol(org.data?.currency ?? "INR"), today };
+  return { rows, due, currency: currencySymbol(org.data?.currency ?? "INR", org.data?.locale ?? "en-IN"), today };
 }

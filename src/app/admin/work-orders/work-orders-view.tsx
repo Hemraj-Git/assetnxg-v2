@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
@@ -23,7 +24,6 @@ import { NoticeToast } from "@/components/ui/notice-toast";
 import { PRIORITY_LABEL } from "@/lib/categories";
 import { formatDate, formatTime } from "@/lib/dates";
 import { initialActionState, type ActionState } from "@/lib/form-actions";
-import { currencySymbol, formatAmount } from "@/lib/money";
 import { canSendFromJob, repairTimeText, repairWhat } from "@/lib/outside-repairs";
 import { formatCount, type TableParams } from "@/lib/table-params";
 import { REPEAT_LABEL } from "@/lib/templates";
@@ -107,6 +107,7 @@ export function WorkOrdersView({
    *  address without asking the server. */
   inBrowser?: boolean;
 }) {
+  const { amount, symbol } = useMoney();
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(initialOpen);
   const [dialog, setDialog] = useState<Dialog | null>(create ? { mode: "create" } : null);
@@ -508,7 +509,7 @@ export function WorkOrdersView({
                       { label: "Vendor ticket no.", value: open.vendor.ticketNo ?? "—" },
                       { label: "Vendor technician", value: [open.vendor.techName, open.vendor.techPhone].filter(Boolean).join(" · ") || "—" },
                       { label: "Service visit", value: formatDate(open.vendor.serviceOn) || "—" },
-                      { label: "Cost", value: open.vendor.cost !== null ? `${currencySymbol()} ${formatAmount(open.vendor.cost)}` : "—" },
+                      { label: "Cost", value: open.vendor.cost !== null ? `${symbol} ${amount(open.vendor.cost)}` : "—" },
                       { label: "Vendor remarks", value: open.vendor.remarks ?? "—" },
                     ]}
                   />

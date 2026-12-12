@@ -14,6 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getDevice, hasBothWorkspaces } from "@/lib/workspace-server";
 import { formatDate, formatTime } from "@/lib/dates";
 import { requestOrigin } from "@/lib/request-origin";
+import { OrgFormatProvider } from "@/components/org-format";
 import { AboutButton, type AboutInfo } from "./about-dialog";
 import { AccountMenu } from "./account-menu";
 import { CheckedInBar } from "./checked-in-bar";
@@ -236,7 +237,7 @@ export async function AdminGate({ children }: { children: ReactNode }) {
       // field app.
       if (!canUseDesk(deskAccess(ctx.roles, ctx.modules))) redirect("/mobile");
       return (
-        <>
+        <OrgFormatProvider currency={ctx.currency} locale={ctx.locale} timeZone={ctx.timeZone}>
           <MyCheckIn
             orgId={ctx.brand.id}
             userId={ctx.user.id}
@@ -245,7 +246,7 @@ export async function AdminGate({ children }: { children: ReactNode }) {
             onPhone={hasBothWorkspaces(ctx) && (await getDevice()) === "pointer"}
           />
           {children}
-        </>
+        </OrgFormatProvider>
       );
   }
 }

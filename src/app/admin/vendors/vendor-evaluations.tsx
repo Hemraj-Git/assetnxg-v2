@@ -1,5 +1,6 @@
 "use client";
 
+import { useOrgTimeZone } from "@/components/org-format";
 import { TriangleAlert } from "lucide-react";
 import { formatDate } from "@/lib/dates";
 import { CRITERIA, CRITERION_LABEL, lowCriteria, vendorScore } from "@/lib/payments";
@@ -8,6 +9,7 @@ import type { Evaluation } from "@/lib/payments-server";
 /** A vendor's ratings (owner, 01-12-2026): the average per criterion, and
  *  each order's evaluation. A low rating is flagged; nothing is blocked. */
 export function VendorEvaluations({ list }: { list: Evaluation[] }) {
+  const tz = useOrgTimeZone();
   const score = vendorScore(list.map((e) => e.ratings));
   if (!score) return <p className="text-small text-text-2">Not evaluated yet. A vendor is evaluated once a requisition is completed.</p>;
   return (
@@ -39,7 +41,7 @@ export function VendorEvaluations({ list }: { list: Evaluation[] }) {
                 </span>
               )}
               <span className="text-xs text-text-3">
-                {e.evaluatedBy}, {formatDate(e.evaluatedAt)}
+                {e.evaluatedBy}, {formatDate(e.evaluatedAt, tz)}
               </span>
             </li>
           );

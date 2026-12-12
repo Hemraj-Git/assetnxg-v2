@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { Controller, FormProvider } from "react-hook-form";
 import { FormRootError, useFieldError } from "@/components/form/fields";
 import { useZodForm } from "@/components/form/use-zod-form";
@@ -11,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { inputClass } from "@/components/ui/field";
 import { formatDate } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import { savePaymentSchedule } from "@/lib/payment-actions";
 import { dueText, isDue, leftToRequest, partState, planForKind, type PartDraft, type SchedulePart } from "@/lib/payments";
 import type { PaymentRow } from "@/lib/payments-server";
@@ -51,12 +51,13 @@ export function PaymentSection({
   listPayments?: boolean;
   onNotice: (n: Notice) => void;
 }) {
+  const { amount } = useMoney();
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState<SchedulePart | null>(null);
   const service = po.kind === "service";
   const canSet = isPm && (po.status === "draft" || (schedule.length === 0 && po.status !== "closed" && po.status !== "cancelled"));
   const canAsk = isPm && WITH_VENDOR.includes(po.status);
-  const money = (n: number) => `${currency} ${formatAmount(n)}`;
+  const money = (n: number) => `${currency} ${amount(n)}`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -154,6 +155,7 @@ export function PaymentSection({
 }
 
 function ScheduleDialog({ po, schedule, plans, currency, onClose, onDone }: { po: PoDetail; schedule: SchedulePart[]; plans: PaymentPlan[]; currency: string; onClose: () => void; onDone: (n: Notice) => void }) {
+  const { amount } = useMoney();
   const service = po.kind === "service";
   const [schema] = useState(() => poScheduleSchema(service));
   const form = useZodForm<PoScheduleValues>(schema, {
@@ -178,7 +180,7 @@ function ScheduleDialog({ po, schedule, plans, currency, onClose, onDone }: { po
           <DialogHeader>
             <DialogTitle className="text-card-title">How {po.code} is paid</DialogTitle>
             <DialogDescription>
-              {currency} {formatAmount(po.total)} in all. Accounts approves this with the purchase order; after that it can&apos;t change.
+              {currency} {amount(po.total)} in all. Accounts approves this with the purchase order; after that it can&apos;t change.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">

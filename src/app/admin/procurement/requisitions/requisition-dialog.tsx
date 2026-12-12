@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useState, useTransition } from "react";
 import { FormProvider, useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { Plus, Send, Trash2 } from "lucide-react";
@@ -9,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { inputClass } from "@/components/ui/field";
 import { formatDate } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import { ITEM_TYPE_HINT, URGENT_BASIS_LABEL, itemsTotal, type ItemDraft, type RequestKind, type UrgentBasis } from "@/lib/procurement";
 import { saveRequisition } from "@/lib/requisition-actions";
 import type { RequisitionDetail } from "@/lib/requisitions-server";
@@ -35,6 +35,7 @@ export function RequisitionDialog({
   onClose: () => void;
   onDone: (message: string, id: string | undefined) => void;
 }) {
+  const { amount } = useMoney();
   const form = useZodForm<RequisitionFields>(requisitionFields, {
     kind: editing?.kind ?? "goods",
     title: editing?.title ?? "",
@@ -176,7 +177,7 @@ export function RequisitionDialog({
                   <Plus aria-hidden /> Add item
                 </Button>
                 <span className="text-small text-text-2 tabular-nums">
-                  Estimate: {currency} {formatAmount(total)}
+                  Estimate: {currency} {amount(total)}
                 </span>
               </div>
             </fieldset>

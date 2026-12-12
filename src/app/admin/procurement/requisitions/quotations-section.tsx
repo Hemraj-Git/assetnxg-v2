@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney, useOrgTimeZone } from "@/components/org-format";
 import Link from "next/link";
 import { ReasonDialog } from "@/components/form/reason-dialog";
 import { useRouter } from "next/navigation";
@@ -7,7 +8,6 @@ import { useState, useTransition } from "react";
 import { BadgeCheck, Pencil, Plus, Send, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDate, todayIso } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import { vendorRatingText } from "@/lib/payments";
 import { cheapestMatching, describeSpendChain, quoteExpired } from "@/lib/procurement";
 import { chooseQuotation, sendQuotationsToHod, withdrawQuotation } from "@/lib/quotation-actions";
@@ -49,6 +49,8 @@ export function QuotationsSection({
   currency: string;
   onNotice: (n: Notice) => void;
 }) {
+  const { amount } = useMoney();
+  const tz = useOrgTimeZone();
   const router = useRouter();
   const [editing, setEditing] = useState<{ quote: Quotation | null } | null>(null);
   const [choosing, setChoosing] = useState<Quotation | null>(null);
@@ -71,7 +73,7 @@ export function QuotationsSection({
   const mayChoose =
     !hasPo &&
     (req.urgent ? isPm && ["need_approved", "spend_pending", "approved"].includes(req.status) : canSelect && req.status === "selection_pending");
-  const today = todayIso();
+  const today = todayIso(tz);
   const canSend = canHandle && !req.urgent && req.status === "need_approved";
 
   if (!open && req.quotations.length === 0) {
@@ -145,16 +147,16 @@ export function QuotationsSection({
                     const l = q.lines.find((x) => x.requisitionItemId === i.id);
                     return (
                       <td key={q.id} className="px-2 py-1.5 text-right tabular-nums">
-                        {l ? formatAmount(l.unitPrice) : "—"}
+                        {l ? amount(l.unitPrice) : "—"}
                         {l && l.taxPercent > 0 && <span className="block text-xs text-text-3">+{l.taxPercent}% tax</span>}
                       </td>
                     );
                   })}
                 </tr>
               ))}
-              <Row label="Before tax" quotes={live} chosen={req.chosenQuotationId} value={(q) => formatAmount(q.subtotal)} />
-              <Row label="Tax" quotes={live} chosen={req.chosenQuotationId} value={(q) => formatAmount(q.tax)} />
-              <Row label={`Total (${currency})`} strong quotes={live} chosen={req.chosenQuotationId} value={(q) => formatAmount(q.total)} />
+              <Row label="Before tax" quotes={live} chosen={req.chosenQuotationId} value={(q) => amount(q.subtotal)} />
+              <Row label="Tax" quotes={live} chosen={req.chosenQuotationId} value={(q) => amount(q.tax)} />
+              <Row label={`Total (${currency})`} strong quotes={live} chosen={req.chosenQuotationId} value={(q) => amount(q.total)} />
               <Row label="Delivery" quotes={live} chosen={req.chosenQuotationId} value={(q) => (q.deliveryDays === null ? "—" : `${q.deliveryDays} days`)} />
               <Row
                 label="Valid until"
@@ -263,7 +265,7 @@ export function QuotationsSection({
       {req.chosenReason && (
         <p className="text-small text-text-2">
           <span className="font-medium text-text">Why this one:</span> {req.chosenReason}
-          {req.chosenAt ? ` (${formatDate(req.chosenAt)})` : ""}
+          {req.chosenAt ? ` (${formatDate(req.chosenAt, tz)})` : ""}
         </p>
       )}
       {gone.length > 0 && (
@@ -294,7 +296,7 @@ export function QuotationsSection({
             quoteExpired(choosing.validUntil, today)
               ? `This quotation expired on ${formatDate(choosing.validUntil ?? "")}: check the vendor still holds the price. `
               : ""
-          }${currency} ${formatAmount(choosing.total)}. ${describeSpendChain(req.spendSteps, choosing.total)}${
+          }${currency} ${amount(choosing.total)}. ${describeSpendChain(req.spendSteps, choosing.total)}${
             req.chosenQuotationId ? " Approvals for the earlier selection no longer count." : ""
           }`}
           label={req.urgent ? "Why this vendor?" : "Why this quotation?"}

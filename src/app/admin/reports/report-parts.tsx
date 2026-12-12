@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { flushSync } from "react-dom";
@@ -8,7 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DateInput } from "@/components/ui/date-field";
 import { inputClass } from "@/components/ui/field";
 import { formatDate, formatTime, parseDisplayDate } from "@/lib/dates";
-import { currencySymbol, formatAmount } from "@/lib/money";
+import { formatAmount } from "@/lib/money";
 import type { FilterKind, ReportColumn, ReportDef, ReportResult, ReportValue } from "@/lib/reports";
 import { formatCount } from "@/lib/table-params";
 import { cn } from "cn";
@@ -218,7 +219,7 @@ function Field({ label, id, children }: { label: string; id: string; children: R
 
 // ───────────── Table ─────────────
 
-function show(v: ReportValue, kind: ReportColumn["kind"], timeZone: string): string {
+function show(v: ReportValue, kind: ReportColumn["kind"], timeZone: string, locale: string): string {
   if (v === null || v === undefined || v === "") return "—";
   switch (kind) {
     case "date":
@@ -228,7 +229,7 @@ function show(v: ReportValue, kind: ReportColumn["kind"], timeZone: string): str
     case "number":
       return typeof v === "number" ? formatCount(v) : String(v);
     case "money":
-      return typeof v === "number" ? formatAmount(v) : String(v);
+      return typeof v === "number" ? formatAmount(v, locale) : String(v);
     case "percent":
       return typeof v === "number" ? `${v}%` : String(v);
     default:
@@ -252,6 +253,7 @@ export function ReportTable({
   onRefresh: () => void;
   refreshing?: boolean;
 }) {
+  const { symbol, locale } = useMoney();
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const rows = useMemo(() => {
     if (!sort) return result.rows;
@@ -284,7 +286,7 @@ export function ReportTable({
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <span className="text-small text-text-2">
           {formatCount(result.rows.length)} {result.rows.length === 1 ? "row" : "rows"}
-          {result.columns.some((c) => c.kind === "money") ? ` · amounts in ${currencySymbol()}` : ""}
+          {result.columns.some((c) => c.kind === "money") ? ` · amounts in ${symbol}` : ""}
         </span>
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" size="sm" loading={refreshing} onClick={onRefresh}>
@@ -341,7 +343,7 @@ export function ReportTable({
                         (c.kind === "date" || c.kind === "datetime") && "whitespace-nowrap tabular-nums",
                       )}
                     >
-                      {show(r[c.key] ?? null, c.kind, timeZone)}
+                      {show(r[c.key] ?? null, c.kind, timeZone, locale)}
                     </td>
                   ))}
                 </tr>
@@ -352,7 +354,7 @@ export function ReportTable({
                 <tr className="font-semibold">
                   {result.columns.map((c) => (
                     <td key={c.key} className={cn("px-3 py-2", numeric(c.kind) && "text-right tabular-nums")}>
-                      {result.totals![c.key] !== undefined ? show(result.totals![c.key], c.kind, timeZone) : ""}
+                      {result.totals![c.key] !== undefined ? show(result.totals![c.key], c.kind, timeZone, locale) : ""}
                     </td>
                   ))}
                 </tr>

@@ -25,7 +25,7 @@ export const spareSchema = (specFields: readonly AssetField[] | (() => readonly 
       minStock: whole("Enter the minimum stock as a whole number."),
       unitCost: z
         .string()
-        .refine((v) => !v.trim() || (/^\d{1,12}(\.\d{1,2})?$/.test(v.replace(/,/g, "").trim())), "Enter the unit cost as a number, without the ₹ sign."),
+        .refine((v) => !v.trim() || (/^\d{1,12}(\.\d{1,2})?$/.test(v.replace(/,/g, "").trim())), "Enter the unit cost as a number, without the currency sign."),
       buildingId: z.string(),
       roomId: z.string(),
       storageNote: maxText(120, "Keep the shelf or bin under 120 characters."),

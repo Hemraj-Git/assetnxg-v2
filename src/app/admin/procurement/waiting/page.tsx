@@ -22,7 +22,7 @@ export default async function WaitingPage({ searchParams }: PageProps<"/admin/pr
   const { ctx, supabase } = member;
   const [{ input }, org] = await Promise.all([
     loadProcurementDashboard(supabase, ctx.brand.id, ctx.user.id, ctx.roles, todayIso(ctx.timeZone)),
-    supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
+    supabase.from("organizations").select("currency, locale").eq("id", ctx.brand.id).maybeSingle(),
   ]);
   const listed = ctx.roles.includes("procurement_executive") ? [...LISTED, ...LISTED_FOR_EXECUTIVE] : LISTED;
   const tiles = waitingTiles(input).filter((t) => t.count > 0 && !listed.includes(t.key));
@@ -34,7 +34,7 @@ export default async function WaitingPage({ searchParams }: PageProps<"/admin/pr
       title="Waiting for me"
       back={{ href: "/admin/procurement", label: "Procurement" }}
       mode={{ kind: "waiting", none }}
-      above={tiles.length > 0 ? <WaitingTiles tiles={tiles} currency={currencySymbol(org.data?.currency ?? "INR")} /> : null}
+      above={tiles.length > 0 ? <WaitingTiles tiles={tiles} currency={currencySymbol(org.data?.currency ?? "INR", org.data?.locale ?? "en-IN")} /> : null}
     />
   );
 }

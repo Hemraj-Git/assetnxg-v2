@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
@@ -8,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { DialogAsPage } from "@/components/ui/dialog";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { formatDate } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import { submitPurchaseOrder, updatePurchaseOrder } from "@/lib/po-actions";
 import type { DoneKey } from "@/lib/purchase-done";
 import type { PurchaseFileData } from "@/lib/purchase-file-server";
@@ -186,11 +186,12 @@ export function InventoryTask({ data, receiptId }: { data: PurchaseFileData; rec
 // ── Write the purchase order ─────────────────────────────────────────────
 
 export function WritePoTask({ data }: { data: PurchaseFileData }) {
+  const { amount } = useMoney();
   const nav = useDone(data.req.code);
   const po = data.po!;
   const [notice, setNotice] = useState<Notice>({ error: null, success: null });
   const [busy, start] = useTransition();
-  const money = (n: number) => `${data.currency} ${formatAmount(n)}`;
+  const money = (n: number) => `${data.currency} ${amount(n)}`;
   const scheduled = data.schedule.reduce((n, p) => n + p.percent, 0);
   const checks: [boolean, string][] = [
     [true, "Items and prices come from the quotation"],
@@ -230,15 +231,15 @@ export function WritePoTask({ data }: { data: PurchaseFileData }) {
                       <td className="py-1.5 text-right tabular-nums">
                         {l.quantity} {l.unit}
                       </td>
-                      <td className="py-1.5 text-right tabular-nums">{formatAmount(l.unitPrice)}</td>
-                      <td className="py-1.5 text-right tabular-nums">{formatAmount(l.lineTotal)}</td>
+                      <td className="py-1.5 text-right tabular-nums">{amount(l.unitPrice)}</td>
+                      <td className="py-1.5 text-right tabular-nums">{amount(l.lineTotal)}</td>
                     </tr>
                   ))}
                   <tr className="border-t border-border font-semibold">
                     <td colSpan={3} className="py-1.5 text-right">
                       Total with tax
                     </td>
-                    <td className="py-1.5 text-right tabular-nums">{formatAmount(po.total)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{amount(po.total)}</td>
                   </tr>
                 </tbody>
               </table>

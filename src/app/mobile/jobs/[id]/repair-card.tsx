@@ -1,12 +1,12 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useMemo, useState, useTransition } from "react";
 import { CalendarClock, PackageCheck, Truck } from "lucide-react";
 import { BottomSheet, Button, Card, CardTitle, PhotoCapture, SegmentedControl, TextButton, Timeline } from "@/components/field";
 import { usePhotoSlots } from "@/components/field/use-photo-slots";
 import { addDays, formatDate } from "@/lib/dates";
 import { expectedBackText } from "@/lib/field-jobs";
-import { formatAmount } from "@/lib/money";
 import { OUTCOME_LABEL, type RepairOutcome } from "@/lib/outside-repairs";
 import { cn } from "cn";
 import { FormProvider, useWatch } from "react-hook-form";
@@ -33,7 +33,6 @@ export type RepairItem = {
   remarks: string | null;
 };
 
-const inr = (n: number | null) => (n === null ? "" : `₹ ${formatAmount(n)}`);
 
 // Parts, or the whole asset, sent to an outside workshop during a job (v1
 // OutsideRepairCard): sent out, at the workshop, received back. The job
@@ -54,6 +53,8 @@ export function RepairCard({
   onToast: (text: string, tone?: "success" | "error") => void;
 }) {
   const [sheet, setSheet] = useState<{ kind: "send" } | { kind: "return" | "etd"; repair: RepairItem } | null>(null);
+  const { money } = useMoney();
+  const inr = (n: number | null) => (n === null ? "" : money(n));
   return (
     <Card>
       <CardTitle icon={Truck}>Outside repair</CardTitle>
@@ -131,6 +132,7 @@ export function RepairCard({
 }
 
 function SendSheet({ jobId, vendors, today, onClose, onDone, onError }: { jobId: string; vendors: VendorOption[]; today: string; onClose: () => void; onDone: (t: string) => void; onError: (t: string) => void }) {
+  const { symbol } = useMoney();
   // The same rules as the desk's "Send outside for repair" (src/lib/schemas/repair.ts).
   const form = useZodForm<SendRepairValues>(sendRepairSchema, {
     workOrderId: jobId,
@@ -189,7 +191,7 @@ function SendSheet({ jobId, vendors, today, onClose, onDone, onError }: { jobId:
           <PhoneDate name="expectedBackOn" label="Expected back" />
         </div>
         <PhoneText name="dispatchRef" label="Gate pass / challan no." maxLength={60} />
-        <PhoneText name="estimatedCost" label="Estimated cost (₹)" inputMode="decimal" />
+        <PhoneText name="estimatedCost" label={`Estimated cost (${symbol})`} inputMode="decimal" />
       </FormProvider>
       <PhotoCapture label="Photo of what was sent" state={photos.stateOf("dispatch")} onTake={() => photos.take("dispatch")} onRetry={() => photos.retry("dispatch")} />
       {error ? <StepError>{error}</StepError> : null}
@@ -206,6 +208,7 @@ function SendSheet({ jobId, vendors, today, onClose, onDone, onError }: { jobId:
 }
 
 function ReturnSheet({ jobId, repair, today, onClose, onDone, onError }: { jobId: string; repair: RepairItem; today: string; onClose: () => void; onDone: (t: string) => void; onError: (t: string) => void }) {
+  const { symbol } = useMoney();
   // The same rules as the desk's "Record return" (src/lib/schemas/repair.ts).
   const form = useZodForm<ReturnRepairValues>(returnRepairSchema, { returnedOn: formatDate(today), outcome: "", actualCost: "", vendorRef: "", returnRemarks: "" });
   const outcome = useWatch({ control: form.control, name: "outcome" });
@@ -238,7 +241,7 @@ function ReturnSheet({ jobId, repair, today, onClose, onDone, onError }: { jobId
           placeholder="Choose the outcome"
           options={(["repaired", "replaced", "not_repairable"] as const).map((o) => ({ value: o, label: OUTCOME_LABEL[o] }))}
         />
-        <PhoneText name="actualCost" label="Actual cost (₹)" inputMode="decimal" placeholder={repair.estimate !== null ? String(repair.estimate) : undefined} />
+        <PhoneText name="actualCost" label={`Actual cost (${symbol})`} inputMode="decimal" placeholder={repair.estimate !== null ? String(repair.estimate) : undefined} />
         <PhoneTextArea name="returnRemarks" label="Remarks" rows={2} maxLength={1000} />
       </FormProvider>
       <PhotoCapture label="Photo on return" state={photos.stateOf("return")} onTake={() => photos.take("return")} onRetry={() => photos.retry("return")} />

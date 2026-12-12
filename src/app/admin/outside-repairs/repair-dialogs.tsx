@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useMemo, useState, useTransition } from "react";
 import { FormProvider, useWatch } from "react-hook-form";
 import { FormDate, FormRootError, FormSelect, FormText, FormTextarea, useFieldError } from "@/components/form/fields";
@@ -16,7 +17,6 @@ import {
 } from "@/components/ui/dialog";
 import { inputClass } from "@/components/ui/field";
 import { addDays, formatDate } from "@/lib/dates";
-import { currencySymbol } from "@/lib/money";
 import { OUTCOME_LABEL, SCOPE_LABEL, SENT_BY_LABEL, repairWhat, type RepairScope } from "@/lib/outside-repairs";
 import { WORK_KIND_LABEL, displayCode } from "@/lib/work-orders";
 import { cn } from "cn";
@@ -45,6 +45,7 @@ export function SendRepairDialog({
   onClose: () => void;
   onDone: Done;
 }) {
+  const { symbol } = useMoney();
   const form = useZodForm<SendRepairValues>(sendRepairSchema, {
     workOrderId: job?.id ?? "",
     scope: "component",
@@ -144,7 +145,7 @@ export function SendRepairDialog({
               <div className="grid gap-4 sm:grid-cols-3">
                 <FormText label="Gate pass / challan no." name="dispatchRef" optional maxLength={60} />
                 <FormText label="Vendor's job no." name="vendorRef" optional maxLength={60} />
-                <FormText label="Estimated cost" name="estimatedCost" optional inputMode="decimal" suffix={currencySymbol()} />
+                <FormText label="Estimated cost" name="estimatedCost" optional inputMode="decimal" suffix={symbol} />
               </div>
               <FormRootError />
             </div>
@@ -166,6 +167,7 @@ export function SendRepairDialog({
 /** While it's out: a new expected date (clears the overdue alert so a new
  *  one can come), the reference numbers, the estimate. */
 export function EditRepairDialog({ repair, onClose, onDone }: { repair: RepairRow; onClose: () => void; onDone: Done }) {
+  const { symbol } = useMoney();
   const form = useZodForm<EditRepairValues>(editRepairSchema, {
     expectedBackOn: formatDate(repair.expectedBackOn),
     dispatchRef: repair.dispatchRef ?? "",
@@ -195,7 +197,7 @@ export function EditRepairDialog({ repair, onClose, onDone }: { repair: RepairRo
               <FormDate label="Expected back" name="expectedBackOn" help="A new date means Admins are told again if that one passes too." />
               <FormText label="Gate pass / challan no." name="dispatchRef" optional maxLength={60} />
               <FormText label="Vendor's job no." name="vendorRef" optional maxLength={60} />
-              <FormText label="Estimated cost" name="estimatedCost" optional inputMode="decimal" suffix={currencySymbol()} />
+              <FormText label="Estimated cost" name="estimatedCost" optional inputMode="decimal" suffix={symbol} />
               <FormRootError />
             </div>
             <DialogFooter>
@@ -214,6 +216,7 @@ export function EditRepairDialog({ repair, onClose, onDone }: { repair: RepairRo
 }
 
 export function ReturnDialog({ repair, today, onClose, onDone }: { repair: RepairRow; today: string; onClose: () => void; onDone: Done }) {
+  const { symbol } = useMoney();
   const form = useZodForm<ReturnRepairValues>(returnRepairSchema, {
     returnedOn: formatDate(today),
     outcome: "",
@@ -254,7 +257,7 @@ export function ReturnDialog({ repair, today, onClose, onDone }: { repair: Repai
                   name="actualCost"
                   optional
                   inputMode="decimal"
-                  suffix={currencySymbol()}
+                  suffix={symbol}
                   placeholder={repair.estimatedCost !== null ? String(repair.estimatedCost) : undefined}
                 />
                 <FormText label="Vendor's job no." name="vendorRef" optional maxLength={60} />

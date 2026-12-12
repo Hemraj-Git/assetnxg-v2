@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition, type ReactNode } from "react";
 import { FormProvider } from "react-hook-form";
-import { FormCheckList, FormSelect, FormText } from "@/components/form/fields";
+import { FormCheckList, FormCombobox, FormSelect, FormText } from "@/components/form/fields";
 import { useZodForm } from "@/components/form/use-zod-form";
 import { clientDetailsSchema, inviteAdminSchema, modulesSchema, type ClientDetailsValues, type InviteAdminValues, type ModulesValues } from "@/lib/schemas/console";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ import {
   type ActionState,
   type AdminResult,
 } from "../actions";
-import { CURRENCIES, LOCALES, TIME_ZONES } from "../options";
+import { withCurrent, type ConsoleChoices } from "../options";
 
 export type ConsoleClient = {
   id: string;
@@ -75,7 +75,7 @@ function Result({ state }: { state: ActionState }) {
 
 // ───────────── Details ─────────────
 
-export function DetailsPanel({ client }: { client: ConsoleClient }) {
+export function DetailsPanel({ client, choices }: { client: ConsoleClient; choices: ConsoleChoices }) {
   const form = useZodForm<ClientDetailsValues>(clientDetailsSchema, {
     name: client.name,
     shortName: client.shortName,
@@ -92,10 +92,10 @@ export function DetailsPanel({ client }: { client: ConsoleClient }) {
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <FormText label="Name" name="name" required />
           <FormText label="Short name" name="shortName" required />
-          <FormSelect label="Time zone" name="timeZone" options={withCurrent(TIME_ZONES, client.timeZone)} />
+          <FormCombobox label="Time zone" name="timeZone" options={withCurrent(choices.timeZones, client.timeZone)} searchPlaceholder="Type a city, region or country" />
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormSelect label="Currency" name="currency" options={withCurrent(CURRENCIES, client.currency)} />
-            <FormSelect label="Language and formats" name="locale" options={withCurrent(LOCALES, client.locale)} />
+            <FormCombobox label="Currency" name="currency" options={withCurrent(choices.currencies, client.currency)} searchPlaceholder="Type a currency or code" />
+            <FormSelect label="Language and formats" name="locale" options={withCurrent(choices.locales, client.locale)} help="How amounts are written. Dates stay DD-MM-YYYY." />
           </div>
           <Result state={state} />
           <div>
@@ -107,11 +107,6 @@ export function DetailsPanel({ client }: { client: ConsoleClient }) {
       </FormProvider>
     </Panel>
   );
-}
-
-/** Keeps a value set earlier selectable even if it isn't in today's list. */
-function withCurrent(options: readonly { value: string; label: string }[], current: string) {
-  return options.some((o) => o.value === current) ? options : [...options, { value: current, label: current }];
 }
 
 // ───────────── Modules ─────────────

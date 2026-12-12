@@ -1,10 +1,10 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DateInput } from "@/components/ui/date-field";
 import { inputClass } from "@/components/ui/field";
-import { formatAmount } from "@/lib/money";
 import { MAX_PARTS, duesFor, partAmounts, totalPercent, type PartDraft, type PaymentDue } from "@/lib/payments";
 import { cn } from "cn";
 
@@ -16,7 +16,7 @@ export function PartsEditor({
   onChange,
   service = false,
   total = null,
-  currency = "₹",
+  currency,
 }: {
   parts: PartDraft[];
   onChange: (parts: PartDraft[]) => void;
@@ -25,6 +25,7 @@ export function PartsEditor({
   total?: number | null;
   currency?: string;
 }) {
+  const { amount, symbol } = useMoney();
   const set = (i: number, patch: Partial<PartDraft>) => onChange(parts.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const dues = duesFor(service).filter((d) => total !== null || d.value !== "on_date");
   const sum = totalPercent(parts);
@@ -77,7 +78,7 @@ export function PartsEditor({
           </Button>
           {amounts && (
             <p className="col-span-full text-xs text-text-3 tabular-nums">
-              {currency} {formatAmount(amounts[i])}
+              {currency ?? symbol} {amount(amounts[i])}
             </p>
           )}
         </fieldset>

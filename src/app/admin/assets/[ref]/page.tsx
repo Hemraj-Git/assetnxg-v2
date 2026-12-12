@@ -9,10 +9,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/field";
 import { FlagToast } from "@/components/ui/notice-toast";
 import { ASSET_STATUS_LABEL, assetAge, specDisplay } from "@/lib/assets";
-import { requireAssetsView } from "@/lib/auth";
+import { orgMoney, requireAssetsView } from "@/lib/auth";
 import { PRIORITY_LABEL } from "@/lib/categories";
 import { formatDate, formatTime, todayIso } from "@/lib/dates";
-import { currencySymbol, formatAmount } from "@/lib/money";
 import { qrUrl } from "@/lib/qr";
 import { requestOrigin } from "@/lib/request-origin";
 import { AssetStatusChip } from "../asset-status";
@@ -161,7 +160,7 @@ export default async function AssetPage({ params, searchParams }: PageProps<"/ad
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Age" value={age || "—"} note={asset.installationDate ? `installed ${formatDate(asset.installationDate)}` : asset.purchaseDate ? `bought ${formatDate(asset.purchaseDate)}` : "no dates recorded"} />
         <Kpi label="SLA priority" value={priority ? PRIORITY_LABEL[priority] : "—"} note={asset.slaPriority ? "set on this asset" : sub?.slaPriority ? "from the sub-category" : "requester chooses"} />
-        <Kpi label="Price" value={asset.price !== null ? `${currencySymbol()} ${formatAmount(asset.price)}` : "—"} note={vendor ? `from ${vendor.name}` : "vendor not recorded"} />
+        <Kpi label="Price" value={asset.price !== null ? orgMoney(ctx).money(asset.price) : "—"} note={vendor ? `from ${vendor.name}` : "vendor not recorded"} />
         <Kpi label="Assigned to" value={person?.name ?? "No one"} note={person?.email ?? ""} />
       </div>
 

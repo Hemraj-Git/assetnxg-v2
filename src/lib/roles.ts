@@ -55,7 +55,7 @@ export const ROLE_GROUPS: readonly RoleGroup[] = [
       { role: "procurement_manager", description: "Approves the selected vendor, selects it on urgent requests, generates purchase orders" },
       { role: "procurement_executive", description: "Quotations, goods received into stock, issuing to the requester" },
       { role: "accounts", description: "Approves purchase orders before they go to the vendor" },
-      { role: "director", description: "Approves purchases above ₹1,00,000" },
+      { role: "director", description: "Approves larger purchases (the amount is set in Approval steps)" },
       { role: "dean", description: "Approves purchases after the Procurement Manager" },
     ],
   },

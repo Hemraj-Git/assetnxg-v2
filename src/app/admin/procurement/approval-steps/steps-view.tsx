@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useState, useTransition } from "react";
 import { FormProvider, useWatch } from "react-hook-form";
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, Trash2 } from "lucide-react";
@@ -41,6 +42,7 @@ const STAGE_HELP: Record<Stage, string> = {
 
 export function StepsView({ steps, currency, rules, copyChoices }: { steps: StepRow[]; currency: string; rules: Rules; copyChoices: CopyChoice[] }) {
   const [notice, setNotice] = useState<ActionState>(initialActionState);
+  const { locale } = useMoney();
   const [editing, setEditing] = useState<{ step: StepRow | null; route: Route; stage: Stage } | null>(null);
   const [removing, setRemoving] = useState<StepRow | null>(null);
   const [busy, start] = useTransition();
@@ -51,7 +53,7 @@ export function StepsView({ steps, currency, rules, copyChoices }: { steps: Step
       <NoticeToast notice={notice} />
 
       {(["standard", "urgent"] as const).map((route) => {
-        const preview = bandPreview(steps, route, currency);
+        const preview = bandPreview(steps, route, currency, locale);
         return (
           <section key={route} aria-label={`${ROUTE_LABEL[route]} requests`} className="flex flex-col gap-3">
             <h2 className="text-card-title">{route === "standard" ? "Standard requests" : "Urgent requests"}</h2>
@@ -143,6 +145,7 @@ function StagePanel({
   onEdit: (e: { step: StepRow | null; route: Route; stage: Stage }) => void;
   onRemove: (s: StepRow) => void;
 }) {
+  const { locale } = useMoney();
   const list = steps.filter((s) => s.route === route && s.stage === stage).sort((a, b) => a.position - b.position);
   return (
     <Panel
@@ -167,7 +170,7 @@ function StagePanel({
                   {!s.active && <span className="ml-2 text-xs font-normal text-text-3">(switched off)</span>}
                 </span>
                 <span className="text-small text-text-2">
-                  {approverText(s)} · {bandText(s.amountFrom, s.amountTo, currency)}
+                  {approverText(s)} · {bandText(s.amountFrom, s.amountTo, currency, locale)}
                 </span>
               </span>
               <span className="flex flex-none gap-0.5">

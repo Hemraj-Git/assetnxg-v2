@@ -2,6 +2,7 @@
 
 import type { ComponentProps, ReactNode } from "react";
 import { Controller, get, useFormContext, useFormState, type Control, type FieldValues, type Path } from "react-hook-form";
+import { ComboboxField, type ComboboxOption } from "@/components/ui/combobox";
 import { DateField } from "@/components/ui/date-field";
 import { FormMessage, SelectField, TextField, inputClass } from "@/components/ui/field";
 import { cn } from "cn";
@@ -44,6 +45,43 @@ export function FormSelect({
   const error = useFieldError(name);
   // A passed onChange / onBlur runs as well as the form's own.
   return <SelectField label={label} help={help} optional={optional} className={className} error={error} options={options} {...select} {...register(name, { onChange, onBlur })} />;
+}
+
+/** One choice from a long list, found by typing (time zones, currencies). */
+export function FormCombobox({
+  name,
+  label,
+  help,
+  optional,
+  className,
+  options,
+  placeholder,
+  searchPlaceholder,
+}: Base & { options: readonly ComboboxOption[]; placeholder?: string; searchPlaceholder?: string }) {
+  const { control } = useFormContext();
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => (
+        <ComboboxField
+          name={name}
+          label={label}
+          help={help}
+          optional={optional}
+          className={className}
+          options={options}
+          placeholder={placeholder}
+          searchPlaceholder={searchPlaceholder}
+          error={fieldState.error?.message}
+          value={(field.value as string | undefined) ?? ""}
+          onChange={field.onChange}
+          onBlur={field.onBlur}
+          ref={field.ref}
+        />
+      )}
+    />
+  );
 }
 
 /** A date typed DD-MM-YYYY or picked from the calendar. */

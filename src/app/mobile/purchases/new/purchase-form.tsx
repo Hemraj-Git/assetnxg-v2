@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { FormProvider, useFieldArray, useWatch } from "react-hook-form";
@@ -8,7 +9,6 @@ import { Button, Card, ScreenHeader, SettingRow, StickyActionBar, TextButton, To
 import { PhoneDate, PhoneSelect, PhoneText, PhoneTextArea } from "@/components/form/phone-fields";
 import { useFieldError } from "@/components/form/fields";
 import { useZodForm } from "@/components/form/use-zod-form";
-import { formatAmount } from "@/lib/money";
 import { URGENT_BASIS_LABEL, itemsTotal, type ItemDraft, type UrgentBasis, ITEM_TYPE_HINT, type ItemType, type RequestKind } from "@/lib/procurement";
 import { saveRequisition } from "@/lib/requisition-actions";
 import { requisitionFields, type RequisitionFields } from "@/lib/schemas/requisition";
@@ -41,6 +41,7 @@ export function PurchaseForm({
   currency: string;
   editing: Editing | null;
 }) {
+  const { amount } = useMoney();
   const router = useRouter();
   const form = useZodForm<RequisitionFields>(requisitionFields, {
     kind: editing?.kind ?? "goods",
@@ -177,7 +178,7 @@ export function PurchaseForm({
 
       <StickyActionBar>
         <p className="m-0 text-[15px] text-text-2">
-          Estimate: <span className="font-semibold text-text tabular-nums">{currency} {formatAmount(itemsTotal(items))}</span>
+          Estimate: <span className="font-semibold text-text tabular-nums">{currency} {amount(itemsTotal(items))}</span>
         </p>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" loading={busy} onClick={() => save(false)}>

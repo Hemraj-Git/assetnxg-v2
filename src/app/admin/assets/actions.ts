@@ -63,7 +63,7 @@ export async function saveAsset(id: string | null, input: AssetSaveInput): Promi
   const priority = (rawPriority || null) as SlaPriority | null;
 
   const price = b.price.trim() ? Number(b.price.replace(/,/g, "").trim()) : null;
-  if (price !== null && (!Number.isFinite(price) || price > 999_999_999_999)) return fail("Enter the price as a number, without the ₹ sign.");
+  if (price !== null && (!Number.isFinite(price) || price > 999_999_999_999)) return fail("Enter the price as a number, without the currency sign.");
 
   // The form no longer asks for "Last serviced" (owner, 10-12-2026); an older
   // asset keeps the date it has.

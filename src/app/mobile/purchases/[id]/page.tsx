@@ -37,7 +37,7 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
   const { ctx, supabase } = await requireField({ next: `/mobile/purchases/${id}` });
   const [r, org] = await Promise.all([
     isId(id) && ctx.modules.includes("procurement") ? loadRequisition(supabase, ctx.brand.id, id) : Promise.resolve(null),
-    supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
+    supabase.from("organizations").select("currency, locale").eq("id", ctx.brand.id).maybeSingle(),
   ]);
   if (!r) {
     return (
@@ -51,7 +51,7 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
       </>
     );
   }
-  const currency = currencySymbol(org.data?.currency ?? "INR");
+  const currency = currencySymbol(org.data?.currency ?? "INR", org.data?.locale ?? "en-IN");
   const when = (ts: string) => `${formatDate(ts, ctx.timeZone)} ${formatTime(ts, ctx.timeZone)}`;
   const round = Math.max(0, ...r.steps.map((s) => s.round));
   const steps: TimelineStep[] = r.steps
@@ -117,7 +117,7 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
             </Card>
 
             <Card>
-              <CardTitle aside={<span className="text-[15px] font-semibold tabular-nums">{currency} {formatAmount(r.estimatedTotal)}</span>}>Items</CardTitle>
+              <CardTitle aside={<span className="text-[15px] font-semibold tabular-nums">{currency} {formatAmount(r.estimatedTotal, ctx.locale)}</span>}>Items</CardTitle>
               <ul className="m-0 flex list-none flex-col p-0">
                 {r.items.map((i) => (
                   <li key={i.id} className="flex flex-col border-b border-border py-2 last:border-b-0">
@@ -131,7 +131,7 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                     {i.specs ? <span className="text-sm text-text-2">{i.specs}</span> : null}
                     {i.estUnitCost ? (
                       <span className="text-sm text-text-2 tabular-nums">
-                        {currency} {formatAmount(i.estUnitCost)} each
+                        {currency} {formatAmount(i.estUnitCost, ctx.locale)} each
                       </span>
                     ) : null}
                   </li>
@@ -161,7 +161,7 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                 ) : chosen ? (
                   <>
                     <p className="m-0 text-base">
-                      <span className="font-semibold">{chosen.vendorName}</span> selected · {currency} {formatAmount(chosen.total)}
+                      <span className="font-semibold">{chosen.vendorName}</span> selected · {currency} {formatAmount(chosen.total, ctx.locale)}
                     </p>
                     {r.chosenReason ? <p className="m-0 text-[15px] text-text-2">{r.chosenReason}</p> : null}
                   </>
@@ -297,7 +297,7 @@ async function Purchase({ params, searchParams }: Pick<PageProps<"/mobile/purcha
                     <li key={e.id} className="flex flex-col">
                       <span className="text-[15px] text-text">
                         {e.summary}
-                        {e.amount !== null ? <span className="text-text-2 tabular-nums"> · {currency} {formatAmount(e.amount)}</span> : null}
+                        {e.amount !== null ? <span className="text-text-2 tabular-nums"> · {currency} {formatAmount(e.amount, ctx.locale)}</span> : null}
                       </span>
                       <span className="text-sm text-text-2">
                         {when(e.at)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -13,7 +14,6 @@ import { ReasonDialog } from "@/components/form/reason-dialog";
 import { NoticeToast } from "@/components/ui/notice-toast";
 import { StatusChip, type ChipTone } from "@/components/ui/status-chip";
 import { formatDate } from "@/lib/dates";
-import { formatAmount } from "@/lib/money";
 import type { NextStep } from "@/lib/next-step";
 import { APPROVAL_STATUS_LABEL, STAGE_LABEL, sendBackText, type ApprovalStage, type ApprovalStatus } from "@/lib/procurement";
 import { purchaseJourney } from "@/lib/purchase-file";
@@ -73,6 +73,7 @@ export function RequisitionsView({
   /** Every requisition is in the browser (TanStack Query). */
   inBrowser?: boolean;
 }) {
+  const { amount } = useMoney();
   const router = useRouter();
   const [notice] = useState<Notice>({ error: null, success: null });
   const [, start] = useTransition();
@@ -118,7 +119,7 @@ export function RequisitionsView({
       id: "total",
       header: `Estimate (${currency})`,
       meta: { priority: 1, align: "end" },
-      cell: ({ row }) => <span className="tabular-nums">{formatAmount(row.original.estimatedTotal)}</span>,
+      cell: ({ row }) => <span className="tabular-nums">{amount(row.original.estimatedTotal)}</span>,
     },
     waiting
       ? {
@@ -220,7 +221,7 @@ export function RequisitionsView({
             <RequisitionChip status={r.status} className="justify-self-end" />
             <span className="col-span-2 text-sm font-medium">{r.title}</span>
             <span className="col-span-2 text-small text-text-2 tabular-nums">
-              {r.departmentName} · {currency} {formatAmount(r.estimatedTotal)}
+              {r.departmentName} · {currency} {amount(r.estimatedTotal)}
               {r.next ? ` · ${r.next.label}` : ""}
             </span>
             <span className="col-span-2 flex flex-wrap gap-1">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMoney } from "@/components/org-format";
 import { useState, useTransition, type ReactNode } from "react";
 import { Ban, CircleCheck, CircleDashed, CircleX, Hourglass, RotateCcw, TriangleAlert, Undo2, Wallet, type LucideIcon } from "lucide-react";
 import { FormProvider, useWatch } from "react-hook-form";
@@ -8,7 +9,6 @@ import { useZodForm } from "@/components/form/use-zod-form";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusChip } from "@/components/ui/status-chip";
-import { formatAmount } from "@/lib/money";
 import { recordPayment, requestPayment, resubmitPayment, type PaymentResult } from "@/lib/payment-actions";
 import { PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, readAmount, type PaymentStatus } from "@/lib/payments";
 import { PAYMENT_MODES, PAYMENT_MODE_LABEL, parseAmount, type PaymentMode, type Tone } from "@/lib/procurement";
@@ -92,6 +92,7 @@ export function RequestPaymentDialog({
   onClose: () => void;
   onDone: (r: PaymentResult) => void;
 }) {
+  const { amount } = useMoney();
   const [schema] = useState(() => requestPaymentSchema(left));
   const form = useZodForm<RequestPaymentValues>(schema, {
     amount: String(initial?.amount ?? left),
@@ -115,7 +116,7 @@ export function RequestPaymentDialog({
         title={title}
         pending={pending}
         onClose={onClose}
-        description={<>It goes for approval, then to Accounts to pay. Up to {currency} {formatAmount(left)}.</>}
+        description={<>It goes for approval, then to Accounts to pay. Up to {currency} {amount(left)}.</>}
         footer={
           <>
             {!inline && (
@@ -171,6 +172,7 @@ export function RecordPaymentDialog({
   onClose: () => void;
   onDone: (r: PaymentResult) => void;
 }) {
+  const { amount } = useMoney();
   const [schema] = useState(() => recordPaymentSchema(left));
   const form = useZodForm<RecordPaymentValues>(schema, {
     paidOn: today,
@@ -202,7 +204,7 @@ export function RecordPaymentDialog({
         onClose={onClose}
         description={
           <>
-            {vendorName} · {currency} {formatAmount(left)} to pay
+            {vendorName} · {currency} {amount(left)} to pay
           </>
         }
         footer={
@@ -235,7 +237,7 @@ export function RecordPaymentDialog({
         <FormTextarea label="Remarks" name="remarks" optional rows={2} maxLength={1000} />
         {net !== null && (
           <p className="text-small text-text-2 tabular-nums">
-            Goes to the vendor: {currency} {formatAmount(net)}
+            Goes to the vendor: {currency} {amount(net)}
           </p>
         )}
       </FormShell>

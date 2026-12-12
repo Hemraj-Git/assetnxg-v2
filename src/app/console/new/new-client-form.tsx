@@ -3,16 +3,16 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FormProvider } from "react-hook-form";
-import { FormCheckList, FormRootError, FormSelect, FormText } from "@/components/form/fields";
+import { FormCheckList, FormCombobox, FormRootError, FormSelect, FormText } from "@/components/form/fields";
 import { useZodForm } from "@/components/form/use-zod-form";
 import { AccountDetailsDialog } from "@/components/ui/account-details-dialog";
 import { Button } from "@/components/ui/button";
 import { ALL_MODULES, MODULE_INFO } from "@/lib/modules";
 import { newClientSchema, type NewClientValues } from "@/lib/schemas/console";
 import { createOrganization, type CreateResult } from "../actions";
-import { CURRENCIES, LOCALES, TIME_ZONES } from "../options";
+import type { ConsoleChoices } from "../options";
 
-export function NewClientForm() {
+export function NewClientForm({ choices }: { choices: ConsoleChoices }) {
   const router = useRouter();
   const form = useZodForm<NewClientValues>(newClientSchema, {
     name: "",
@@ -61,9 +61,9 @@ export function NewClientForm() {
             help="Lower-case letters, digits and hyphens. It can't be changed later."
           />
           <div className="grid gap-4 sm:grid-cols-3">
-            <FormSelect label="Time zone" name="timeZone" options={TIME_ZONES} />
-            <FormSelect label="Currency" name="currency" options={CURRENCIES} />
-            <FormSelect label="Language and formats" name="locale" options={LOCALES} />
+            <FormCombobox label="Time zone" name="timeZone" options={choices.timeZones} searchPlaceholder="Type a city, region or country" />
+            <FormCombobox label="Currency" name="currency" options={choices.currencies} searchPlaceholder="Type a currency or code" />
+            <FormSelect label="Language and formats" name="locale" options={choices.locales} help="How amounts are written. Dates stay DD-MM-YYYY." />
           </div>
         </section>
 

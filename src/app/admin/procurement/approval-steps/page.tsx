@@ -19,7 +19,7 @@ export default async function ApprovalStepsPage() {
   const [steps, settings, org, members] = await Promise.all([
     supabase.from("approval_steps").select("*").eq("organization_id", ctx.brand.id).order("position"),
     supabase.from("procurement_settings").select("*").eq("organization_id", ctx.brand.id).maybeSingle(),
-    supabase.from("organizations").select("currency").eq("id", ctx.brand.id).maybeSingle(),
+    supabase.from("organizations").select("currency, locale").eq("id", ctx.brand.id).maybeSingle(),
     supabase.from("memberships").select("user_id, roles").eq("organization_id", ctx.brand.id).eq("support_access", false),
   ]);
   if (steps.error) throw new Error(`Could not load the steps: ${steps.error.message}`);
@@ -54,7 +54,7 @@ export default async function ApprovalStepsPage() {
       />
       <StepsView
         steps={rows}
-        currency={currencySymbol(org.data?.currency ?? "INR")}
+        currency={currencySymbol(org.data?.currency ?? "INR", org.data?.locale ?? "en-IN")}
         rules={{
           minQuotes: s?.min_quotes ?? 2,
           reminderDays: s?.approval_reminder_days ?? 2,
