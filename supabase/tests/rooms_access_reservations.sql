@@ -115,7 +115,8 @@ begin
 
   v_code := public.room_check_in(org_a, room_2, 'Lecture');
   execute 'reset role';
-  n := private.run_auto_checkouts();
+  -- Since 20261212120000 it runs after the client's midnight: "tomorrow".
+  n := private.run_auto_checkouts(org_a, now() + interval '1 day');
   select * into rec from public.room_access_logs where code = 'AL-A0003';
   ok := n = 1 and rec.forced and rec.checked_out_at is not null and rec.note like 'Checked out automatically%'
         and exists (select 1 from public.notifications where user_id = u_tech and type = 'auto_checkout' and ref_id = rec.id);
